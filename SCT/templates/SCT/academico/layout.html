@@ -1,0 +1,9 @@
+{% load static %}
+<!doctype html><html lang="es-AR"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block titulo %}SCT · Gestión académica{% endblock %}</title>
+<link rel="stylesheet" href="{% static 'SCT/css/academico.css' %}">
+</head><body><header><div><strong>SCT</strong><span>Fisiología y Física Biológica · Gestión académica</span></div></header>
+<main>{% if menu %}<nav aria-label="Gestión académica">{% for clave, nombre in menu %}<a href="{% url 'SCT:listado' clave %}">{{ nombre }}</a>{% endfor %}</nav>{% endif %}
+{% for message in messages %}<p class="mensaje" role="status">{{ message }}</p>{% endfor %}
+{% block contenido %}{% endblock %}</main></body></html>

@@ -3,7 +3,11 @@
 | RF | Módulo | Estado | Verificación |
 | --- | --- | --- | --- |
 | 01–08, 17, 21 | Usuarios e inscripciones | Esquema; importación y autenticación pendientes | Legajo e inscripción activa |
-| 02, 09–11, 22–23 | Académico | Esquema; gestión de cronograma pendiente | Consistencia entre cursada y comisión |
+| RF02 | Académico | Formulario de políticas con alcance por cátedra y auditoría | AcademicoTests.test_politica_se_guarda_y_audita |
+| RF09.1–RF09.3 | Académico | Alta/edición de actividades y turnos; baja lógica de actividad sin SCT vinculados | Validación de horarios, capacidad, relaciones y baja |
+| RF11 | Cronograma | Consulta por inscripción, filtro de comisión de destino, cupos, ventanas y exclusión de recuperaciones ajenas; vista de ejemplo en desarrollo | Visibilidad, filtro de alternativas, ventana, estados y cálculo de cupos |
+| RF23 | Académico | Recuperaciones con comisiones autorizadas y auditoría | test_recuperacion_restringida_desde_formulario |
+| RF10, RF22 | Operaciones docentes | Asignaciones existentes definen alcance; gestión y suspensión pendientes del módulo 4 | Sin implementación nueva de esos flujos |
 | 12–14, 18–20 | Cambios | Esquema; motor y cupos pendientes | Origen/destino y unicidad de cambios activos |
 | 15–16, 24–25 | Consultas y reportes | Pendientes | — |
-| 26–27 | Auditoría | Esquema; escritura protegida y consulta pendientes | — |
+| RF26–RF27 | Auditoría | Escritura transaccional para módulo académico; consulta e inmutabilidad integral pendientes del módulo 5 | Actor y cambios de políticas/altas/bajas |

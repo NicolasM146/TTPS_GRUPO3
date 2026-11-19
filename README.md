@@ -54,3 +54,32 @@ Opcionalmente, copiar `.env.example` a `.env` para personalizar la configuracion
 Docker Compose carga ese archivo. La clave predeterminada es solo para desarrollo.
 
 Esta configuración usa el servidor de desarrollo de Django.
+
+## Módulo 2: estructura académica y cronograma
+
+Abrir http://localhost:8000/ para ver el cronograma. En desarrollo se puede
+recorrer el ejemplo sin una cuenta. La gestión usa los permisos del perfil SCT.
+
+Para probar con datos ficticios, con Docker funcionando:
+
+```sh
+docker compose run --rm web python manage.py migrate
+docker compose run --rm web python manage.py cargar_demo_academico
+docker compose up --build
+```
+
+El ejemplo muestra a un estudiante de **Comisión 1**. Usá **Comisión de
+destino** para filtrar los turnos alternativos de las comisiones 2 a 8. Cada
+actividad conserva visible el turno habitual y las recuperaciones autorizadas.
+El comando agrega los ejemplos faltantes cuando ya existe la cátedra ficticia.
+
+La baja conserva el historial. Los cambios con SCT vinculados se coordinan
+con el módulo de cambios; la solicitud/cancelación SCT no es parte del módulo 2.
+Las fechas de la demo se calculan respecto del día de carga.
+
+Validaciones del módulo:
+
+```sh
+docker compose run --rm web python manage.py test SCT
+docker compose run --rm web python manage.py makemigrations --check --dry-run
+```

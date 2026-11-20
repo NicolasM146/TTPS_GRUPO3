@@ -1,0 +1,18 @@
+{% extends 'SCT/base.html' %}
+{% load static %}
+
+{% block extra_css %}
+    <link rel="stylesheet" href="{% static 'SCT/css/layout.css' %}">
+    {% block estilos_seccion %}{% endblock %}
+{% endblock %}
+
+{% block content %}
+    <header class="barra-institucional">
+        <img
+            src="{% static 'SCT/img/logo-facultad-ciencias-medicas-unlp.png' %}"
+            alt="Facultad de Ciencias Médicas, Universidad Nacional de La Plata"
+            width="325" height="56"
+        >
+    </header>
+    {% block contenido_layout %}{% endblock %}
+{% endblock %}

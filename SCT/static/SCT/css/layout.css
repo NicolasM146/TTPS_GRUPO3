@@ -1,0 +1,14 @@
+body {
+    margin: 0;
+}
+
+.barra-institucional {
+    padding: 12px 20px;
+    background-color: #039b90;
+}
+
+.barra-institucional img {
+    display: block;
+    max-width: 100%;
+    height: auto;
+}

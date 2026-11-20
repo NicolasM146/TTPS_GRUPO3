@@ -2,7 +2,15 @@
 {% block titulo %}Cronograma académico · SCT{% endblock %}
 {% block contenido %}
 <h1>Cronograma académico</h1>
-{% if demo %}
+{% if dni_demo %}
+    <div class="sesion-demo">
+        <p><strong>Sesión de prueba</strong> · DNI {{ dni_demo }}</p>
+        <form method="post" action="{% url 'SCT:salir_demo' %}">
+            {% csrf_token %}
+            <button type="submit">Cerrar sesión</button>
+        </form>
+    </div>
+{% elif demo %}
     <p class="etiqueta">Vista de estudiante · Datos de ejemplo</p>
 {% endif %}
 <p>Un cambio de turno aplica a una actividad y conserva tu comisión habitual.</p>

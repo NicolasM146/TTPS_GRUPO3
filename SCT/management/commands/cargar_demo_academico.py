@@ -7,6 +7,7 @@ from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 from django.utils import timezone
 
+from SCT.acceso_demo import DNI_DEMO, habilitado, perfil_demo
 from SCT.models import (
     Actividad, Catedra, Comision, Cursada, EventoAuditoria,
     Inscripcion, PerfilUsuario, TipoActividad, Turno, TurnoComision, Unidad,
@@ -20,10 +21,15 @@ NOMBRE_TALLER = "Taller de discusión"
 class Command(BaseCommand):
     help = "Carga datos ficticios DEMO sin reemplazar usuarios ni registros existentes."
 
+    def add_arguments(self, parser):
+        parser.add_argument("--con-acceso", action="store_true", help="Prepara los dos DNI de prueba.")
+
     @transaction.atomic
     def handle(self, *args, **options):
         if not settings.DEBUG:
             raise CommandError("Los datos de ejemplo solo se cargan con DEBUG=True.")
+        if options["con_acceso"] and not habilitado():
+            raise CommandError("Para preparar los DNI definí SCT_ACCESO_DEMO=1.")
         catedra, nueva = Catedra.objects.get_or_create(
             codigo=CODIGO_CATEDRA_DEMO,
             defaults={
@@ -46,6 +52,21 @@ class Command(BaseCommand):
         self.stdout.write(self.style.SUCCESS(
             f"Cronograma de ejemplo listo. Se agregaron {nuevos_turnos} turnos alternativos.",
         ))
+        if options["con_acceso"]:
+            self.preparar_acceso()
+
+    def preparar_acceso(self):
+        for dni, comision in DNI_DEMO.items():
+            perfil = perfil_demo(comision)
+            if not perfil or perfil.usuario.has_usable_password() or perfil.dni not in ("", dni):
+                raise CommandError(f"No se pudo preparar el alumno ficticio de la comisión {comision}.")
+            if perfil.dni != dni:
+                perfil.dni = dni
+                perfil.save(update_fields=["dni"])
+            if not perfil.usuario.is_active:
+                perfil.usuario.is_active = True
+                perfil.usuario.save(update_fields=["is_active"])
+        self.stdout.write(self.style.SUCCESS("DNI de prueba preparados para las comisiones 1 y 2."))
 
     def cargar_base(self, catedra):
         cursada = Cursada.objects.create(catedra=catedra, periodo=str(timezone.localdate().year))

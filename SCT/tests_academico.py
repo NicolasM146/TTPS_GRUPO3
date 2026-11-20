@@ -242,7 +242,7 @@ class AcademicoTests(TestCase):
         self.assertEqual(Actividad.objects.count(), 1)
         self.assertFalse(EventoAuditoria.objects.exists())
 
-    @override_settings(DEBUG=True)
+    @override_settings(DEBUG=True, SCT_ACCESO_DEMO=False)
     def test_demo_distingue_comision_propia_y_turnos_alternativos(self):
         call_command("cargar_demo_academico", stdout=StringIO())
         inicio = reverse("SCT:inicio")
@@ -263,7 +263,7 @@ class AcademicoTests(TestCase):
             self.assertEqual(len(grupo["alternativos"]), 7)
         self.assertEqual(self.client.post(reverse("SCT:crear", args=["turnos"])).status_code, 403)
 
-    @override_settings(DEBUG=True)
+    @override_settings(DEBUG=True, SCT_ACCESO_DEMO=False)
     def test_filtrar_destino_conserva_habitual_y_recuperaciones_autorizadas(self):
         call_command("cargar_demo_academico", stdout=StringIO())
         respuesta = self.client.get(reverse("SCT:cronograma"), {"destino": "6"})

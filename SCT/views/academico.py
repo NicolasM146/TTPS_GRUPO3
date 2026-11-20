@@ -7,6 +7,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_http_methods, require_safe
 
+from SCT.acceso_demo import acceso_local, sesion_demo
 from SCT.forms.academico import etiqueta, formulario
 from SCT.models import PerfilUsuario
 from SCT.services.academico import (
@@ -90,10 +91,16 @@ def baja(request, pk):
 @never_cache
 def cronograma(request):
     demo = not request.user.is_authenticated
+    dni_demo = None
     if request.user.is_authenticated:
-        if perfil(request.user).rol != PerfilUsuario.Rol.ALUMNO:
+        alumno = perfil(request.user)
+        if alumno.rol != PerfilUsuario.Rol.ALUMNO:
             return redirect("SCT:listado", recurso="turnos")
+        if sesion_demo(request):
+            dni_demo = alumno.dni
         filas = cronograma_alumno(request.user)
+    elif acceso_local(request):
+        return redirect("SCT:ingresar_demo")
     elif settings.DEBUG:
         filas = cronograma_demo()
     else:
@@ -123,6 +130,6 @@ def cronograma(request):
             grupo["alternativos"].append(fila)
 
     return render(request, "SCT/academico/cronograma.html", {
-        "actividades": actividades.values(), "demo": demo,
+        "actividades": actividades.values(), "demo": demo, "dni_demo": dni_demo,
         "numeros_destino": numeros_destino, "destino": destino,
     })

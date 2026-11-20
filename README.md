@@ -73,6 +73,22 @@ destino** para filtrar los turnos alternativos de las comisiones 2 a 8. Cada
 actividad conserva visible el turno habitual y las recuperaciones autorizadas.
 El comando agrega los ejemplos faltantes cuando ya existe la cátedra ficticia.
 
+### Probar dos sesiones de estudiante
+
+En PowerShell, con Django instalado localmente, ejecutar estos comandos
+desde la raíz y usar http://127.0.0.1:8000/cronograma/.
+
+```powershell
+$env:SCT_ACCESO_DEMO = "1"
+python manage.py cargar_demo_academico --con-acceso
+python manage.py runserver 127.0.0.1:8000
+```
+
+Ingresá con `90000001` para ver el cronograma de la Comisión 1.
+Usá **Cerrar sesión** y entrá con `90000002` para ver el de la Comisión 2.
+Este acceso funciona con `DEBUG=True` desde el equipo local y reconoce
+únicamente las dos cuentas ficticias.
+
 La baja conserva el historial. Los cambios con SCT vinculados se coordinan
 con el módulo de cambios; la solicitud/cancelación SCT no es parte del módulo 2.
 Las fechas de la demo se calculan respecto del día de carga.

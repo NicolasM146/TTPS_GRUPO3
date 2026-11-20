@@ -1,0 +1,22 @@
+{% extends 'SCT/academico/layout.html' %}
+{% block titulo %}Iniciar sesión de prueba · SCT{% endblock %}
+{% block contenido %}
+<h1>Iniciar sesión de prueba</h1>
+<section class="tarjeta acceso-demo">
+    <p>Elegí uno de los DNI ficticios para ver su cronograma.</p>
+    <ul>
+        {% for dni, comision in dnis_demo.items %}
+            <li><strong>{{ dni }}</strong> · Comisión {{ comision }}</li>
+        {% endfor %}
+    </ul>
+    <form method="post">
+        {% csrf_token %}
+        <div class="campo">
+            {{ formulario.dni.label_tag }}
+            {{ formulario.dni }}
+            {{ formulario.dni.errors }}
+        </div>
+        <button type="submit">Iniciar sesión</button>
+    </form>
+</section>
+{% endblock %}

@@ -64,3 +64,20 @@
 .grupo-turnos[open] summary {
     margin-bottom: 12px;
 }
+.acceso-demo {
+    max-width: 520px;
+}
+.acceso-demo ul {
+    padding-left: 22px;
+    line-height: 1.8;
+}
+.sesion-demo {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px 20px;
+    align-items: center;
+    margin: 16px 0;
+}
+.sesion-demo p {
+    margin: 0;
+}

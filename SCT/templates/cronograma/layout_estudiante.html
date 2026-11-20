@@ -1,15 +1,13 @@
-{% extends 'SCT/academico/layout.html' %}
+{% extends 'layout.html' %}
 {% load static %}
 
-{% block clase_principal %}principal-cronograma{% endblock %}
-
 {% block estilos_seccion %}
-    {{ block.super }}
+    <link rel="stylesheet" href="{% static 'SCT/css/academico.css' %}">
     <link rel="stylesheet" href="{% static 'SCT/css/panel-materias.css' %}">
 {% endblock %}
 
-{% block contenido %}
-    <div class="layout-materias" data-layout-estudiante>
+{% block contenido_layout %}
+    <main class="principal-cronograma layout-materias" data-layout-estudiante>
         <aside class="barra-materias">
             <button class="alternar-materias" type="button" aria-controls="panel-materias"
                     aria-expanded="true" aria-label="Ocultar materias" title="Ocultar materias" hidden>
@@ -34,7 +32,7 @@
         <div class="vista-cronograma">
             {% block contenido_estudiante %}{% endblock %}
         </div>
-    </div>
+    </main>
 {% endblock %}
 
 {% block extra_js %}

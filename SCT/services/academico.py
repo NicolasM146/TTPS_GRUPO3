@@ -19,11 +19,6 @@ MODELOS = {
     "unidades": Unidad, "tipos": TipoActividad, "actividades": Actividad,
     "turnos": Turno,
 }
-TITULOS = {
-    "catedras": "Cátedras y políticas", "cursadas": "Cursadas",
-    "comisiones": "Comisiones", "unidades": "Unidades temáticas",
-    "tipos": "Tipos de actividad", "actividades": "Actividades", "turnos": "Turnos",
-}
 CODIGO_CATEDRA_DEMO = "DEMO-FFB"
 CODIGO_HISTOLOGIA_DEMO = "DEMO-HISTO"
 CODIGOS_CATEDRAS_DEMO = (CODIGO_CATEDRA_DEMO, CODIGO_HISTOLOGIA_DEMO)

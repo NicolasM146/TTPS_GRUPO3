@@ -58,7 +58,8 @@ Esta configuración usa el servidor de desarrollo de Django.
 ## Módulo 2: estructura académica y cronograma
 
 Abrir http://localhost:8000/ para ver el cronograma. En desarrollo se puede
-recorrer el ejemplo sin una cuenta. La gestión usa los permisos del perfil SCT.
+recorrer el ejemplo sin una cuenta. Las pantallas de esta rama son el ingreso
+de prueba y el cronograma del estudiante.
 
 Para probar con datos ficticios, con Docker funcionando:
 

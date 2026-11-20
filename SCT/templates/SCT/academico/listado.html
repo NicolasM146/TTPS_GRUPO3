@@ -1,8 +1,0 @@
-{% extends 'SCT/academico/layout.html' %}
-{% block contenido %}
-<div class="encabezado"><div><p class="etiqueta">ESTRUCTURA ACADÉMICA</p><h1>{{ titulo }}</h1></div>
-{% if puede_crear %}<a class="boton" href="{% url 'SCT:crear' recurso %}">Crear registro</a>{% endif %}</div>
-<section class="tarjeta">
-{% for obj, nombre, detalle in filas %}<article><div><h2>{{ nombre }}</h2><p>{{ detalle }}</p></div><div class="acciones"><a href="{% url 'SCT:editar' recurso obj.pk %}">Editar</a>{% if recurso == 'actividades' and obj.estado != 'cancelado' %}<a href="{% url 'SCT:baja' obj.pk %}">Dar de baja</a>{% endif %}</div></article>
-{% empty %}<p>No hay registros disponibles. Empezá por crear una cátedra, una cursada y sus comisiones.</p>{% endfor %}
-</section>{% endblock %}

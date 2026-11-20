@@ -2,8 +2,10 @@ from datetime import datetime, time, timedelta
 from io import StringIO
 
 from django.contrib.auth import get_user_model
+from django.contrib.auth.models import AnonymousUser
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.management import call_command
-from django.test import Client, TestCase, override_settings
+from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
@@ -12,7 +14,9 @@ from SCT.models import (
     Actividad, AsignacionDocente, CambioTransitorio, Catedra, Comision,
     Cursada, EventoAuditoria, Inscripcion, PerfilUsuario, Turno, TurnoComision,
 )
-from SCT.services.academico import cronograma_alumno, cupos
+from SCT.services.academico import (
+    alcance, cronograma_alumno, cupos, eliminar_actividad, exigir_gestion, guardar,
+)
 from SCT.tests import RestriccionesSCTTests
 
 
@@ -53,38 +57,43 @@ class AcademicoTests(TestCase):
         return usuario
 
     def test_gestion_requiere_rol_y_el_alumno_entra_al_cronograma(self):
-        url = reverse("SCT:listado", args=["turnos"])
-        self.assertEqual(self.client.get(url).status_code, 403)
+        for usuario in (AnonymousUser(), self.alumno.usuario):
+            with self.assertRaises(PermissionDenied):
+                exigir_gestion(usuario, "turnos")
         self.client.force_login(self.alumno.usuario)
-        self.assertEqual(self.client.get(url).status_code, 403)
         self.assertContains(self.client.get(reverse("SCT:inicio")), "Tu turno habitual")
         self.assertEqual(self.client.get(reverse("SCT:cronograma")).status_code, 200)
         self.client.force_login(self.admin)
-        self.assertRedirects(self.client.get(reverse("SCT:inicio")), url)
+        self.assertEqual(self.client.get(reverse("SCT:inicio")).status_code, 403)
 
     def test_superusuario_sin_perfil_no_recibe_permisos(self):
         tecnico = get_user_model().objects.create_superuser("root", "root@example.com", "clave-prueba")
         self.client.force_login(tecnico)
         self.assertEqual(self.client.get(reverse("SCT:inicio")).status_code, 403)
 
-    def test_docente_no_ve_ni_edita_catedra_ajena(self):
-        self.client.force_login(self.docente)
-        url = reverse("SCT:listado", args=["catedras"])
-        self.assertNotContains(self.client.get(url), self.ajena.nombre)
-        url = reverse("SCT:editar", args=["catedras", self.ajena.pk])
-        self.assertEqual(self.client.post(url, {"nombre": "Cambio ajeno"}).status_code, 404)
+    def test_docente_no_puede_abrir_ni_editar_catedra_ajena(self):
+        self.assertFalse(alcance(self.docente, Catedra).filter(pk=self.ajena.pk).exists())
+        datos = {
+            "nombre": "Cambio ajeno", "codigo": self.ajena.codigo,
+            "anticipacion_minutos": 60, "dias_apertura": 7, "limite_sct_por_defecto": 3,
+        }
+        form = formulario("catedras")(datos, instance=self.ajena, user=self.docente)
+        with self.assertRaises(Catedra.DoesNotExist):
+            guardar(self.docente, "catedras", form)
         self.ajena.refresh_from_db()
         self.assertEqual(self.ajena.nombre, "Cátedra ajena")
-        self.assertEqual(self.client.post(reverse("SCT:crear", args=["catedras"])).status_code, 403)
+        datos["codigo"] = "NUEVA"
+        form_nuevo = formulario("catedras")(datos, user=self.docente)
+        with self.assertRaises(PermissionDenied):
+            guardar(self.docente, "catedras", form_nuevo)
 
     def test_politica_se_guarda_y_audita(self):
-        self.client.force_login(self.docente)
         catedra = self.cursada.catedra
-        response = self.client.post(reverse("SCT:editar", args=["catedras", catedra.pk]), {
+        form = formulario("catedras")({
             "nombre": catedra.nombre, "codigo": catedra.codigo,
             "anticipacion_minutos": 90, "dias_apertura": 8, "limite_sct_por_defecto": 3,
-        })
-        self.assertEqual(response.status_code, 302)
+        }, instance=catedra, user=self.docente)
+        guardar(self.docente, "catedras", form)
         catedra.refresh_from_db()
         self.assertEqual(catedra.anticipacion_minutos, 90)
         evento = EventoAuditoria.objects.get(operacion="edicion_academica")
@@ -100,10 +109,8 @@ class AcademicoTests(TestCase):
         return datos
 
     def test_recuperacion_restringida_desde_formulario(self):
-        self.client.force_login(self.docente)
-        response = self.client.post(reverse("SCT:crear", args=["turnos"]), self.datos_turno(es_recuperacion="on"))
-        self.assertEqual(response.status_code, 302)
-        turno = Turno.objects.get(aula="Nueva aula")
+        form = formulario("turnos")(self.datos_turno(es_recuperacion="on"), user=self.docente)
+        turno = guardar(self.docente, "turnos", form)
         self.assertTrue(turno.es_recuperacion)
         self.assertEqual(turno.turnocomision_set.get().tipo_vinculo, "habilitada")
         self.assertTrue(EventoAuditoria.objects.filter(entidad="turno", entidad_id=turno.pk).exists())
@@ -115,13 +122,12 @@ class AcademicoTests(TestCase):
         self.assertIn("comisiones", form.errors)
 
     def test_no_se_puede_inyectar_catedra_ajena_en_formulario(self):
-        self.client.force_login(self.docente)
         cursada = Cursada.objects.create(catedra=self.ajena, periodo="2026")
-        response = self.client.post(reverse("SCT:crear", args=["unidades"]), {
+        form = formulario("unidades")({
             "cursada": cursada.pk, "numero": 1, "fecha_inicio": "2026-11-20", "fecha_fin": "2026-12-01",
-        })
-        self.assertEqual(response.status_code, 200)
-        self.assertTrue(response.context["form"].errors)
+        }, user=self.docente)
+        self.assertFalse(form.is_valid())
+        self.assertIn("cursada", form.errors)
 
     def test_rechaza_solapamiento_de_aula(self):
         datos = self.datos_turno(es_recuperacion="on",
@@ -171,13 +177,9 @@ class AcademicoTests(TestCase):
         self.assertEqual(cupos(self.turnos[0])[0], 10)
         self.assertEqual(cupos(self.turnos[1])[0], 9)
 
-    def test_baja_es_post_y_conserva_historia(self):
-        self.client.force_login(self.admin)
-        url = reverse("SCT:baja", args=[self.actividad.pk])
-        self.assertEqual(self.client.get(url).status_code, 200)
-        self.actividad.refresh_from_db()
+    def test_baja_conserva_historia(self):
         self.assertEqual(self.actividad.estado, "habilitado")
-        self.assertEqual(self.client.post(url).status_code, 302)
+        eliminar_actividad(self.admin, self.actividad.pk)
         self.actividad.refresh_from_db()
         self.assertEqual(self.actividad.estado, "cancelado")
         self.assertTrue(EventoAuditoria.objects.filter(operacion="baja_actividad").exists())
@@ -187,35 +189,38 @@ class AcademicoTests(TestCase):
             inscripcion=self.inscripcion, actividad=self.actividad,
             turno_origen=self.turnos[0], turno_destino=self.turnos[1],
         )
-        self.client.force_login(self.admin)
-        self.client.post(reverse("SCT:baja", args=[self.actividad.pk]))
+        with self.assertRaisesMessage(ValidationError, "La actividad tiene SCT vinculados"):
+            eliminar_actividad(self.admin, self.actividad.pk)
         self.actividad.refresh_from_db()
         self.assertEqual(self.actividad.estado, "habilitado")
 
-    def test_csrf_es_obligatorio(self):
-        cliente = Client(enforce_csrf_checks=True)
-        cliente.force_login(self.admin)
-        self.assertEqual(cliente.post(reverse("SCT:baja", args=[self.actividad.pk])).status_code, 403)
+    def test_baja_rechaza_a_un_alumno(self):
+        with self.assertRaises(PermissionDenied):
+            eliminar_actividad(self.alumno.usuario, self.actividad.pk)
+        self.actividad.refresh_from_db()
+        self.assertEqual(self.actividad.estado, "habilitado")
 
-    def test_pantallas_y_formularios_renderizan(self):
+    def test_rutas_de_las_pantallas_de_gestion_eliminadas(self):
         self.client.force_login(self.admin)
-        for recurso in ("catedras", "cursadas", "comisiones", "unidades", "tipos", "actividades", "turnos"):
-            with self.subTest(recurso=recurso):
-                self.assertEqual(self.client.get(reverse("SCT:listado", args=[recurso])).status_code, 200)
-                self.assertEqual(self.client.get(reverse("SCT:crear", args=[recurso])).status_code, 200)
-        self.assertEqual(self.client.get(reverse("SCT:editar", args=["turnos", self.turnos[0].pk])).status_code, 200)
+        for ruta in (
+            "/academico/turnos/", "/academico/turnos/crear/",
+            f"/academico/turnos/{self.turnos[0].pk}/",
+            f"/academico/actividad/{self.actividad.pk}/baja/",
+        ):
+            with self.subTest(ruta=ruta):
+                self.assertEqual(self.client.get(ruta).status_code, 404)
+                self.assertEqual(self.client.post(ruta).status_code, 404)
 
     def test_editar_actividad_con_sct_no_modifica_ni_audita(self):
         CambioTransitorio.objects.create(
             inscripcion=self.inscripcion, actividad=self.actividad,
             turno_origen=self.turnos[0], turno_destino=self.turnos[1],
         )
-        self.client.force_login(self.admin)
-        response = self.client.post(reverse("SCT:editar", args=["actividades", self.actividad.pk]), {
+        form = formulario("actividades")({
             "nombre": "Nombre nuevo", "unidad": self.actividad.unidad_id, "tipo": self.actividad.tipo_id,
-        })
-        self.assertEqual(response.status_code, 200)
-        self.assertContains(response, "tiene SCT vinculados")
+        }, instance=self.actividad, user=self.admin)
+        with self.assertRaisesMessage(ValidationError, "tiene SCT vinculados"):
+            guardar(self.admin, "actividades", form)
         self.actividad.refresh_from_db()
         self.assertEqual(self.actividad.nombre, "TP 1")
         self.assertFalse(EventoAuditoria.objects.exists())
@@ -234,11 +239,11 @@ class AcademicoTests(TestCase):
         self.assertEqual(self.client.get(reverse("SCT:cronograma")).status_code, 403)
 
     def test_registro_incompleto_no_se_persiste(self):
-        self.client.force_login(self.admin)
-        response = self.client.post(reverse("SCT:crear", args=["actividades"]), {
+        form = formulario("actividades")({
             "nombre": "", "unidad": self.actividad.unidad_id, "tipo": self.actividad.tipo_id,
-        })
-        self.assertEqual(response.status_code, 200)
+        }, user=self.admin)
+        with self.assertRaises(ValidationError):
+            guardar(self.admin, "actividades", form)
         self.assertEqual(Actividad.objects.count(), 1)
         self.assertFalse(EventoAuditoria.objects.exists())
 
@@ -261,7 +266,6 @@ class AcademicoTests(TestCase):
             self.assertEqual(grupo["comision"], 1)
             self.assertTrue(grupo["habituales"])
             self.assertEqual(len(grupo["alternativos"]), 7)
-        self.assertEqual(self.client.post(reverse("SCT:crear", args=["turnos"])).status_code, 403)
 
     @override_settings(DEBUG=True, SCT_ACCESO_DEMO=False)
     def test_filtrar_destino_conserva_habitual_y_recuperaciones_autorizadas(self):

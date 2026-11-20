@@ -50,7 +50,6 @@ class AccesoDemoTests(TestCase):
         self.assertContains(respuesta, "Tu comisión: <strong>Comisión 2</strong>", html=True)
         self.assertNotContains(respuesta, "Recuperaciones para tu comisión")
         self.assertNotEqual(primero, cliente.session[SESSION_KEY])
-        self.assertEqual(cliente.get(reverse("SCT:listado", args=["turnos"])).status_code, 403)
 
     def test_rechaza_dni_ajeno_y_acceso_no_local(self):
         usuario = get_user_model().objects.create_user("alumno_regular")
@@ -73,6 +72,7 @@ class AccesoDemoTests(TestCase):
         self.client.post(ingresar, {"dni": "90000001"})
         fisiologia = self.client.get(url)
         self.assertContains(fisiologia, "Mis materias")
+        self.assertContains(fisiologia, "SCT/css/academico.css")
         self.assertContains(fisiologia, 'aria-controls="panel-materias"')
         self.assertContains(fisiologia, "SCT/css/panel-materias.css")
         self.assertContains(fisiologia, "SCT/js/panel-materias.js")

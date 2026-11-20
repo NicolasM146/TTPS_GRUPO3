@@ -8,6 +8,6 @@
             {% endif %}
         </strong>
     {% endif %}
-    {% include 'SCT/academico/horario_turno.html' with turno=fila.turno only %}
+    {% include 'cronograma/horario_turno.html' with turno=fila.turno only %}
     <p>{{ fila.estado }}{% if fila.disponibles %} · {{ fila.disponibles }} cupo{{ fila.disponibles|pluralize }} SCT{% endif %}</p>
 </li>

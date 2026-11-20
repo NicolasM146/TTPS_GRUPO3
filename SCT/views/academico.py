@@ -67,7 +67,7 @@ def editar(request, recurso, pk=None):
         else:
             messages.success(request, "Los cambios se guardaron correctamente.")
             return redirect("SCT:listado", recurso=recurso)
-    return render(request, "SCT/academico/formulario.html", {
+    return render(request, "listaMaterias/formulario.html", {
         "form": form, "titulo": ("Editar " if pk else "Crear ") + TITULOS[recurso],
         "recurso": recurso, "menu": menu(request.user),
     })
@@ -85,7 +85,7 @@ def baja(request, pk):
         else:
             messages.success(request, "Actividad dada de baja; se conservó su historial.")
         return redirect("SCT:listado", recurso="actividades")
-    return render(request, "SCT/academico/baja.html", {"obj": etiqueta(obj), "menu": menu(request.user)})
+    return render(request, "listaMaterias/baja.html", {"obj": etiqueta(obj), "menu": menu(request.user)})
 
 
 @require_safe
@@ -146,7 +146,7 @@ def cronograma(request):
         elif destino is None or destino in fila["comisiones"]:
             grupo["alternativos"].append(fila)
 
-    return render(request, "SCT/academico/cronograma.html", {
+    return render(request, "cronograma/cronograma.html", {
         "actividades": actividades.values(), "demo": demo,
         "mostrar_cierre_demo": mostrar_cierre_demo,
         "numeros_destino": numeros_destino, "destino": destino,

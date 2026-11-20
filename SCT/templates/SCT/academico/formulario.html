@@ -1,6 +1,0 @@
-{% extends 'SCT/academico/layout.html' %}
-{% block contenido %}<h1>{{ titulo }}</h1><section class="tarjeta"><form method="post">{% csrf_token %}
-{{ form.non_field_errors }}
-{% for campo in form %}<div class="campo">{{ campo.label_tag }}{{ campo }}{% if campo.help_text %}<small>{{ campo.help_text }}</small>{% endif %}{{ campo.errors }}</div>{% endfor %}
-<div class="acciones"><button class="boton">Guardar</button><a href="{% url 'SCT:listado' recurso %}">Volver</a></div>
-</form></section>{% endblock %}

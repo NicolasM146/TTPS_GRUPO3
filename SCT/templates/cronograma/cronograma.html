@@ -1,4 +1,4 @@
-{% extends 'SCT/academico/layout_estudiante.html' %}
+{% extends 'cronograma/layout_estudiante.html' %}
 {% block titulo %}Cronograma académico · SCT{% endblock %}
 {% block contenido_estudiante %}
 <h1>Cronograma académico</h1>
@@ -34,7 +34,7 @@
                 <section class="grupo-turnos turno-habitual">
                     <h3>Tu turno habitual</h3>
                     {% for fila in grupo.habituales %}
-                        {% include 'SCT/academico/horario_turno.html' with turno=fila.turno only %}
+                        {% include 'cronograma/horario_turno.html' with turno=fila.turno only %}
                     {% empty %}
                         <p>No hay un turno habitual próximo para esta actividad.</p>
                     {% endfor %}
@@ -43,7 +43,7 @@
                     <summary>Turnos alternativos ({{ grupo.alternativos|length }})</summary>
                     <ul class="lista-turnos">
                         {% for fila in grupo.alternativos %}
-                            {% include 'SCT/academico/turno_alternativo.html' with fila=fila only %}
+                            {% include 'cronograma/turno_alternativo.html' with fila=fila only %}
                         {% empty %}
                             <li>
                                 {% if destino %}
@@ -60,7 +60,7 @@
                         <summary>Recuperaciones para tu comisión ({{ grupo.recuperaciones|length }})</summary>
                         <ul class="lista-turnos">
                             {% for fila in grupo.recuperaciones %}
-                                {% include 'SCT/academico/turno_alternativo.html' with fila=fila only %}
+                                {% include 'cronograma/turno_alternativo.html' with fila=fila only %}
                             {% endfor %}
                         </ul>
                     </details>

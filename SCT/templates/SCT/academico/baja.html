@@ -1,4 +1,0 @@
-{% extends 'SCT/academico/layout.html' %}
-{% block contenido %}<h1>Dar de baja una actividad</h1><section class="tarjeta"><p>{{ obj }}</p>
-<p>Se conservarán los datos históricos. Si hay SCT vinculados, la baja debe coordinarse con el módulo de cambios.</p>
-<form method="post">{% csrf_token %}<button class="boton">Confirmar baja</button> <a href="{% url 'SCT:listado' 'actividades' %}">Volver</a></form></section>{% endblock %}

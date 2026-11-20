@@ -12,7 +12,7 @@ from SCT.models import (
     Actividad, Catedra, Comision, Cursada, EventoAuditoria,
     Inscripcion, PerfilUsuario, TipoActividad, Turno, TurnoComision, Unidad,
 )
-from SCT.services.academico import CODIGO_CATEDRA_DEMO, COMISIONES_DEMO
+from SCT.services.academico import CODIGO_CATEDRA_DEMO, CODIGO_HISTOLOGIA_DEMO, COMISIONES_DEMO
 
 NOMBRE_PRACTICO = "Trabajo práctico de fisiología"
 NOMBRE_TALLER = "Taller de discusión"
@@ -52,8 +52,52 @@ class Command(BaseCommand):
         self.stdout.write(self.style.SUCCESS(
             f"Cronograma de ejemplo listo. Se agregaron {nuevos_turnos} turnos alternativos.",
         ))
+        self.agregar_histologia()
         if options["con_acceso"]:
             self.preparar_acceso()
+
+    def agregar_histologia(self):
+        catedra, nueva = Catedra.objects.get_or_create(
+            codigo=CODIGO_HISTOLOGIA_DEMO,
+            defaults={
+                "nombre": "Histología y Embriología · Demo",
+                "anticipacion_minutos": 60,
+                "dias_apertura": 7,
+                "limite_sct_por_defecto": 3,
+            },
+        )
+        if not nueva:
+            return
+
+        alumno = perfil_demo("1")
+        if not alumno:
+            raise CommandError("No se encontró el primer alumno ficticio para inscribirlo en Histología.")
+        fecha = timezone.localdate() + timedelta(days=4)
+        cursada = Cursada.objects.create(catedra=catedra, periodo=str(fecha.year))
+        unidad = Unidad.objects.create(
+            cursada=cursada, numero=1, fecha_inicio=fecha, fecha_fin=fecha + timedelta(days=13),
+        )
+        tipo, _ = TipoActividad.objects.get_or_create(nombre="TP")
+        actividad = Actividad.objects.create(
+            unidad=unidad, tipo=tipo, nombre="Trabajo práctico de tejidos",
+        )
+        for numero, hora in ((3, 10), (4, 15)):
+            comision = Comision.objects.create(cursada=cursada, numero=numero)
+            if numero == 3:
+                Inscripcion.objects.create(alumno=alumno, cursada=cursada, comision=comision)
+            desde = timezone.make_aware(datetime.combine(fecha, time(hora)))
+            turno = Turno.objects.create(
+                actividad=actividad, inicio=desde, fin=desde + timedelta(hours=2),
+                aula="Laboratorio de Histología · Demo", capacidad=6,
+            )
+            TurnoComision.objects.create(
+                turno=turno, comision=comision, tipo_vinculo=TurnoComision.Vinculo.HABITUAL,
+            )
+        EventoAuditoria.objects.create(
+            catedra=catedra, operacion="carga_demo", entidad="catedra",
+            entidad_id=catedra.pk, despues={"codigo": catedra.codigo},
+        )
+        self.stdout.write(self.style.SUCCESS("Histología cargada para el primer alumno ficticio."))
 
     def preparar_acceso(self):
         for dni, comision in DNI_DEMO.items():

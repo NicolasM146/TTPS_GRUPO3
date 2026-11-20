@@ -33,7 +33,7 @@ def ingresar(request):
             return redirect("SCT:cronograma")
         formulario.add_error("dni", "Ingresá uno de los DNI de prueba disponibles.")
 
-    return render(request, "SCT/academico/acceso_demo.html", {
+    return render(request, "login/acceso_demo.html", {
         "formulario": formulario, "dnis_demo": DNI_DEMO,
     })
 

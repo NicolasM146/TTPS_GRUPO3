@@ -3,6 +3,11 @@ body {
 }
 
 .barra-institucional {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px 24px;
     padding: 12px 20px;
     background-color: #039b90;
 }
@@ -11,4 +16,24 @@ body {
     display: block;
     max-width: 100%;
     height: auto;
+}
+
+.sesion-demo {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 16px;
+    margin: 0;
+    color: #082e2d;
+    font: 16px system-ui, sans-serif;
+}
+
+.sesion-demo button {
+    border: 1px solid #fff;
+    border-radius: 7px;
+    padding: 8px 14px;
+    color: #10554f;
+    background: #fff;
+    font: inherit;
+    cursor: pointer;
 }

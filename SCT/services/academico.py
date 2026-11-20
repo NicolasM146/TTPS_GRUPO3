@@ -25,6 +25,8 @@ TITULOS = {
     "tipos": "Tipos de actividad", "actividades": "Actividades", "turnos": "Turnos",
 }
 CODIGO_CATEDRA_DEMO = "DEMO-FFB"
+CODIGO_HISTOLOGIA_DEMO = "DEMO-HISTO"
+CODIGOS_CATEDRAS_DEMO = (CODIGO_CATEDRA_DEMO, CODIGO_HISTOLOGIA_DEMO)
 COMISIONES_DEMO = {
     "1": ("alumno_demo", "DEMO-10001/1"),
     "2": ("alumno2_demo", "DEMO-10002/1"),
@@ -206,32 +208,41 @@ def cupos(turno):
     return plazas, max(0, disponible)
 
 
-def cronograma_alumno(user):
+def inscripciones_alumno(user):
     p = perfil(user)
     if p.rol != PerfilUsuario.Rol.ALUMNO:
         raise PermissionDenied
-    return _filas_cronograma(Inscripcion.objects.filter(alumno=p))
+    return Inscripcion.objects.filter(alumno=p, fecha_baja__isnull=True)
 
 
-def cronograma_demo():
-    """Muestra el cronograma desde la inscripción ficticia de la comisión 1."""
-    comision = "1"
-    usuario, legajo = COMISIONES_DEMO[comision]
-    return _filas_cronograma(Inscripcion.objects.filter(
-        cursada__catedra__codigo=CODIGO_CATEDRA_DEMO,
-        comision__numero=int(comision),
+def inscripciones_demo():
+    """Devuelve las inscripciones de ejemplo del primer alumno ficticio."""
+    usuario, legajo = COMISIONES_DEMO["1"]
+    return Inscripcion.objects.filter(
+        cursada__catedra__codigo__in=CODIGOS_CATEDRAS_DEMO,
         alumno__rol=PerfilUsuario.Rol.ALUMNO,
         alumno__usuario__username=usuario,
         alumno__legajo=legajo,
         alumno__correo=f"{usuario}@example.com",
-    ))
+        fecha_baja__isnull=True,
+    )
 
 
-def _filas_cronograma(inscripciones):
+def cronograma_alumno(user, cursada_id=None):
+    return _filas_cronograma(inscripciones_alumno(user), cursada_id)
+
+
+def cronograma_demo(cursada_id=None):
+    return _filas_cronograma(inscripciones_demo(), cursada_id)
+
+
+def _filas_cronograma(inscripciones, cursada_id):
     ahora = timezone.now()
+    if cursada_id is not None:
+        inscripciones = inscripciones.filter(cursada_id=cursada_id)
     por_cursada = {
         inscripcion.cursada_id: inscripcion
-        for inscripcion in inscripciones.filter(fecha_baja__isnull=True).select_related("comision")
+        for inscripcion in inscripciones.select_related("comision")
     }
     turnos = Turno.objects.filter(
         actividad__unidad__cursada_id__in=por_cursada,

@@ -84,8 +84,10 @@ python manage.py cargar_demo_academico --con-acceso
 python manage.py runserver 127.0.0.1:8000
 ```
 
-Ingresá con `90000001` para ver el cronograma de la Comisión 1.
-Usá **Cerrar sesión** y entrá con `90000002` para ver el de la Comisión 2.
+Ingresá con `90000001` y elegí Fisiología o Histología en **Mis materias**.
+En Fisiología cursás en la Comisión 1 y en Histología, en la Comisión 3.
+Usá **Cerrar sesión** en la barra y entrá con `90000002` para ver Fisiología
+con la Comisión 2.
 Este acceso funciona con `DEBUG=True` desde el equipo local y reconoce
 únicamente las dos cuentas ficticias.
 

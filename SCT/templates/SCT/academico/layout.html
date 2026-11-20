@@ -8,7 +8,7 @@
 {% endblock %}
 
 {% block contenido_layout %}
-    <main>
+    <main class="{% block clase_principal %}principal-academico{% endblock %}">
         {% if menu %}
             <nav aria-label="Gestión académica">
                 {% for clave, nombre in menu %}

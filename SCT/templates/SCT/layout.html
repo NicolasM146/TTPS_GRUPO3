@@ -13,6 +13,14 @@
             alt="Facultad de Ciencias Médicas, Universidad Nacional de La Plata"
             width="325" height="56"
         >
+        {% if mostrar_cierre_demo %}
+            <form class="sesion-demo" method="post" action="{% url 'SCT:salir_demo' %}">
+                {% csrf_token %}
+                <button type="submit">Cerrar sesión</button>
+            </form>
+        {% elif demo %}
+            <p class="sesion-demo">Vista de estudiante · Datos de ejemplo</p>
+        {% endif %}
     </header>
     {% block contenido_layout %}{% endblock %}
 {% endblock %}

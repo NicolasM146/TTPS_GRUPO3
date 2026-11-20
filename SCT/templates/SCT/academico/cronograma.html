@@ -1,22 +1,15 @@
-{% extends 'SCT/academico/layout.html' %}
+{% extends 'SCT/academico/layout_estudiante.html' %}
 {% block titulo %}Cronograma académico · SCT{% endblock %}
-{% block contenido %}
+{% block contenido_estudiante %}
 <h1>Cronograma académico</h1>
-{% if dni_demo %}
-    <div class="sesion-demo">
-        <p><strong>Sesión de prueba</strong> · DNI {{ dni_demo }}</p>
-        <form method="post" action="{% url 'SCT:salir_demo' %}">
-            {% csrf_token %}
-            <button type="submit">Cerrar sesión</button>
-        </form>
-    </div>
-{% elif demo %}
-    <p class="etiqueta">Vista de estudiante · Datos de ejemplo</p>
+{% if materia %}
+    <p class="materia-cronograma">{{ materia.catedra.nombre }} · {{ materia.periodo }}</p>
 {% endif %}
 <p>Un cambio de turno aplica a una actividad y conserva tu comisión habitual.</p>
 
 {% if numeros_destino %}
     <form class="filtro-turnos" method="get">
+        <input type="hidden" name="cursada" value="{{ materia.pk }}">
         <div>
             <label for="destino">Comisión de destino</label>
             <select id="destino" name="destino">
@@ -27,7 +20,7 @@
             </select>
         </div>
         <button type="submit">Filtrar turnos</button>
-        {% if destino %}<a href="?">Ver todas</a>{% endif %}
+        {% if destino %}<a href="?cursada={{ materia.pk }}">Ver todas</a>{% endif %}
     </form>
 {% endif %}
 
@@ -76,6 +69,8 @@
         </section>
     {% endwith %}
 {% empty %}
-    <p class="tarjeta">No hay turnos futuros para tus inscripciones.</p>
+    <p class="tarjeta">
+        {% if materia %}No hay turnos futuros para esta materia.{% else %}No hay turnos futuros para tus inscripciones.{% endif %}
+    </p>
 {% endfor %}
 {% endblock %}

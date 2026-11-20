@@ -4,7 +4,7 @@ from django.contrib.auth.backends import BaseBackend
 from django.db.models import Exists, OuterRef
 
 from SCT.models import Inscripcion, PerfilUsuario
-from SCT.services.academico import CODIGO_CATEDRA_DEMO, COMISIONES_DEMO
+from SCT.services.academico import CODIGO_CATEDRA_DEMO, CODIGOS_CATEDRAS_DEMO, COMISIONES_DEMO
 
 BACKEND_DEMO = "SCT.acceso_demo.AccesoDemoBackend"
 DNI_DEMO = {"90000001": "1", "90000002": "2"}
@@ -26,7 +26,7 @@ def perfil_demo(comision):
     nombre, legajo = COMISIONES_DEMO[comision]
     inscripciones_reales = Inscripcion.objects.filter(
         alumno_id=OuterRef("pk"), fecha_baja__isnull=True,
-    ).exclude(cursada__catedra__codigo=CODIGO_CATEDRA_DEMO)
+    ).exclude(cursada__catedra__codigo__in=CODIGOS_CATEDRAS_DEMO)
     return PerfilUsuario.objects.select_related("usuario").filter(
         ~Exists(inscripciones_reales),
         usuario__username=nombre,

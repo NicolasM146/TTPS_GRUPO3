@@ -55,7 +55,7 @@ def catedras_visibles(user):
         return Catedra.objects.all()
     if p.rol == PerfilUsuario.Rol.DOCENTE:
         return Catedra.objects.filter(
-            cursada__comision__asignaciondocente__docente=p,
+            Q(cursada__comision__asignaciondocente__docente=p) | Q(membresiadocente__docente=p),
         ).distinct()
     return Catedra.objects.filter(
         cursada__inscripcion__alumno=p, cursada__inscripcion__fecha_baja__isnull=True,
@@ -135,7 +135,7 @@ def guardar(user, recurso, form):
         padre = {Cursada: "catedra_id", Comision: "cursada_id",
                  Unidad: "cursada_id", Actividad: "unidad_id", Turno: "actividad_id"}.get(type(obj))
         if padre and getattr(anterior, padre) != getattr(obj, padre):
-            raise ValidationError("No se puede trasladar un registro existente a otra cursada, unidad o actividad. Creá un registro nuevo para conservar las relaciones.")
+            raise ValidationError("No se puede trasladar un registro existente a otra cátedra, unidad o actividad. Creá un registro nuevo para conservar las relaciones.")
         cambio = instantanea(anterior) != instantanea(obj)
         if isinstance(obj, Turno):
             cambio = cambio or set(anterior.comisiones.values_list("pk", flat=True)) != set(

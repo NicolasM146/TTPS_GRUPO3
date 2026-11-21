@@ -26,7 +26,7 @@ class FormularioAcademico(forms.ModelForm):
             "codigo": "Código", "anticipacion_minutos": "Anticipación mínima (minutos)",
             "dias_apertura": "Días de apertura antes de la unidad",
             "limite_sct_por_defecto": "Límite de ingresos SCT por defecto",
-            "numero": "Número", "periodo": "Período académico",
+            "numero": "Número", "periodo": "Período académico", "cursada": "Cátedra",
             "apertura_sct": "Apertura SCT (opcional)", "cierre_sct": "Cierre SCT (opcional)",
             "es_recuperacion": "Es un turno de recuperación",
             "limite_sct": "Límite de ingresos SCT (opcional)",
@@ -39,7 +39,7 @@ class FormularioAcademico(forms.ModelForm):
                 self.fields[nombre].required = True
         if isinstance(self.instance, Turno):
             self.fields["comisiones"].required = True
-            self.fields["comisiones"].help_text = "Seleccioná una o más comisiones de la misma cursada. En recuperaciones son las únicas autorizadas."
+            self.fields["comisiones"].help_text = "Seleccioná una o más comisiones de la misma cátedra. En recuperaciones son las únicas autorizadas."
             if self.instance.pk and not self.is_bound:
                 self.initial["comisiones"] = self.instance.comisiones.all()
 
@@ -67,7 +67,7 @@ class FormularioAcademico(forms.ModelForm):
         if timezone.localdate(inicio) < unidad.fecha_inicio or timezone.localdate(fin) > unidad.fecha_fin:
             self.add_error("inicio", "El turno debe estar dentro de las fechas de la unidad.")
         if comisiones.exclude(cursada=unidad.cursada).exists():
-            self.add_error("comisiones", "Todas las comisiones deben ser de la cursada de la actividad.")
+            self.add_error("comisiones", "Todas las comisiones deben ser de la cátedra de la actividad.")
         otros = Turno.objects.filter(
             inicio__lt=fin, fin__gt=inicio, estado="habilitado",
             actividad__estado="habilitado",

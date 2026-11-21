@@ -1,0 +1,83 @@
+{% extends 'usuarios/base.html' %}
+
+{% block title %}Usuarios · SCT{% endblock %}
+
+{% block gestion %}
+<h1>Usuarios</h1>
+<div class="usuarios-herramientas">
+    <form class="usuarios-busqueda busqueda-padron" method="get" role="search"
+          data-busqueda-dinamica="resultados-usuarios">
+        <div class="busqueda-padron__texto">
+            <label class="solo-lectores" for="buscar-usuarios">Buscar usuarios</label>
+            <input id="buscar-usuarios" type="search" name="buscar" value="{{ busqueda }}"
+                   placeholder="Nombre, apellido o correo" maxlength="200">
+        </div>
+        <div class="busqueda-padron__catedras">
+            <details class="selector-multiple">
+                <summary aria-label="Filtrar por rol" data-resumen-rol>Todos los roles</summary>
+                <div class="selector-multiple__opciones">
+                    <label><input type="radio" name="rol" value="" {% if not rol %}checked{% endif %}> Todos los roles</label>
+                    <label><input type="radio" name="rol" value="docente" {% if rol == 'docente' %}checked{% endif %}> Docentes</label>
+                    <label><input type="radio" name="rol" value="administrador" {% if rol == 'administrador' %}checked{% endif %}> Administradores</label>
+                </div>
+            </details>
+        </div>
+        <a class="boton boton--secundario" href="{% url 'SCT:usuarios' %}">Limpiar</a>
+    </form>
+    <a class="boton boton--primario boton-crear-usuario" href="{% url 'SCT:crear_usuario' %}">
+        Crear usuario
+    </a>
+</div>
+<div id="resultados-usuarios" aria-live="polite">
+{{ tabla_react|json_script:"datos-tabla" }}
+<div data-react-tabla="datos-tabla">
+    <div class="tabla-scroll" role="region" aria-label="Cuentas del sistema" tabindex="0">
+        <table>
+            <caption>{{ pagina.paginator.count }} cuentas</caption>
+            <thead>
+                <tr>
+                    <th scope="col">Nombre y apellido</th>
+                    <th scope="col">Correo</th>
+                    <th scope="col">Rol</th>
+                    <th scope="col">Estado</th>
+                    <th class="acciones-usuario-titulo" scope="col">Acciones</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for p in pagina %}
+                    <tr>
+                        <td>{{ p.usuario.first_name }} {{ p.usuario.last_name }}</td>
+                        <td>{{ p.correo }}{% if p.legajo %}<br>{{ p.legajo }}{% endif %}</td>
+                        <td>{{ p.get_rol_display }}</td>
+                        <td>
+                            {% if p.desactivado_en %}Desactivada
+                            {% elif p.usuario.is_active %}Activa
+                            {% else %}Pendiente de activación{% endif %}
+                        </td>
+                        <td class="acciones-usuario">
+                            <a class="boton boton--secundario" href="{% url 'SCT:editar_usuario' p.pk %}">
+                                Editar
+                            </a>
+                            {% if not p.desactivado_en %}
+                                <a class="boton boton--peligro" href="{% url 'SCT:desactivar_usuario' p.pk %}">
+                                    Desactivar
+                                </a>
+                                {% if not p.email_confirmado_en and not p.usuario.is_active %}
+                                    <form method="post" action="{% url 'SCT:invitar_usuario' p.pk %}">
+                                        {% csrf_token %}
+                                        <button class="boton boton--primario" type="submit">Reenviar activación</button>
+                                    </form>
+                                {% endif %}
+                            {% endif %}
+                        </td>
+                    </tr>
+                {% empty %}
+                    <tr><td colspan="5">No hay usuarios registrados.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% include 'usuarios/paginacion.html' %}
+</div>
+{% endblock %}

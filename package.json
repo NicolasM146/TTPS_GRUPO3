@@ -1,0 +1,34 @@
+{
+  "name": "https_grupo3",
+  "version": "1.0.0",
+  "description": "Proyecto Django SCT para desarrollo con Docker. Python y las dependencias se instalan en la imagen; cada integrante solo necesita Docker con soporte para contenedores Linux y Docker Compose.",
+  "directories": {
+    "doc": "docs"
+  },
+  "scripts": {
+    "build": "esbuild frontend/usuarios/index.jsx --bundle --minify --outfile=SCT/static/SCT/dist/usuarios.js && tailwindcss -i frontend/usuarios/estilos.css -o SCT/static/SCT/dist/usuarios.css --minify"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/NicolasM146/HTTPS_GRUPO3.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "bugs": {
+    "url": "https://github.com/NicolasM146/HTTPS_GRUPO3/issues"
+  },
+  "homepage": "https://github.com/NicolasM146/HTTPS_GRUPO3#readme",
+  "dependencies": {
+    "@emotion/react": "^11.14.0",
+    "@emotion/styled": "^11.14.1",
+    "@mui/material": "^9.5.0",
+    "@tailwindcss/cli": "^4.3.5",
+    "esbuild": "^0.28.2",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "tailwindcss": "^4.3.5"
+  },
+  "private": true
+}

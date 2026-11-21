@@ -1,0 +1,149 @@
+:root { --gestion-fondo: #f5f8f7; --gestion-tinta: #153b38; --gestion-acento: #006c64; --gestion-borde: #c1cfcc; --gestion-error: #9e2424; }
+body { background: var(--gestion-fondo); color: var(--gestion-tinta); font: 16px/1.5 system-ui, sans-serif; }
+a { color: var(--gestion-acento); text-underline-offset: 3px; }
+.gestion { max-width: 1280px; margin: 0 auto; padding: 24px; }
+h1 { font-size: 28px; line-height: 1.2; margin: 24px 0; }
+h2 { font-size: 22px; }
+.navegacion-gestion, .enlaces-acceso, .titulo-acciones, .paginacion { display: flex; flex-wrap: wrap; align-items: center; gap: 16px 24px; }
+.titulo-acciones { justify-content: space-between; }
+.usuarios-herramientas { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; margin: 0 0 24px; }
+.usuarios-busqueda { display: flex; flex: 0 1 680px; max-width: 680px; align-items: center; gap: 10px; min-width: 0; margin: 0; }
+.usuarios-busqueda input { flex: 1 1 360px; min-width: 240px; min-height: 44px; }
+.usuarios-busqueda select { flex: 0 0 180px; width: auto; min-width: 0; min-height: 44px; }
+.usuarios-busqueda .selector-rol { box-sizing: border-box; min-height: 44px; padding: 10px 12px; border: 1px solid #a7beb7; border-radius: 4px; background-color: #fff; color: #153b38; font: inherit; cursor: pointer; }
+.usuarios-busqueda .boton { flex: none; }
+.usuarios-herramientas .boton-crear-usuario { min-height: 52px; min-width: 180px; }
+.solo-lectores { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+.formulario-gestion { max-width: 560px; margin: 40px auto; }
+form > div { margin-bottom: 20px; }
+label { display: block; font-weight: 600; margin-bottom: 6px; }
+input, select, textarea { box-sizing: border-box; width: 100%; min-height: 44px; border: 1px solid var(--gestion-borde); border-radius: 4px; background: white; padding: 10px; font: inherit; color: inherit; }
+select[multiple] { min-height: 145px; }
+:focus-visible { outline: 3px solid #006c64; outline-offset: 3px; }
+.helptext { display: block; font-size: 14px; margin-top: 6px; }
+.helptext ul { padding-left: 20px; }
+.errorlist { color: var(--gestion-error); padding-left: 20px; }
+.aviso { background: #e0eee9; padding: 16px; }
+.enlaces-acceso { justify-content: center; margin-top: 24px; }
+.enlaces-acceso a, .volver-acceso a { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; color: #006c64; font-weight: 700; text-decoration-thickness: 2px; text-underline-offset: 4px; }
+.enlaces-acceso a:hover, .volver-acceso a:hover { color: #004e48; }
+.volver-acceso { margin: 24px 0 0; text-align: center; }
+.filtros { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; margin: 24px 0; }
+.filtros > div { flex: 1 1 150px; margin: 0; }
+.tabla-scroll { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; background: white; text-align: left; }
+caption { text-align: left; padding: 12px 0; }
+th, td { padding: 14px 12px; border-bottom: 1px solid #dee5e3; vertical-align: top; }
+th { font-size: 14px; font-weight: 600; }
+td a { display: inline-block; margin: 0 12px 8px 0; }
+.paginacion { justify-content: center; margin-top: 20px; }
+.resultado-importacion { margin: 32px 0; }
+@media(max-width: 640px) { .gestion { padding: 16px; } h1 { font-size: 24px; } .formulario-gestion { margin: 24px auto; } .filtros > div { flex-basis: 40%; } .enlaces-acceso a { min-height: 44px; display: flex; align-items: center; } }
+
+/* Superficies y jerarquía visual de gestión. */
+.gestion { padding-top: 40px; padding-bottom: 72px; }
+.gestion h1 { color: #153f3a; font-size: clamp(28px, 3vw, 38px); letter-spacing: -.035em; }
+.gestion .formulario-gestion { margin-top: 32px; padding: clamp(24px, 4vw, 40px); border: 1px solid #dbe7e2; border-radius: 12px; background: #fff; box-shadow: 0 12px 36px rgb(22 67 58 / 5%); }
+.gestion .formulario-gestion h1 { margin-top: 0; }
+.gestion .tabla-scroll { border: 1px solid #dbe7e2; border-radius: 8px; }
+.gestion table { line-height: 1.5; }
+.gestion th { background: #2d665d; color: #fff; }
+.gestion tbody tr:hover { background: #eef7f2; }
+.gestion .acciones-usuario { text-align: right; }
+.gestion .acciones-usuario-titulo { text-align: center; }
+.gestion .identidad-padron { text-align: center; vertical-align: middle; }
+.lista-catedras-padron { display: flex; flex-wrap: nowrap; gap: 6px; white-space: nowrap; }
+.etiqueta-catedra-padron { display: inline-flex; align-items: center; min-height: 28px; padding: 3px 9px; border: 1px solid #c5d9d1; border-radius: 999px; background: #edf5f1; color: #24564c; font-size: 13px; line-height: 1.2; white-space: nowrap; }
+.gestion .acciones-usuario .boton { margin: 2px; }
+.gestion input:focus, .gestion select:focus, .gestion textarea:focus { border-color: #14766a; }
+@media (max-width: 640px) { .gestion { padding: 24px 16px 48px; } }
+
+/* Alta y edición de cuentas. */
+.gestion .formulario-gestion--cuenta { box-sizing: border-box; width: 100%; max-width: none; }
+.formulario-cuenta__campos, .formulario-cuenta--respaldo { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 28px; }
+.formulario-cuenta--respaldo .formulario-acciones, .formulario-cuenta--respaldo > .errorlist { grid-column: 1 / -1; }
+.formulario-cuenta__campos .campo-cuenta--catedras,
+.formulario-cuenta__campos .campo-cuenta--comisiones { grid-column: 1 / -1; }
+.formulario-acciones { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin-top: 12px; }
+.formulario-acciones { justify-content: center; gap: 20px; }
+.identidad-baja { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 10px 24px; margin: 0 auto 24px; color: #254b48; text-align: center; font-size: 18px; font-weight: 650; }
+.identidad-baja span + span { padding-left: 24px; border-left: 1px solid #c5d9d1; }
+.formulario-acciones .boton--peligro-solid,
+.formulario-acciones a.boton--peligro-solid { color: #fff !important; background: #9e3d3d !important; border-color: #9e3d3d !important; }
+.formulario-acciones .boton--peligro-solid:hover { background: #7c2e2e !important; border-color: #7c2e2e !important; }
+.formulario-cuenta .formulario-acciones { justify-content: center; gap: 24px; margin-top: 28px; }
+.formulario-cuenta .formulario-acciones > button, .formulario-cuenta .formulario-acciones > .boton { min-width: 180px; min-height: 52px; padding: 12px 28px; font-size: 16px; }
+.formulario-gestion--confirmacion .formulario-acciones > .boton { min-width: 160px; min-height: 52px; padding: 12px 24px; }
+.formulario-gestion--acceso .formulario-acciones > button { width: min(100%, 280px); min-height: 52px; }
+.selector-multiple { position: relative; }
+.selector-archivo { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.selector-archivo label { box-sizing: border-box; width: 100%; min-height: 110px; padding: 24px; margin: 0; cursor: pointer; overflow-wrap: anywhere; }
+.selector-archivo--arrastrando label { background: #e0f1e9; border-color: #006c64; outline: 2px dashed #006c64; outline-offset: -4px; }
+.selector-archivo__input { position: absolute; width: 1px; min-height: 1px; height: 1px; padding: 0; opacity: 0; }
+.selector-archivo:has(.selector-archivo__input:focus-visible) label { outline: 3px solid #006c64; outline-offset: 3px; }
+.comisiones-por-catedra { display: grid; gap: 10px; }
+.selector-multiple summary { box-sizing: border-box; min-height: 48px; padding: 12px 14px; border: 1px solid #a7beb7; border-radius: 4px; cursor: pointer; background: #fff; }
+.selector-importacion summary { text-align: center; }
+.selector-multiple__opciones { max-height: 240px; overflow-y: auto; padding: 6px; border: 1px solid #a7beb7; border-top: 0; border-radius: 0 0 4px 4px; background: #fff; }
+.selector-multiple__opciones label { display: flex; align-items: center; gap: 10px; min-height: 44px; margin: 0; padding: 6px 10px; font-weight: 400; cursor: pointer; }
+.selector-multiple__opciones label:hover { background: #eaf4f0; }
+.selector-multiple__opciones input { flex: none; width: 18px; min-height: 18px; height: 18px; margin: 0; }
+.selector-importacion .selector-multiple__opciones { position: absolute; z-index: 10; top: calc(100% + 4px); left: 0; box-sizing: border-box; width: 100%; border: 1px solid #a7beb7; border-radius: 4px; box-shadow: 0 8px 20px rgb(23 57 63 / 14%); }
+.usuarios-busqueda .selector-multiple__opciones input[type="checkbox"],
+.usuarios-busqueda .selector-multiple__opciones input[type="radio"] { flex: 0 0 18px; width: 18px; min-width: 18px; max-width: 18px; height: 18px; min-height: 18px; padding: 0; }
+.usuarios-busqueda .selector-multiple__opciones label { box-sizing: border-box; width: 100%; white-space: normal; overflow-wrap: anywhere; }
+.usuarios-busqueda .selector-multiple__opciones { overflow-x: hidden; }
+.selector-multiple__opciones p { margin: 10px; }
+@media (max-width: 640px) {
+ .usuarios-busqueda { flex: 1 1 100%; max-width: none; }
+ .usuarios-busqueda input { flex-basis: 100%; min-width: 0; }
+ .usuarios-busqueda select { flex: 1 1 150px; }
+ .usuarios-herramientas .boton-crear-usuario { width: 100%; }
+ .gestion .formulario-gestion--cuenta { padding: 20px; }
+ .formulario-cuenta__campos, .formulario-cuenta--respaldo { grid-template-columns: minmax(0, 1fr); }
+ .formulario-cuenta__campos .campo-cuenta--catedras, .formulario-cuenta__campos .campo-cuenta--comisiones { grid-column: auto; }
+ .formulario-cuenta .formulario-acciones { gap: 12px; }
+ .formulario-cuenta .formulario-acciones > * { flex: 1 1 100%; }
+ .formulario-gestion--confirmacion .formulario-acciones > .boton { flex: 1 1 140px; }
+}
+
+.busqueda-padron { display: flex; flex: 0 1 680px; max-width: 680px; flex-wrap: wrap; align-items: end; }
+.busqueda-padron__texto { display: flex; flex: 1 1 360px; max-width: 430px; align-items: center; gap: 10px; min-width: 0; }
+.busqueda-padron__fecha { flex: 0 1 155px; min-width: 140px; }
+.busqueda-padron__fecha label, .busqueda-padron__etiqueta { display: block; margin-bottom: 6px; font-size: 14px; font-weight: 600; }
+.busqueda-padron__fecha input { width: 100%; }
+.busqueda-padron__catedras { position: relative; z-index: 5; flex: 0 1 210px; min-width: 190px; }
+.busqueda-padron__catedras .selector-multiple summary { min-height: 44px; padding: 10px 12px; }
+.busqueda-padron__catedras .selector-multiple__opciones { position: absolute; z-index: 10; top: calc(100% + 4px); left: 0; box-sizing: border-box; width: 100%; max-height: 220px; overflow-y: auto; border: 1px solid #a7beb7; border-radius: 4px; background: #fff; box-shadow: 0 8px 20px rgb(23 57 63 / 14%); }
+.busqueda-padron > .boton { flex: 0 0 auto; align-self: end; }
+.usuarios-busqueda.busqueda-padron { display: grid; grid-template-columns: minmax(180px, 1fr) minmax(190px, 210px) auto; align-items: end; }
+.usuarios-busqueda.busqueda-padron > div { min-width: 0; margin-bottom: 0; }
+@media (max-width: 640px) {
+    .busqueda-padron { max-width: none; }
+    .busqueda-padron__texto { flex-basis: 100%; max-width: none; }
+    .busqueda-padron__catedras { flex: 1 1 0; min-width: 0; }
+    .usuarios-busqueda.busqueda-padron { grid-template-columns: minmax(0, 1fr) auto; }
+    .usuarios-busqueda.busqueda-padron .busqueda-padron__texto { grid-column: 1 / -1; }
+}
+
+/* Barras equivalentes en Usuarios y Padrón. */
+.usuarios-herramientas { min-height: 52px; margin-bottom: 24px; }
+.usuarios-busqueda,
+.busqueda-padron { flex-basis: 680px; max-width: 680px; }
+.usuarios-busqueda > input,
+.busqueda-padron__texto > input,
+.usuarios-busqueda > select,
+.usuarios-busqueda > .boton,
+.busqueda-padron .boton,
+.busqueda-padron__catedras summary { min-height: 44px; }
+.usuarios-busqueda > .boton,
+.busqueda-padron .boton { padding: 9px 16px; }
+#resultados-usuarios,
+#resultados-padron { margin-top: 24px; }
+@media (max-width: 640px) {
+ .usuarios-busqueda,
+ .busqueda-padron { flex-basis: 100%; max-width: none; }
+}
+
+.auditoria-filtros .selector-multiple__opciones input[type="radio"] { flex: 0 0 18px; width: 18px; min-width: 18px; max-width: 18px; height: 18px; min-height: 18px; padding: 0; }
+.auditoria-etiqueta { display: block; margin-bottom: 6px; font-weight: 600; }

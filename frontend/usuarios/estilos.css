@@ -1,0 +1,16 @@
+/* Tailwind 4: se limita el escaneo al JSX de este módulo. */
+@import "tailwindcss" source(none);
+@source "./index.jsx";
+
+@layer components {
+  .control-usuario {
+    @apply box-border min-h-11 w-full rounded border border-[#c1cfcc];
+    @apply bg-white p-2.5 text-base text-[#153b38];
+  }
+
+  select[multiple].control-usuario {
+    @apply min-h-36;
+  }
+
+
+}

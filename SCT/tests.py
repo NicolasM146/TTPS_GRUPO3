@@ -52,7 +52,7 @@ class RestriccionesSCTTests(TestCase):
         inscripcion = Inscripcion(
             alumno=self.alumno, cursada=self.otra_cursada, comision=self.comision,
         )
-        with self.assertRaisesMessage(ValidationError, "La comisión debe pertenecer a la cursada."):
+        with self.assertRaisesMessage(ValidationError, "La comisión debe pertenecer a la cátedra."):
             inscripcion.full_clean()
 
     def test_cambio_exige_turnos_distintos_y_permite_historial(self):

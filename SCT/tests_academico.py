@@ -61,10 +61,10 @@ class AcademicoTests(TestCase):
             with self.assertRaises(PermissionDenied):
                 exigir_gestion(usuario, "turnos")
         self.client.force_login(self.alumno.usuario)
-        self.assertContains(self.client.get(reverse("SCT:inicio")), "Tu turno habitual")
+        self.assertRedirects(self.client.get(reverse("SCT:inicio")), reverse("SCT:cronograma"))
         self.assertEqual(self.client.get(reverse("SCT:cronograma")).status_code, 200)
         self.client.force_login(self.admin)
-        self.assertEqual(self.client.get(reverse("SCT:inicio")).status_code, 403)
+        self.assertRedirects(self.client.get(reverse("SCT:inicio")), reverse("SCT:padron"))
 
     def test_superusuario_sin_perfil_no_recibe_permisos(self):
         tecnico = get_user_model().objects.create_superuser("root", "root@example.com", "clave-prueba")
@@ -230,9 +230,9 @@ class AcademicoTests(TestCase):
         self.alumno.usuario.save()
         self.assertEqual(cupos(self.turnos[0])[0], 9)
 
-    def test_modulo_academico_no_publica_acceso_de_cuentas(self):
+    def test_ingreso_real_en_raiz_y_cierre_requiere_sesion(self):
         self.assertEqual(self.client.get("/ingresar/").status_code, 404)
-        self.assertEqual(self.client.get("/salir/").status_code, 404)
+        self.assertRedirects(self.client.get("/salir/"), reverse("SCT:inicio") + "?next=/salir/")
 
     @override_settings(DEBUG=False)
     def test_cronograma_requiere_sesion_fuera_de_demo(self):
@@ -250,7 +250,7 @@ class AcademicoTests(TestCase):
     @override_settings(DEBUG=True, SCT_ACCESO_DEMO=False)
     def test_demo_distingue_comision_propia_y_turnos_alternativos(self):
         call_command("cargar_demo_academico", stdout=StringIO())
-        inicio = reverse("SCT:inicio")
+        inicio = reverse("SCT:cronograma")
         respuesta = self.client.get(inicio, {"comision": "2"})
         self.assertContains(respuesta, "Vista de estudiante")
         self.assertContains(respuesta, "Tu comisión: <strong>Comisión 1</strong>", html=True)

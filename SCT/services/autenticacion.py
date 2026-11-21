@@ -1,0 +1,158 @@
+"""Identificación, enlaces de un uso y límites persistentes sin guardar secretos."""
+import hashlib
+import secrets
+from datetime import timedelta
+
+from django.conf import settings
+from django.contrib.auth import get_user_model
+from django.contrib.auth.backends import ModelBackend
+from django.contrib.auth.password_validation import validate_password
+from django.core import mail
+from django.core.exceptions import ValidationError
+from django.db import transaction
+from django.db.models import Q
+from django.urls import reverse
+from django.utils import timezone
+
+from SCT.models import Inscripcion, LimiteIntentos, PerfilUsuario, TokenConfirmacion
+from SCT.services.usuarios import registrar
+
+
+class AccesoSCTBackend(ModelBackend):
+    def authenticate(self, request, username=None, password=None, **kwargs):
+        p = identificar(username or "")
+        u = p.usuario if p else None
+        if u is None:
+            get_user_model()().set_password(password)
+            return None
+        if u.check_password(password) and self.user_can_authenticate(u) and p.email_confirmado_en:
+            return u
+        return None
+
+
+def identificar(valor):
+    valor = valor.strip()
+    candidatos = PerfilUsuario.objects.select_related("usuario").filter(
+        Q(rol="alumno", legajo=valor) | Q(correo__iexact=valor)
+    )
+    # Identificadores ambiguos se rechazan, nunca se elige arbitrariamente una cuenta.
+    filas = list(candidatos[:2])
+    return filas[0] if len(filas) == 1 else None
+
+
+@transaction.atomic
+def permitir_intento(ambito, valor):
+    ahora = timezone.now()
+    clave = hashlib.sha256((ambito + ":" + valor.strip().lower()).encode()).hexdigest()
+    limite, _ = LimiteIntentos.objects.select_for_update().get_or_create(clave=clave, defaults={"inicio": ahora})
+    ventana = settings.SCT_LIMITE_VENTANA_SEGUNDOS
+    if limite.inicio + timedelta(seconds=ventana) <= ahora:
+        limite.inicio, limite.cantidad = ahora, 0
+    limite.cantidad += 1
+    limite.save()
+    return limite.cantidad <= settings.SCT_LIMITE_INTENTOS
+
+
+def permitir_peticion(request, ambito, identificador):
+    # Se ignoran cabeceras de proxy manipulables; dos límites independientes.
+    por_ip = permitir_intento(ambito + "_ip", request.META.get("REMOTE_ADDR", ""))
+    por_cuenta = permitir_intento(ambito + "_cuenta", identificador)
+    return por_ip and por_cuenta
+
+
+def _enviar(correo, enlace):
+    mail.send_mail("Acceso al Sistema de Cambios Transitorios", 
+                   "Para continuar con tu solicitud de acceso al SCT, abrí este enlace de un solo uso:\n\n" + enlace,
+                   settings.DEFAULT_FROM_EMAIL, [correo])
+
+
+def emitir_token(p, finalidad, base_url):
+    ahora = timezone.now()
+    TokenConfirmacion.objects.filter(perfil=p, finalidad=finalidad, usado_en__isnull=True,
+                                    invalidado_en__isnull=True).update(invalidado_en=ahora)
+    secreto = secrets.token_urlsafe(32)
+    segundos = settings.SCT_ACTIVACION_SEGUNDOS if finalidad == "activacion" else settings.SCT_RECUPERACION_SEGUNDOS
+    TokenConfirmacion.objects.create(perfil=p, resumen=hashlib.sha256(secreto.encode()).hexdigest(),
+                                    finalidad=finalidad, correo_destino=p.correo,
+                                    vence_en=ahora + timedelta(seconds=segundos))
+    enlace = (settings.SCT_URL_PUBLICA or base_url).rstrip("/") + reverse("SCT:confirmar_enlace", args=[secreto])
+    transaction.on_commit(lambda: _enviar(p.correo, enlace))
+
+
+@transaction.atomic
+def solicitar_registro(legajo, password, base_url):
+    p = PerfilUsuario.objects.select_for_update().select_related("usuario").filter(rol="alumno", legajo=legajo).first()
+    if not p or p.desactivado_en or p.usuario.is_active or p.email_confirmado_en:
+        return
+    if not Inscripcion.objects.filter(alumno=p, fecha_baja__isnull=True).exists():
+        return
+    validate_password(password, p.usuario)
+    p.usuario.set_password(password)
+    p.usuario.save(update_fields=["password"])
+    emitir_token(p, "activacion", base_url)
+    registrar(None, p, "RF03_solicitud", despues={"activacion_pendiente": True})
+
+
+@transaction.atomic
+def invitar_cuenta(actor, p, base_url):
+    from SCT.services.usuarios import exigir_admin
+    exigir_admin(actor)
+    p = PerfilUsuario.objects.select_for_update().select_related("usuario").get(pk=p.pk)
+    if p.desactivado_en or p.usuario.is_active or p.email_confirmado_en:
+        raise ValidationError("La cuenta ya fue activada.")
+    if p.rol == "alumno" and not Inscripcion.objects.filter(alumno=p, fecha_baja__isnull=True).exists():
+        raise ValidationError("El estudiante requiere una inscripción vigente.")
+    emitir_token(p, "activacion", base_url)
+
+
+@transaction.atomic
+def solicitar_recuperacion(identificador, base_url):
+    p = identificar(identificador)
+    if p is None:
+        # RF07 admite también el correo del estudiante.
+        p = PerfilUsuario.objects.select_related("usuario").filter(correo__iexact=identificador.strip()).first()
+    if p is None:
+        return
+    p = PerfilUsuario.objects.select_for_update().select_related("usuario").get(pk=p.pk)
+    if p.usuario.is_active and p.email_confirmado_en:
+        emitir_token(p, "recuperacion", base_url)
+
+
+def buscar_token(secreto):
+    return TokenConfirmacion.objects.select_related("perfil__usuario").filter(
+        resumen=hashlib.sha256(secreto.encode()).hexdigest(), usado_en__isnull=True,
+        invalidado_en__isnull=True, vence_en__gt=timezone.now(),
+    ).first()
+
+
+@transaction.atomic
+def consumir_token(secreto, password=None):
+    preliminar = buscar_token(secreto)
+    if not preliminar:
+        raise ValidationError("El enlace venció o ya fue utilizado. Solicitá uno nuevo.")
+    p = PerfilUsuario.objects.select_for_update().select_related("usuario").get(pk=preliminar.perfil_id)
+    t = TokenConfirmacion.objects.select_for_update().get(pk=preliminar.pk)
+    ahora = timezone.now()
+    if p.desactivado_en or t.usado_en or t.invalidado_en or t.vence_en <= ahora or t.correo_destino.lower() != p.correo.lower():
+        raise ValidationError("El enlace venció o ya fue utilizado.")
+    if t.finalidad == "recuperacion" and (not p.usuario.is_active or not p.email_confirmado_en):
+        raise ValidationError("El enlace ya no está disponible.")
+    if t.finalidad == "activacion":
+        if p.email_confirmado_en or p.usuario.is_active:
+            raise ValidationError("La cuenta ya fue activada.")
+        if p.rol == "alumno" and not Inscripcion.objects.filter(alumno=p, fecha_baja__isnull=True).exists():
+            raise ValidationError("No hay una inscripción vigente para activar esta cuenta.")
+        p.email_confirmado_en = ahora
+        p.usuario.is_active = True
+    if password:
+        validate_password(password, p.usuario)
+        p.usuario.set_password(password)
+    elif not p.usuario.has_usable_password() or t.finalidad == "recuperacion":
+        raise ValidationError("Definí una contraseña para continuar.")
+    p.usuario.save()
+    p.save(update_fields=["email_confirmado_en"])
+    t.usado_en = ahora
+    t.save(update_fields=["usado_en"])
+    TokenConfirmacion.objects.filter(perfil=p, usado_en__isnull=True, invalidado_en__isnull=True).update(invalidado_en=ahora)
+    registrar(None, p, "RF03" if t.finalidad == "activacion" else "RF07", despues={"cuenta_activa": True})
+    return p

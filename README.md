@@ -57,9 +57,9 @@ Esta configuración usa el servidor de desarrollo de Django.
 
 ## Módulo 2: estructura académica y cronograma
 
-Abrir http://localhost:8000/ para ver el cronograma. En desarrollo se puede
+Abrir http://localhost:8000/cronograma/ para ver el cronograma de desarrollo. En desarrollo se puede
 recorrer el ejemplo sin una cuenta. Las pantallas de esta rama son el ingreso
-de prueba y el cronograma del estudiante.
+de prueba y el cronograma del estudiante; el módulo 1 incorpora el acceso real y la gestión.
 
 Para probar con datos ficticios, con Docker funcionando:
 
@@ -102,3 +102,122 @@ Validaciones del módulo:
 docker compose run --rm web python manage.py test SCT
 docker compose run --rm web python manage.py makemigrations --check --dry-run
 ```
+
+## Módulo 1: usuarios, autenticación y padrón
+
+La raíz `/` abre el inicio de sesión real. Antes de usarlo, aplicar migraciones:
+
+```sh
+docker compose run --rm web python manage.py migrate
+docker compose run --rm web python manage.py crear_admin_sct --correo tu-correo@dominio.edu --nombre TuNombre --apellido TuApellido
+```
+
+El correo con el enlace para definir contraseña aparece en la consola del comando.
+Abrilo y confirmá la contraseña para activar al primer administrador SCT.
+El comando permite reenviar la invitación del mismo primer administrador si aún
+está pendiente; una vez activado, los siguientes se crean desde **Usuarios**.
+`createsuperuser` por sí solo no concede el rol administrador SCT.
+
+Después de iniciar sesión, el administrador puede crear docentes, administradores
+y estudiantes, editar sus datos, consultar el padrón, importar un CSV y dar bajas.
+Los docentes pueden importar y consultar el padrón de sus cátedras autorizadas.
+Se ingresa con legajo o correo registrado. La contraseña debe tener al menos 7 caracteres.
+**Primer ingreso** envía la confirmación al correo del padrón. **Olvidé mi
+contraseña** permite recuperar el acceso; **Cambiar contraseña** exige la actual.
+
+Para importar, deben existir la cátedra, su período y sus comisiones (gestión
+académica). Seleccionar la cátedra y cargar un `.csv` UTF-8 de hasta 2 MiB:
+
+```csv
+legajo,apellido,nombre,email,comision
+10001/1,Pérez,Ana,ana@dominio.edu,1
+```
+
+Se admite `correo` en lugar de `email`, columna `dni` opcional, BOM y punto y
+coma como separador. Este formato es provisional hasta contar con un export
+oficial de SIU-Guaraní. Los datos del ejemplo son sintéticos.
+
+Reimportar no duplica alumnos ni inscripciones. Si el legajo ya existe y se
+importa otra cátedra, se agrega la inscripción al mismo alumno. Los conflictos
+se informan por fila sin sobrescribir comisiones vigentes o correos confirmados.
+Los filtros de fecha del padrón corresponden a la fecha de alta de inscripción.
+
+La baja de una inscripción conserva la cuenta y sus otras cátedras. La
+desactivación de cuenta afecta todas sus inscripciones e invalida las sesiones.
+Ambas acciones piden motivo, conservan historia y cancelan los SCT futuros
+activos afectados. No se permite autodesactivación del administrador.
+
+Los mensajes de correo se imprimen en consola: todavía no se conecta SMTP.
+`SCT_URL_PUBLICA` fija la URL del sistema para los enlaces; las duraciones,
+límites y remitente están documentados en `.env.example`. Si ejecutás Python
+localmente, exportá las variables en tu terminal: Django no lee `.env` por sí solo.
+Docker Compose debe recibir esas variables en el contenedor para aplicarlas.
+
+También se puede verificar localmente sin Docker:
+
+```sh
+python -m venv .venv
+.venv/bin/pip install -r requirements.txt
+.venv/bin/python manage.py check
+.venv/bin/python manage.py makemigrations --check --dry-run
+.venv/bin/python manage.py test SCT
+```
+
+Las migraciones preservan el esquema inicial. SQLite protege la auditoría con
+triggers contra edición/borrado; no habilita pruebas de locks reales del motor
+SCT. La consulta de auditoría RF27 corresponde a otro módulo.
+
+### Frontend de usuarios y padrón
+
+Las pantallas de usuarios usan React, Material UI y Tailwind integrados en Django. Las rutas,
+la autorización, los formularios y las validaciones siguen en Django. Se conserva
+HTML de respaldo para cuando JavaScript no está disponible. Los archivos
+compilados de `SCT/static/SCT/dist/` se incluyen en el repositorio, por lo que
+Docker no necesita instalar Node para ejecutar el proyecto.
+
+Para modificar los componentes en `frontend/usuarios/`, instalá Node y ejecutá:
+
+```sh
+npm ci
+npm run build
+```
+
+Incluí los archivos compilados actualizados junto con los cambios de código.
+
+### Datos sintéticos para pruebas locales
+
+Para poblar una base de desarrollo con una muestra más amplia:
+
+```sh
+.venv/bin/python manage.py migrate
+.venv/bin/python manage.py cargar_datos_prueba
+```
+
+Con Docker Compose, usar `docker compose run --rm web python manage.py cargar_datos_prueba`
+después de aplicar las migraciones. El comando requiere `DEBUG=True`, agrega datos
+ficticios sin borrar ni actualizar registros existentes y se puede repetir sin
+crear duplicados. Si un identificador reservado ya pertenece a otra cuenta o
+cátedra, cancela la operación. Usar solo en una base de desarrollo: las cuentas
+de ejemplo tienen una contraseña pública y el comando agrega eventos de auditoría.
+
+Crea tres cátedras identificadas como datos de prueba, cinco comisiones por
+cátedra, 120 estudiantes, tres docentes, un administrador, 360 inscripciones y
+90 turnos. Los legajos usan el formato `25853/6` y cada estudiante queda
+inscripto en las tres cátedras, cuyos nombres son Fisiología, Histología y
+Biofísica. Las fechas de los cronogramas se fijan
+al crear los registros; repetir el comando conserva las fechas existentes.
+
+Para ingresar a la aplicación:
+
+- Administrador: `sct_prueba_admin@example.com`.
+- Docente: `sct_prueba_docente1@example.com`.
+- Estudiante: legajo `25801/6`.
+- Contraseña compartida de prueba: `SCT-Demo-2026!`.
+
+Los correos terminan en `example.com` y no se envían invitaciones. La carga no
+registra asistencia ni crea cambios transitorios: esas funciones dependen de los
+flujos implementados por sus módulos.
+
+También se crean accesos rápidos para desarrollo: `admin@example.com`,
+`docente@example.com` y el legajo `1234`, todos con contraseña `1234`.
+Estas cuentas son únicamente para pruebas locales.

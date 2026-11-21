@@ -5,3 +5,7 @@ venv/
 .env
 db.sqlite3
 db.sqlite3-journal
+compose.yaml
+
+# Dependencias de frontend
+node_modules/

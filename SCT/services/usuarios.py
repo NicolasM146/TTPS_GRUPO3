@@ -1,0 +1,180 @@
+"""Administración de cuentas, pertenencia e inscripciones con auditoría."""
+from uuid import uuid4
+
+from django.contrib.auth import get_user_model
+from django.core.exceptions import PermissionDenied, ValidationError
+from django.db import transaction
+from django.db.models import Q
+from django.utils import timezone
+
+from SCT.models import (
+    CambioTransitorio, Catedra, Comision, EventoAuditoria, Inscripcion,
+    MembresiaDocente, PerfilUsuario, TokenConfirmacion, Turno,
+)
+from SCT.services.academico import perfil
+
+
+def exigir_admin(actor):
+    if perfil(actor).rol != PerfilUsuario.Rol.ADMIN:
+        raise PermissionDenied
+
+
+def registrar(actor, obj, operacion, antes=None, despues=None, motivo="", catedra=None):
+    EventoAuditoria.objects.create(
+        actor=actor, rol_actor=perfil(actor).rol if actor else "Sistema",
+        entidad=obj._meta.model_name, entidad_id=obj.pk, operacion=operacion,
+        antes=antes, despues=despues, justificacion=motivo, catedra=catedra,
+    )
+
+
+def datos_publicables(p):
+    return {"nombre": p.usuario.first_name, "apellido": p.usuario.last_name,
+            "correo": p.correo, "legajo": p.legajo, "dni": p.dni,
+            "rol": p.rol, "activo": p.usuario.is_active}
+
+
+def bloquear_catedras():
+    # Mismo coordinador que el módulo académico, siempre en orden estable.
+    list(Catedra.objects.select_for_update().order_by("pk"))
+
+
+def crear_perfil(*, nombre, apellido, correo, rol, legajo=None, dni=""):
+    u = get_user_model()(username="sct_" + uuid4().hex, first_name=nombre,
+                         last_name=apellido, email=correo.lower(), is_active=False)
+    u.set_unusable_password()
+    u.full_clean()
+    u.save()
+    p = PerfilUsuario(usuario=u, correo=correo.lower(), rol=rol, legajo=legajo or None, dni=dni)
+    p.full_clean()
+    p.save()
+    return p
+
+
+def inscribir(p, comision):
+    if p.rol != PerfilUsuario.Rol.ALUMNO:
+        raise ValidationError("La inscripción requiere un estudiante.")
+    actual = Inscripcion.objects.filter(alumno=p, cursada=comision.cursada, fecha_baja__isnull=True).first()
+    if actual:
+        if actual.comision_id != comision.pk:
+            raise ValidationError("El estudiante ya tiene otra comisión en esta cátedra. Requiere revisión.")
+        return actual
+    if Inscripcion.objects.filter(alumno=p, cursada=comision.cursada).exists():
+        raise ValidationError("Existe una baja previa en esta cátedra. Requiere revisión administrativa.")
+    i = Inscripcion(alumno=p, cursada=comision.cursada, comision=comision)
+    i.full_clean()
+    i.save()
+    return i
+
+
+@transaction.atomic
+def guardar_cuenta(actor, datos, cuenta_id=None):
+    exigir_admin(actor)
+    bloquear_catedras()
+    list(PerfilUsuario.objects.select_for_update().filter(rol=PerfilUsuario.Rol.ADMIN).order_by("pk"))
+    nueva = cuenta_id is None
+    comisiones = list(datos.get("comisiones", []))
+    catedras = list(datos.get("catedras", []))
+    rol = datos["rol"]
+    if rol == PerfilUsuario.Rol.ALUMNO and (not datos.get("legajo") or not comisiones):
+        raise ValidationError("El estudiante requiere legajo y al menos una comisión.")
+    if rol == PerfilUsuario.Rol.DOCENTE and not catedras:
+        raise ValidationError("El docente requiere al menos una cátedra.")
+    cursadas = [c.cursada_id for c in comisiones]
+    if len(cursadas) != len(set(cursadas)):
+        raise ValidationError("Seleccioná una sola comisión por cátedra.")
+    if nueva:
+        p = crear_perfil(**{k: datos.get(k, "") for k in ("nombre", "apellido", "correo", "rol", "legajo", "dni")})
+        antes = None
+    else:
+        p = PerfilUsuario.objects.select_for_update().select_related("usuario").get(pk=cuenta_id)
+        antes = datos_publicables(p)
+        if p.rol != rol:
+            raise ValidationError("Para conservar el historial, esta pantalla no permite cambiar el rol de una cuenta existente.")
+        if p.email_confirmado_en and p.correo.lower() != datos["correo"].lower():
+            raise ValidationError("El correo de una cuenta activada requiere un proceso de revisión de identidad.")
+        p.usuario.first_name = datos["nombre"]
+        p.usuario.last_name = datos["apellido"]
+        p.usuario.email = datos["correo"].lower()
+        p.correo = datos["correo"].lower()
+        p.legajo = datos.get("legajo") or None
+        if "dni" in datos:
+            p.dni = datos["dni"]
+        p.full_clean()
+        p.usuario.full_clean()
+        p.usuario.save()
+        p.save()
+    if rol == PerfilUsuario.Rol.ALUMNO:
+        for comision in comisiones:
+            inscribir(p, comision)
+    if rol == PerfilUsuario.Rol.DOCENTE:
+        MembresiaDocente.objects.filter(docente=p).exclude(catedra__in=catedras).delete()
+        for c in catedras:
+            m, _ = MembresiaDocente.objects.get_or_create(docente=p, catedra=c)
+            m.full_clean()
+    registrar(actor, p, "RF08.2" if nueva else "RF08.3", antes, datos_publicables(p))
+    return p
+
+
+def _baja_inscripcion(actor, i, motivo):
+    if i.fecha_baja:
+        return
+    ahora = timezone.now()
+    relacionados = CambioTransitorio.objects.filter(inscripcion=i, estado="activo")
+    ids = set(relacionados.values_list("turno_origen_id", flat=True)) | set(relacionados.values_list("turno_destino_id", flat=True))
+    list(Turno.objects.filter(pk__in=ids).select_for_update().order_by("pk"))
+    for cambio in CambioTransitorio.objects.select_for_update().filter(
+        inscripcion=i, estado="activo",
+    ).filter(Q(turno_origen__inicio__gt=ahora) | Q(turno_destino__inicio__gt=ahora)).order_by("pk"):
+        cambio.estado = CambioTransitorio.Estado.CANCELADO_ADMIN
+        cambio.fecha_cancelacion = ahora
+        cambio.cancelado_por = actor
+        cambio.motivo_cancelacion = motivo
+        cambio.reubicacion_pendiente = False
+        cambio.save()
+        registrar(actor, cambio, "RF21_cancelacion_sct", {"estado": "activo"},
+                  {"estado": cambio.estado}, motivo, i.cursada.catedra)
+    i.fecha_baja = ahora
+    i.save(update_fields=["fecha_baja"])
+    registrar(actor, i, "RF21", {"vigente": True}, {"vigente": False}, motivo, i.cursada.catedra)
+
+
+@transaction.atomic
+def baja_inscripcion(actor, inscripcion_id, motivo):
+    exigir_admin(actor)
+    if not motivo.strip():
+        raise ValidationError("Indicá el motivo de la baja.")
+    bloquear_catedras()
+    i = Inscripcion.objects.select_for_update().select_related("cursada__catedra").get(pk=inscripcion_id)
+    _baja_inscripcion(actor, i, motivo)
+
+
+@transaction.atomic
+def desactivar_cuenta(actor, cuenta_id, motivo):
+    exigir_admin(actor)
+    if not motivo.strip():
+        raise ValidationError("Indicá el motivo de la desactivación.")
+    bloquear_catedras()
+    list(PerfilUsuario.objects.select_for_update().filter(rol="administrador").order_by("pk"))
+    p = PerfilUsuario.objects.select_for_update().select_related("usuario").get(pk=cuenta_id)
+    if actor.pk == p.usuario_id:
+        raise ValidationError("No podés desactivar tu propia cuenta.")
+    if p.desactivado_en:
+        return
+    if p.rol == "administrador" and not PerfilUsuario.objects.filter(
+        rol="administrador", usuario__is_active=True,
+    ).exclude(pk=p.pk).exists():
+        raise ValidationError("No se puede desactivar al último administrador activo.")
+    antes = datos_publicables(p)
+    for i in Inscripcion.objects.select_for_update().filter(alumno=p, fecha_baja__isnull=True).order_by("pk"):
+        _baja_inscripcion(actor, i, motivo)
+    p.desactivado_en = timezone.now()
+    p.save(update_fields=["desactivado_en"])
+    p.usuario.is_active = False
+    p.usuario.save(update_fields=["is_active"])
+    from django.contrib.sessions.models import Session
+    from django.contrib.auth import SESSION_KEY
+    for sesion in Session.objects.filter(expire_date__gt=timezone.now()).iterator():
+        if str(sesion.get_decoded().get(SESSION_KEY)) == str(p.usuario_id):
+            sesion.delete()
+    TokenConfirmacion.objects.filter(perfil=p, usado_en__isnull=True, invalidado_en__isnull=True).update(invalidado_en=timezone.now())
+    registrar(actor, p, "RF08.4", antes, datos_publicables(p), motivo)

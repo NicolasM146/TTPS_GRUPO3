@@ -1,0 +1,86 @@
+{% extends 'usuarios/base.html' %}
+{% load frontend_usuarios %}
+
+{% block title %}{{ titulo }} · SCT{% endblock %}
+
+{% block gestion %}
+<section class="formulario-gestion{% if formulario_cuenta %} formulario-gestion--cuenta{% endif %}{% if url_volver %} formulario-gestion--confirmacion{% endif %}{% if not user.is_authenticated %} formulario-gestion--acceso{% endif %}">
+    <h1>{{ titulo }}</h1>
+    {% if alumno_nombre or alumno_legajo %}
+        <div class="identidad-baja">
+            <span>{{ alumno_nombre }}</span>
+            <span>{{ alumno_legajo }}</span>
+        </div>
+    {% endif %}
+    {% if texto %}<p>{{ texto }}</p>{% endif %}
+    {% if error %}<p role="alert" class="errorlist">{{ error }}</p>{% endif %}
+
+    {% if acceso %}
+        {% datos_formulario formulario 'Iniciar sesión' archivo=archivo confirmar=confirmar as datos_react %}
+    {% elif confirmar %}
+        {% datos_formulario formulario 'Confirmar' archivo=archivo confirmar=confirmar as datos_react %}
+    {% elif archivo %}
+        {% datos_formulario formulario 'Importar padrón' archivo=archivo confirmar=confirmar as datos_react %}
+    {% elif boton_confirmacion %}
+        {% datos_formulario formulario boton_confirmacion archivo=archivo confirmar=confirmar as datos_react %}
+    {% elif formulario_cuenta and not editando_cuenta %}
+        {% datos_formulario formulario 'Crear' archivo=archivo confirmar=confirmar cuenta=formulario_cuenta as datos_react %}
+    {% else %}
+        {% datos_formulario formulario 'Continuar' archivo=archivo confirmar=confirmar cuenta=formulario_cuenta as datos_react %}
+    {% endif %}
+    {{ datos_react|json_script:"datos-formulario" }}
+
+    <div data-react-formulario="datos-formulario"
+         {% if formulario_cuenta %}data-cancelar="{{ cancelar_cuenta }}"{% endif %}
+         {% if url_volver %}data-volver="{{ url_volver }}"{% endif %}>
+        <form method="post"
+              {% if formulario_cuenta %}class="formulario-cuenta formulario-cuenta--respaldo"{% endif %}
+              {% if archivo %}enctype="multipart/form-data"{% endif %}>
+            {% csrf_token %}
+            {% if formulario %}
+                {{ formulario.as_div }}
+            {% elif confirmar %}
+                <p>Confirmá tu cuenta para habilitar el acceso al sistema.</p>
+            {% endif %}
+            <div class="formulario-acciones">
+                {% if url_volver %}
+                    <a class="boton boton--primario" href="{{ url_volver }}">Volver</a>
+                {% endif %}
+                {% if formulario_cuenta %}
+                    <a class="boton boton--peligro-solid" href="{{ cancelar_cuenta }}">Cancelar</a>
+                {% endif %}
+                <button class="boton {% if boton_confirmacion %}boton--peligro-solid{% else %}boton--primario{% endif %}" type="submit">{{ datos_react.boton }}</button>
+            </div>
+        </form>
+    </div>
+
+    {% if acceso %}
+        <nav class="enlaces-acceso" aria-label="Ayuda de acceso">
+            <a href="{% url 'SCT:registro' %}">Primer ingreso</a>
+            <a href="{% url 'SCT:recuperar' %}">Olvidé mi contraseña</a>
+        </nav>
+    {% elif not user.is_authenticated %}
+        <p class="volver-acceso"><a href="{% url 'SCT:inicio' %}">Volver al inicio de sesión</a></p>
+    {% endif %}
+</section>
+
+{% if resultado %}
+    <section class="resultado-importacion" aria-live="polite">
+        <h2>Resultado de la importación</h2>
+        <p>
+            Procesados: {{ resultado.procesados }} · Creados: {{ resultado.creados }} ·
+            Actualizados: {{ resultado.actualizados }} · Sin cambios: {{ resultado.sin_cambios }}
+        </p>
+        {% if resultado.errores %}
+            <h3>Filas que requieren revisión</h3>
+            <ul>
+                {% for error in resultado.errores %}
+                    <li>Fila {{ error.fila }}: {{ error.mensaje }}</li>
+                {% endfor %}
+            </ul>
+        {% else %}
+            <p>No se encontraron errores.</p>
+        {% endif %}
+    </section>
+{% endif %}
+{% endblock %}

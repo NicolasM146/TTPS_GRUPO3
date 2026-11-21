@@ -50,4 +50,4 @@ class CambioTransitorio(models.Model):
                 raise ValidationError({campo: "El turno debe pertenecer a la actividad del cambio."})
         if self.inscripcion_id and self.actividad_id:
             if self.inscripcion.cursada_id != self.actividad.unidad.cursada_id:
-                raise ValidationError({"inscripcion": "La inscripción y la actividad deben ser de la misma cursada."})
+                raise ValidationError({"inscripcion": "La inscripción y la actividad deben ser de la misma cátedra."})

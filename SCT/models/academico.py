@@ -16,6 +16,9 @@ class Catedra(models.Model):
 
 
 class Cursada(models.Model):
+    def __str__(self):
+        return f"{self.catedra} · {self.periodo}"
+
     catedra = models.ForeignKey(Catedra, on_delete=models.PROTECT)
     periodo = models.CharField(max_length=30)
 
@@ -26,6 +29,9 @@ class Cursada(models.Model):
 
 
 class Comision(models.Model):
+    def __str__(self):
+        return f"{self.cursada} · Comisión {self.numero}"
+
     cursada = models.ForeignKey(Cursada, on_delete=models.PROTECT)
     numero = models.PositiveIntegerField()
 
@@ -54,7 +60,7 @@ class Inscripcion(models.Model):
         if self.alumno_id and self.alumno.rol != PerfilUsuario.Rol.ALUMNO:
             raise ValidationError({"alumno": "La inscripción requiere un alumno."})
         if self.comision_id and self.comision.cursada_id != self.cursada_id:
-            raise ValidationError({"comision": "La comisión debe pertenecer a la cursada."})
+            raise ValidationError({"comision": "La comisión debe pertenecer a la cátedra."})
 
 
 class Unidad(models.Model):
@@ -134,7 +140,7 @@ class TurnoComision(models.Model):
         if not (self.turno_id and self.comision_id):
             return
         if self.turno.actividad.unidad.cursada_id != self.comision.cursada_id:
-            raise ValidationError({"comision": "La comisión debe pertenecer a la cursada del turno."})
+            raise ValidationError({"comision": "La comisión debe pertenecer a la cátedra del turno."})
         if self.turno.es_recuperacion != (self.tipo_vinculo == self.Vinculo.HABILITADA):
             raise ValidationError({"tipo_vinculo": "El vínculo no corresponde al tipo de turno."})
 
@@ -154,6 +160,6 @@ class AsignacionDocente(models.Model):
         if self.docente_id and self.docente.rol != PerfilUsuario.Rol.DOCENTE:
             raise ValidationError({"docente": "La asignación requiere un docente."})
         if self.comision_id and self.unidad_id and self.comision.cursada_id != self.unidad.cursada_id:
-            raise ValidationError({"comision": "La comisión y la unidad deben ser de la misma cursada."})
+            raise ValidationError({"comision": "La comisión y la unidad deben ser de la misma cátedra."})
         if self.turno_id and self.turno.actividad.unidad_id != self.unidad_id:
             raise ValidationError({"turno": "El turno debe corresponder a la unidad."})

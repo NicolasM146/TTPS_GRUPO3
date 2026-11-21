@@ -29,7 +29,7 @@ DEBUG = os.environ.get('DJANGO_DEBUG', 'True').lower() == 'true'
 SCT_ACCESO_DEMO = DEBUG and os.environ.get('SCT_ACCESO_DEMO') == '1'
 if SCT_ACCESO_DEMO:
     AUTHENTICATION_BACKENDS = [
-        'django.contrib.auth.backends.ModelBackend',
+        'SCT.services.autenticacion.AccesoSCTBackend',
         'SCT.acceso_demo.AccesoDemoBackend',
     ]
 
@@ -98,16 +98,8 @@ DATABASES = {
 
 AUTH_PASSWORD_VALIDATORS = [
     {
-        'NAME': 'django.contrib.auth.password_validation.UserAttributeSimilarityValidator',
-    },
-    {
         'NAME': 'django.contrib.auth.password_validation.MinimumLengthValidator',
-    },
-    {
-        'NAME': 'django.contrib.auth.password_validation.CommonPasswordValidator',
-    },
-    {
-        'NAME': 'django.contrib.auth.password_validation.NumericPasswordValidator',
+        'OPTIONS': {'min_length': 7},
     },
 ]
 
@@ -138,3 +130,17 @@ MAILERS = {
         'BACKEND': 'django.core.mail.backends.console.EmailBackend',
     },
 }
+
+if not SCT_ACCESO_DEMO:
+    AUTHENTICATION_BACKENDS = ['SCT.services.autenticacion.AccesoSCTBackend']
+LOGIN_URL = 'SCT:inicio'
+DEFAULT_FROM_EMAIL = os.environ.get('DEFAULT_FROM_EMAIL', 'sct@localhost')
+SCT_ACTIVACION_SEGUNDOS = int(os.environ.get('SCT_ACTIVACION_SEGUNDOS', '86400'))
+SCT_RECUPERACION_SEGUNDOS = int(os.environ.get('SCT_RECUPERACION_SEGUNDOS', '3600'))
+SCT_LIMITE_INTENTOS = int(os.environ.get('SCT_LIMITE_INTENTOS', '5'))
+SCT_LIMITE_VENTANA_SEGUNDOS = int(os.environ.get('SCT_LIMITE_VENTANA_SEGUNDOS', '900'))
+SCT_CSV_MAX_BYTES = int(os.environ.get('SCT_CSV_MAX_BYTES', '2097152'))
+SCT_CSV_MAX_FILAS = int(os.environ.get('SCT_CSV_MAX_FILAS', '10000'))
+# Una URL pública explícita evita construir enlaces desde cabeceras no confiables.
+SCT_URL_PUBLICA = os.environ.get('SCT_URL_PUBLICA', '')
+SECURE_REFERRER_POLICY = 'same-origin'

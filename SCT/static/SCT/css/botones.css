@@ -1,0 +1,31 @@
+/* Variantes compartidas para botones y enlaces con apariencia de botón. */
+.boton {
+    box-sizing: border-box;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+    padding: 10px 18px;
+    border: 1px solid transparent;
+    border-radius: 6px;
+    font: 600 16px/1.25 system-ui, sans-serif;
+    text-align: center;
+    text-decoration: none;
+    cursor: pointer;
+    transition: background-color .2s, border-color .2s;
+}
+.boton:focus-visible { outline: 3px solid #d19a18; outline-offset: 3px; }
+.boton:disabled { opacity: .55; cursor: not-allowed; }
+.boton--primario { color: #fff; background: #006c64; border-color: #006c64; }
+.boton--primario:hover:not(:disabled) { background: #004e48; border-color: #004e48; }
+.boton--secundario { color: #165e56; background: #fff; border-color: #a7beb7; }
+.boton--secundario:hover:not(:disabled) { background: #eaf4f0; }
+.boton--peligro { color: #8a3030; background: #fff; border-color: #d8aaaa; }
+.boton--peligro:hover:not(:disabled) { color: #702323; background: #fbeeee; }
+.boton--inverso { color: #fff; background: transparent; border-color: #a8c3bc; }
+.boton--inverso:hover:not(:disabled) { background: #20534d; }
+.boton--icono { width: 44px; padding: 0; color: #145d62; background: #f1f7f6; border-color: #d4e3e3; }
+.boton--icono:hover:not(:disabled) { background: #e5f2ef; }
+
+.boton--peligro-solid { color: #fff; background: #9e3d3d; border-color: #9e3d3d; }
+.boton--peligro-solid:hover:not(:disabled) { background: #7c2e2e; border-color: #7c2e2e; }

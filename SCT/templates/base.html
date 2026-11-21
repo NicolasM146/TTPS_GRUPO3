@@ -4,8 +4,11 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="icon" type="image/webp" href="{% static 'SCT/img/favicon.webp' %}">
     <title>{% block title %}SCT{% endblock %}</title>
     {% block extra_css %}{% endblock %}
+    {% block extra_head %}{% endblock %}
+    <link rel="stylesheet" href="{% static 'SCT/css/botones.css' %}?v=2">
 </head>
 <body>
     {% block content %}{% endblock %}

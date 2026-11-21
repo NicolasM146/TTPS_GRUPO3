@@ -49,16 +49,7 @@ body {
     font: inherit;
 }
 
-.acceso-demo button {
-    margin-top: 16px;
-    border: 0;
-    border-radius: 7px;
-    padding: 11px 17px;
-    background: #176b61;
-    color: #fff;
-    font: inherit;
-    cursor: pointer;
-}
+.acceso-demo .boton { margin-top: 16px; }
 
 .acceso-demo .errorlist {
     color: #99311d;

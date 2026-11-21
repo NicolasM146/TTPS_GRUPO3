@@ -136,3 +136,11 @@
         box-shadow: 0 8px 20px rgb(23 57 63 / 14%);
     }
 }
+
+/* La barra lateral acompaña la navegación superior en todas las páginas. */
+.barra-materias { height: auto; min-height: calc(100dvh - 140px); padding: 20px 12px; background: #f8fbf9; }
+.listado-materias h2 { color: #476b63; font-size: 13px; letter-spacing: .06em; text-transform: uppercase; }
+.vista-cronograma { max-width: 1200px; padding-top: 40px; }
+.vista-cronograma h1 { color: #153f3a; font-size: clamp(28px, 3vw, 38px); letter-spacing: -.035em; }
+.vista-cronograma .tarjeta { border-color: #dbe7e2; box-shadow: 0 8px 24px rgb(22 67 58 / 4%); }
+@media (max-width: 620px) { .barra-materias { min-height: 0; padding: 8px 12px; } .vista-cronograma { padding-top: 24px; } }

@@ -1,0 +1,76 @@
+{% extends 'usuarios/base.html' %}
+
+{% block title %}Padrón de estudiantes · SCT{% endblock %}
+
+{% block gestion %}
+<h1>Padrón de estudiantes</h1>
+<div class="usuarios-herramientas">
+    <form method="get" class="usuarios-busqueda busqueda-padron" role="search"
+          data-busqueda-dinamica="resultados-padron">
+        <div class="busqueda-padron__texto">
+            <label class="solo-lectores" for="id_buscar">Buscar estudiantes</label>
+            <input id="id_buscar" type="search" name="buscar" value="{{ formulario.buscar.value|default_if_none:'' }}"
+                   placeholder="Nombre, apellido, legajo o correo" maxlength="200">
+        </div>
+        <div class="busqueda-padron__catedras">
+            <details class="selector-multiple">
+                <summary aria-label="Filtrar por cátedras" data-resumen-catedras>Seleccionar cátedras</summary>
+                <div class="selector-multiple__opciones">
+                    {% for opcion in formulario.catedras %}
+                        {{ opcion }}
+                    {% empty %}
+                        <p>No hay cátedras disponibles.</p>
+                    {% endfor %}
+                </div>
+            </details>
+        </div>
+        <a class="boton boton--secundario" href="{% url 'SCT:padron' %}">Limpiar</a>
+    </form>
+    {% if user.perfilusuario.rol == 'administrador' %}
+        <a class="boton boton--primario boton-crear-usuario" href="{% url 'SCT:crear_alumno' %}">Crear alumno</a>
+    {% endif %}
+</div>
+<div id="resultados-padron" aria-live="polite">
+    {% if formulario.errors %}
+        <div class="errorlist" role="alert">{{ formulario.errors }}</div>
+    {% endif %}
+{{ tabla_react|json_script:"datos-tabla" }}
+<div data-react-tabla="datos-tabla">
+    <div class="tabla-scroll" role="region" aria-label="Estudiantes del padrón" tabindex="0">
+        <table>
+            <caption>Alumnos · {{ pagina.paginator.count }} resultados</caption>
+            <thead>
+                <tr>
+                    <th class="identidad-padron" scope="col">Estudiante</th>
+                    <th class="identidad-padron" scope="col">Legajo</th>
+                    <th scope="col">Correo</th>
+                    <th scope="col">Cátedra</th>
+                    {% if user.perfilusuario.rol == 'administrador' %}
+                        <th scope="col">Acción</th>
+                    {% endif %}
+                </tr>
+            </thead>
+            <tbody>
+{% for alumno in pagina %}
+                    <tr>
+<td class="identidad-padron">{{ alumno.nombre }}</td>
+<td class="identidad-padron">{{ alumno.legajo }}</td>
+<td>{{ alumno.correo }}</td>
+<td><div class="lista-catedras-padron">{% for catedra in alumno.catedras %}<span class="etiqueta-catedra-padron">{{ catedra }}</span>{% endfor %}</div></td>
+                        {% if user.perfilusuario.rol == 'administrador' %}
+                            <td>
+{% if alumno.editar %}<a class="boton boton--secundario" href="{{ alumno.editar }}">Editar</a>{% endif %}
+{% if alumno.baja %}<a class="boton boton--peligro" href="{{ alumno.baja }}">Baja</a>{% endif %}
+                            </td>
+                        {% endif %}
+                    </tr>
+                {% empty %}
+                    <tr><td colspan="5">No hay alumnos para estos filtros.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% include 'usuarios/paginacion.html' %}
+</div>
+{% endblock %}

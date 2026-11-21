@@ -1,6 +1,27 @@
 from django.urls import path
 
+from SCT.views import acceso_demo, academico, auditoria, usuarios
+
 app_name = 'SCT'
 
-# Agregar aquí las rutas de la app.
-urlpatterns = []
+urlpatterns = [
+    path('', usuarios.ingresar, name='inicio'),
+    path('salir/', usuarios.salir, name='salir'),
+    path('registro/', usuarios.registro, name='registro'),
+    path('recuperar/', usuarios.recuperar, name='recuperar'),
+    path('enlace/<str:secreto>/', usuarios.confirmar_enlace, name='confirmar_enlace'),
+    path('cambiar-clave/', usuarios.cambiar_password, name='cambiar_password'),
+    path('padron/', usuarios.padron, name='padron'),
+    path('padron/nuevo/', usuarios.cuenta, {'crear_alumno': True}, name='crear_alumno'),
+    path('padron/importar/', usuarios.importar, name='importar_padron'),
+    path('padron/<int:pk>/baja/', usuarios.baja, name='baja_inscripcion'),
+    path('usuarios/', usuarios.usuarios, name='usuarios'),
+    path('auditoria/', auditoria.registro, name='auditoria'),
+    path('usuarios/nuevo/', usuarios.cuenta, name='crear_usuario'),
+    path('usuarios/<int:pk>/editar/', usuarios.cuenta, name='editar_usuario'),
+    path('usuarios/<int:pk>/desactivar/', usuarios.desactivar, name='desactivar_usuario'),
+    path('usuarios/<int:pk>/invitar/', usuarios.reenviar_invitacion, name='invitar_usuario'),
+    path('cronograma/', academico.cronograma, name='cronograma'),
+    path('demo/ingresar/', acceso_demo.ingresar, name='ingresar_demo'),
+    path('demo/salir/', acceso_demo.salir, name='salir_demo'),
+]

@@ -1,0 +1,9 @@
+<p>
+    {{ turno.inicio|date:"l d/m/Y, H:i" }} a
+    {% if turno.inicio|date:"Ymd" != turno.fin|date:"Ymd" %}
+        {{ turno.fin|date:"d/m/Y, H:i" }}
+    {% else %}
+        {{ turno.fin|date:"H:i" }}
+    {% endif %}
+    · {{ turno.aula }}
+</p>

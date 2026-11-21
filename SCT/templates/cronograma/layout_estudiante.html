@@ -1,0 +1,40 @@
+{% extends 'layout.html' %}
+{% load static %}
+
+{% block estilos_seccion %}
+    <link rel="stylesheet" href="{% static 'SCT/css/academico.css' %}">
+    <link rel="stylesheet" href="{% static 'SCT/css/panel-materias.css' %}">
+{% endblock %}
+
+{% block contenido_layout %}
+    <main id="principal" class="principal-cronograma layout-materias" data-layout-estudiante>
+        <aside class="barra-materias">
+            <button class="boton boton--icono alternar-materias" type="button" aria-controls="panel-materias"
+                    aria-expanded="true" aria-label="Ocultar materias" title="Ocultar materias" hidden>
+                <span aria-hidden="true">☰</span>
+            </button>
+            <nav class="listado-materias" id="panel-materias" aria-labelledby="titulo-materias">
+                <h2 id="titulo-materias">Mis materias</h2>
+                <ul>
+                    {% for cursada in materias %}
+                        <li>
+                            <a href="{% url 'SCT:cronograma' %}?cursada={{ cursada.pk }}"{% if cursada.pk == materia.pk %} aria-current="page"{% endif %}>
+                                {{ cursada.catedra.nombre }}
+                                <span>{{ cursada.periodo }}</span>
+                            </a>
+                        </li>
+                    {% empty %}
+                        <li>No tenés inscripciones vigentes.</li>
+                    {% endfor %}
+                </ul>
+            </nav>
+        </aside>
+        <div class="vista-cronograma">
+            {% block contenido_estudiante %}{% endblock %}
+        </div>
+    </main>
+{% endblock %}
+
+{% block extra_js %}
+    <script src="{% static 'SCT/js/panel-materias.js' %}" defer></script>
+{% endblock %}

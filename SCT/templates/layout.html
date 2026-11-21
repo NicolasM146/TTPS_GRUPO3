@@ -1,0 +1,91 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block extra_css %}
+    <link rel="stylesheet" href="{% static 'SCT/css/layout.css' %}?v=2">
+    {% block estilos_seccion %}{% endblock %}
+{% endblock %}
+
+{% block extra_head %}
+<link rel="preload" as="image" href="{% static 'SCT/img/logo-facultad-ciencias-medicas-unlp.png' %}">
+{% endblock %}
+{% block content %}
+    <a class="saltar-contenido" href="#principal">Ir al contenido principal</a>
+    <header class="barra-institucional">
+        <nav class="navegacion-principal" aria-label="Secciones del sistema">
+            <div class="navegacion-principal__interior">
+                <div class="marca-sct">
+                    <img
+                        class="marca-sct__escritorio"
+                        src="{% static 'SCT/img/logo-facultad-ciencias-medicas-unlp.png' %}"
+                        alt="Facultad de Ciencias Médicas, Universidad Nacional de La Plata"
+                        width="325" height="56"
+                    >
+                    <img class="marca-sct__movil" src="{% static 'SCT/img/facultad.png' %}"
+                         alt="Facultad de Ciencias Médicas">
+                </div>
+
+                {% if user.is_authenticated or demo or mostrar_cierre_demo %}
+                    <div class="navegacion-principal__enlaces">
+                        {% if user.perfilusuario.rol == 'alumno' or demo or mostrar_cierre_demo %}
+                            <a href="{% url 'SCT:cronograma' %}"
+                               {% if request.resolver_match.url_name == 'cronograma' %}aria-current="page"{% endif %}>
+                                Mi cronograma
+                            </a>
+                        {% elif user.perfilusuario.rol == 'docente' or user.perfilusuario.rol == 'administrador' %}
+                            <a href="{% url 'SCT:padron' %}"
+                               {% if request.resolver_match.url_name == 'padron' or request.resolver_match.url_name == 'baja_inscripcion' %}aria-current="page"{% endif %}>
+                                Padrón
+                            </a>
+                            {% if user.perfilusuario.rol == 'administrador' %}
+                                <a href="{% url 'SCT:usuarios' %}"
+                                   {% if request.resolver_match.url_name == 'usuarios' or request.resolver_match.url_name == 'crear_usuario' or request.resolver_match.url_name == 'editar_usuario' or request.resolver_match.url_name == 'desactivar_usuario' %}aria-current="page"{% endif %}>
+                                    Usuarios
+                                </a>
+                            {% endif %}
+                            <a href="{% url 'SCT:importar_padron' %}"
+                               {% if request.resolver_match.url_name == 'importar_padron' %}aria-current="page"{% endif %}>
+                                Importar CSV
+                            </a>          
+                            {% if user.perfilusuario.rol == 'administrador' %}
+                                <a href="{% url 'SCT:auditoria' %}"
+                                   {% if request.resolver_match.url_name == 'auditoria' %}aria-current="page"{% endif %}>
+                                    Auditoría
+                                </a>
+                            {% endif %}
+                        {% endif %}
+                    </div>
+                {% endif %}
+
+                {% if mostrar_cierre_demo %}
+                    {% url 'SCT:salir_demo' as url_cierre %}
+                {% elif user.is_authenticated %}
+                    {% url 'SCT:salir' as url_cierre %}
+                {% elif demo %}
+                    <p class="sesion-demo">Vista de estudiante · Datos de ejemplo</p>
+                {% endif %}
+
+                {% if url_cierre %}
+                    <form class="sesion-demo" method="post" action="{{ url_cierre }}" data-cierre-sesion>
+                        {% csrf_token %}
+                        <button class="boton boton--inverso" type="submit">Cerrar sesión</button>
+                        <dialog class="modal-cierre" aria-labelledby="titulo-cierre" aria-describedby="descripcion-cierre">
+                            <h2 id="titulo-cierre">¿Querés cerrar sesión?</h2>
+                            <p id="descripcion-cierre">Vas a salir del Sistema de Cambios Transitorios.</p>
+                            <div class="modal-cierre__acciones">
+                                <button class="boton boton--secundario" type="button" data-cancelar-cierre autofocus>
+                                    Cancelar
+                                </button>
+                                <button class="boton boton--primario" type="submit" data-confirmar-cierre>
+                                    Cerrar sesión
+                                </button>
+                            </div>
+                        </dialog>
+                    </form>
+                    <script src="{% static 'SCT/js/cierre-sesion.js' %}" defer></script>
+                {% endif %}
+            </div>
+        </nav>
+    </header>
+    {% block contenido_layout %}{% endblock %}
+{% endblock %}

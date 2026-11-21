@@ -1,0 +1,80 @@
+{% extends 'usuarios/base.html' %}
+
+{% block title %}Auditoría · SCT{% endblock %}
+
+{% block gestion %}
+<h1>Auditoría</h1>
+<form method="get" class="filtros auditoria-filtros" aria-label="Filtros de auditoría">
+    {% for campo in formulario %}
+        <div>
+            {% if campo.name == 'operacion' %}
+                <span id="etiqueta-accion" class="auditoria-etiqueta">{{ campo.label }}</span>
+                <div class="busqueda-padron__catedras">
+                    <details class="selector-multiple" data-selector-auditoria>
+                        <summary aria-labelledby="etiqueta-accion" data-resumen-accion>{% for opcion in campo %}{% if opcion.data.selected %}{{ opcion.choice_label }}{% endif %}{% endfor %}</summary>
+                        <div class="selector-multiple__opciones">
+                            {% for opcion in campo %}
+                                <label>
+                                    <input type="radio" name="{{ campo.html_name }}" value="{{ opcion.data.value|stringformat:'s' }}" {% if opcion.data.selected %}checked{% endif %}>
+                                    <span>{{ opcion.choice_label }}</span>
+                                </label>
+                            {% endfor %}
+                        </div>
+                    </details>
+                </div>
+            {% else %}
+                {{ campo.label_tag }}
+                {{ campo }}
+            {% endif %}
+            {{ campo.errors }}
+        </div>
+    {% endfor %}
+    {{ formulario.non_field_errors }}
+    <button class="boton boton--primario" type="submit">Filtrar</button>
+    <a class="boton boton--secundario" href="{% url 'SCT:auditoria' %}">Limpiar</a>
+</form>
+<div class="tabla-scroll" role="region" aria-label="Registro de auditoría" tabindex="0">
+    <table>
+        <caption>{{ pagina.paginator.count }} eventos</caption>
+        <thead>
+            <tr>
+                <th scope="col">ID</th>
+                <th scope="col">Fecha y hora</th>
+                <th scope="col">Usuario</th>
+                <th scope="col">Rol</th>
+                <th scope="col">Acción</th>
+                <th scope="col">Entidad</th>
+                <th scope="col">Cátedra</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for evento in pagina %}
+                <tr>
+                    <td>{{ evento.pk }}</td>
+                    <td>{{ evento.fecha|date:'d/m/Y H:i:s' }}</td>
+                    <td>{% if evento.actor %}{{ evento.actor.get_full_name|default:evento.actor.username }} ({{ evento.actor.username }}){% else %}Sistema{% endif %}</td>
+                    <td>{{ evento.rol_actor|default:'—' }}</td>
+                    <td>{{ evento.accion_descriptiva }}</td>
+                    <td>{{ evento.entidad }}{% if evento.entidad_id %} · {{ evento.entidad_id }}{% endif %}</td>
+                    <td>{{ evento.catedra.nombre|default:'—' }}</td>
+                </tr>
+            {% empty %}
+                <tr><td colspan="7">No hay eventos para los filtros seleccionados.</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% include 'usuarios/paginacion.html' %}
+{% endblock %}
+
+{% block extra_js %}
+    {{ block.super }}
+    <script>
+        const selectorAuditoria = document.querySelector('[data-selector-auditoria]');
+        selectorAuditoria.addEventListener('change', (evento) => {
+            selectorAuditoria.querySelector('[data-resumen-accion]').textContent =
+                evento.target.closest('label').textContent.trim();
+            selectorAuditoria.open = false;
+        });
+    </script>
+{% endblock %}

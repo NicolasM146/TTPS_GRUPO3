@@ -1,0 +1,21 @@
+{% extends 'layout.html' %}
+{% load static %}
+
+{% block estilos_seccion %}
+    <link rel="stylesheet" href="{% static 'SCT/css/usuarios.css' %}?v=42">
+    <link rel="stylesheet" href="{% static 'SCT/dist/usuarios.css' %}?v=2">
+{% endblock %}
+
+{% block contenido_layout %}
+<main class="gestion" id="principal">
+    {% for message in messages %}
+        <p class="aviso" role="status">{{ message }}</p>
+    {% endfor %}
+    {% block gestion %}{% endblock %}
+</main>
+{% endblock %}
+
+{% block extra_js %}
+    <script defer src="{% static 'SCT/dist/usuarios.js' %}?v=23"></script>
+    <script defer src="{% static 'SCT/js/busqueda-usuarios.js' %}?v=4"></script>
+{% endblock %}

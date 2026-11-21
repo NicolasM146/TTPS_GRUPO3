@@ -1,0 +1,86 @@
+from django import forms
+from django.contrib.auth.password_validation import validate_password, password_validators_help_text_html
+from django.core.exceptions import ValidationError
+
+from SCT.models import Catedra, Comision, Cursada, PerfilUsuario
+from SCT.services.academico import catedras_visibles
+
+
+class AccesoForm(forms.Form):
+    identificador = forms.CharField(label="Legajo o correo", max_length=254,
+                                   widget=forms.TextInput(attrs={"autocomplete": "username"}))
+    password = forms.CharField(label="Contraseña", strip=False,
+                               widget=forms.PasswordInput(attrs={"autocomplete": "current-password"}))
+
+
+class PasswordForm(forms.Form):
+    password = forms.CharField(label="Nueva contraseña", strip=False, widget=forms.PasswordInput,
+                               help_text=password_validators_help_text_html())
+    confirmacion = forms.CharField(label="Confirmar contraseña", strip=False, widget=forms.PasswordInput)
+
+    def clean(self):
+        datos = super().clean()
+        if datos.get("password") != datos.get("confirmacion"):
+            self.add_error("confirmacion", "Las contraseñas no coinciden.")
+        if datos.get("password"):
+            validate_password(datos["password"])
+        return datos
+
+
+class RegistroForm(PasswordForm):
+    legajo = forms.CharField(label="Legajo", max_length=30)
+    field_order = ["legajo", "password", "confirmacion"]
+
+
+class RecuperacionForm(forms.Form):
+    identificador = forms.CharField(label="Legajo o correo registrado", max_length=254)
+
+
+class CuentaForm(forms.Form):
+    nombre = forms.CharField(max_length=150)
+    apellido = forms.CharField(max_length=150)
+    correo = forms.EmailField()
+    rol = forms.ChoiceField(label="Rol", choices=[('', 'Seleccioná un rol'), *PerfilUsuario.Rol.choices])
+    legajo = forms.RegexField(regex=r"\A[0-9]+/[0-9]+\Z", max_length=30, required=False,
+                              error_messages={"invalid": "Ingresá el legajo con el formato 25853/6."})
+    catedras = forms.ModelMultipleChoiceField(label="Cátedras del docente", queryset=Catedra.objects.all(), required=False)
+    comisiones = forms.ModelMultipleChoiceField(label="Comisiones del estudiante (una por cátedra)", queryset=Comision.objects.select_related("cursada__catedra"), required=False,
+                                               help_text="Para una baja de inscripción usá la acción específica del padrón.")
+
+
+class ImportacionForm(forms.Form):
+    cursada = forms.ModelChoiceField(label="Cátedra", queryset=Cursada.objects.none(), empty_label="Seleccioná una cátedra")
+    archivo = forms.FileField(label="Padrón CSV", widget=forms.ClearableFileInput(attrs={"accept": ".csv"}),
+                              help_text="UTF-8, separado por coma o punto y coma. Columnas: legajo, apellido, nombre, correo/email, comision. DNI opcional.")
+
+    def __init__(self, *args, actor, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["cursada"].queryset = Cursada.objects.filter(catedra__in=catedras_visibles(actor)).select_related("catedra")
+
+
+class FiltrosPadronForm(forms.Form):
+    buscar = forms.CharField(label="Buscar estudiantes", required=False, max_length=200)
+    catedras = forms.ModelMultipleChoiceField(
+        label="Cátedras", queryset=Catedra.objects.none(), required=False,
+        widget=forms.CheckboxSelectMultiple,
+    )
+    legajo = forms.RegexField(regex=r"\A[0-9]+/[0-9]+\Z", required=False, max_length=30,
+                              error_messages={"invalid": "Ingresá el legajo con el formato 25853/6."})
+    nombre = forms.CharField(label="Apellido o nombre", required=False, max_length=150)
+
+    def __init__(self, *args, actor, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["catedras"].queryset = catedras_visibles(actor).order_by("nombre", "pk")
+
+class MotivoForm(forms.Form):
+    motivo = forms.CharField(label="Motivo", max_length=1000, widget=forms.Textarea(attrs={"rows": 3}))
+
+
+class BajaInscripcionForm(MotivoForm):
+    catedra = forms.ChoiceField(label="Cátedra")
+
+    def __init__(self, *args, inscripciones, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["catedra"].choices = [("todas", "Todas")] + [
+            (str(i.pk), i.cursada.catedra.nombre) for i in inscripciones
+        ]

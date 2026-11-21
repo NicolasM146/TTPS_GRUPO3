@@ -1,0 +1,293 @@
+"""Permisos, consultas y escrituras del módulo académico."""
+from datetime import datetime, time, timedelta
+
+from django.core.exceptions import PermissionDenied, ValidationError
+from django.core.serializers.json import DjangoJSONEncoder
+from django.db import transaction
+from django.db.models import Q
+from django.utils import timezone
+import json
+
+from SCT.models import (
+    Actividad, AsignacionDocente, CambioTransitorio, Catedra, Comision,
+    Cursada, EventoAuditoria, Inscripcion, PerfilUsuario, TipoActividad,
+    Turno, TurnoComision, Unidad,
+)
+
+MODELOS = {
+    "catedras": Catedra, "cursadas": Cursada, "comisiones": Comision,
+    "unidades": Unidad, "tipos": TipoActividad, "actividades": Actividad,
+    "turnos": Turno,
+}
+CODIGO_CATEDRA_DEMO = "DEMO-FFB"
+CODIGO_HISTOLOGIA_DEMO = "DEMO-HISTO"
+CODIGOS_CATEDRAS_DEMO = (CODIGO_CATEDRA_DEMO, CODIGO_HISTOLOGIA_DEMO)
+COMISIONES_DEMO = {
+    "1": ("alumno_demo", "DEMO-10001/1"),
+    "2": ("alumno2_demo", "DEMO-10002/1"),
+}
+
+
+def perfil(user):
+    if not user.is_authenticated or not user.is_active:
+        raise PermissionDenied
+    try:
+        return user.perfilusuario
+    except PerfilUsuario.DoesNotExist:
+        raise PermissionDenied("Tu cuenta no tiene un perfil SCT asignado.")
+
+
+def es_admin(user):
+    return perfil(user).rol == PerfilUsuario.Rol.ADMIN
+
+
+def exigir_gestion(user, recurso):
+    p = perfil(user)
+    if p.rol not in (PerfilUsuario.Rol.ADMIN, PerfilUsuario.Rol.DOCENTE):
+        raise PermissionDenied
+    if recurso in ("cursadas", "comisiones", "tipos") and p.rol != PerfilUsuario.Rol.ADMIN:
+        raise PermissionDenied("Esta configuración corresponde a administración.")
+
+
+def catedras_visibles(user):
+    p = perfil(user)
+    if p.rol == PerfilUsuario.Rol.ADMIN:
+        return Catedra.objects.all()
+    if p.rol == PerfilUsuario.Rol.DOCENTE:
+        return Catedra.objects.filter(
+            Q(cursada__comision__asignaciondocente__docente=p) | Q(membresiadocente__docente=p),
+        ).distinct()
+    return Catedra.objects.filter(
+        cursada__inscripcion__alumno=p, cursada__inscripcion__fecha_baja__isnull=True,
+    ).distinct()
+
+
+def alcance(user, modelo):
+    ids = catedras_visibles(user).values("pk")
+    rutas = {
+        Catedra: "pk", Cursada: "catedra_id", Comision: "cursada__catedra_id",
+        Unidad: "cursada__catedra_id", Actividad: "unidad__cursada__catedra_id",
+        Turno: "actividad__unidad__cursada__catedra_id",
+    }
+    if modelo == TipoActividad:
+        return modelo.objects.all()
+    return modelo.objects.filter(**{rutas[modelo] + "__in": ids})
+
+
+def catedra_de(obj):
+    if isinstance(obj, Catedra):
+        return obj
+    if isinstance(obj, Cursada):
+        return obj.catedra
+    if isinstance(obj, Comision) or isinstance(obj, Unidad):
+        return obj.cursada.catedra
+    if isinstance(obj, Actividad):
+        return obj.unidad.cursada.catedra
+    if isinstance(obj, Turno):
+        return obj.actividad.unidad.cursada.catedra
+    return None
+
+
+def instantanea(obj):
+    datos = {f.name: getattr(obj, f.attname) for f in obj._meta.fields}
+    if isinstance(obj, Turno):
+        datos["comisiones"] = list(obj.comisiones.values_list("pk", flat=True))
+    return json.loads(json.dumps(datos, cls=DjangoJSONEncoder))
+
+
+def auditar(user, obj, operacion, antes=None, despues=None):
+    EventoAuditoria.objects.create(
+        catedra=catedra_de(obj), actor=user, rol_actor=perfil(user).rol,
+        operacion=operacion, entidad=obj._meta.model_name, entidad_id=obj.pk,
+        antes=antes, despues=despues,
+    )
+
+
+def turnos_relacionados(obj):
+    if isinstance(obj, Turno):
+        return Turno.objects.filter(pk=obj.pk)
+    if isinstance(obj, Actividad):
+        return Turno.objects.filter(actividad=obj)
+    if isinstance(obj, Unidad):
+        return Turno.objects.filter(actividad__unidad=obj)
+    if isinstance(obj, Comision):
+        return Turno.objects.filter(comisiones=obj)
+    if isinstance(obj, Cursada):
+        return Turno.objects.filter(actividad__unidad__cursada=obj)
+    return Turno.objects.none()
+
+
+@transaction.atomic
+def guardar(user, recurso, form):
+    exigir_gestion(user, recurso)
+    # En motores con bloqueos de fila, serializa ediciones del cronograma.
+    list(Catedra.objects.filter(
+        pk__in=catedras_visibles(user).values("pk"),
+    ).select_for_update().order_by("pk"))
+    form.full_clean()
+    if form.errors:
+        raise ValidationError("Revisá los datos del formulario antes de guardar.")
+    obj = form.instance
+    nuevo = obj.pk is None
+    anterior = None
+    if not nuevo:
+        anterior = alcance(user, type(obj)).select_for_update().get(pk=obj.pk)
+        padre = {Cursada: "catedra_id", Comision: "cursada_id",
+                 Unidad: "cursada_id", Actividad: "unidad_id", Turno: "actividad_id"}.get(type(obj))
+        if padre and getattr(anterior, padre) != getattr(obj, padre):
+            raise ValidationError("No se puede trasladar un registro existente a otra cátedra, unidad o actividad. Creá un registro nuevo para conservar las relaciones.")
+        cambio = instantanea(anterior) != instantanea(obj)
+        if isinstance(obj, Turno):
+            cambio = cambio or set(anterior.comisiones.values_list("pk", flat=True)) != set(
+                form.cleaned_data["comisiones"].values_list("pk", flat=True)
+            )
+        if not isinstance(obj, Catedra) and cambio:
+            relacionados = list(turnos_relacionados(anterior).values_list("pk", flat=True))
+            if CambioTransitorio.objects.filter(
+                Q(turno_origen_id__in=relacionados) | Q(turno_destino_id__in=relacionados),
+            ).exists():
+                raise ValidationError("Este registro tiene SCT vinculados. Su modificación debe coordinarse con el módulo de cambios para conservar el historial.")
+    catedra = catedra_de(obj)
+    if not es_admin(user) and (
+        (nuevo and isinstance(obj, Catedra))
+        or (catedra and not catedras_visibles(user).filter(pk=catedra.pk).exists())
+    ):
+        raise PermissionDenied
+    antes = instantanea(anterior) if anterior else None
+    obj.full_clean(exclude=["comisiones"] if isinstance(obj, Turno) else None)
+    obj.save()
+    if isinstance(obj, Turno):
+        TurnoComision.objects.filter(turno=obj).delete()
+        for comision in form.cleaned_data["comisiones"]:
+            vinculo = TurnoComision(
+                turno=obj, comision=comision,
+                tipo_vinculo="habilitada" if obj.es_recuperacion else "habitual",
+            )
+            vinculo.full_clean()
+            vinculo.save()
+    auditar(user, obj, "alta_academica" if nuevo else "edicion_academica",
+            antes, instantanea(obj))
+    return obj
+
+
+@transaction.atomic
+def eliminar_actividad(user, pk):
+    exigir_gestion(user, "actividades")
+    obj = alcance(user, Actividad).select_for_update().get(pk=pk)
+    if CambioTransitorio.objects.filter(actividad=obj).exists():
+        raise ValidationError("La actividad tiene SCT vinculados. Coordiná la baja con el módulo de cambios.")
+    antes = instantanea(obj)
+    obj.estado = "cancelado"
+    obj.save(update_fields=["estado"])
+    auditar(user, obj, "baja_actividad", antes, instantanea(obj))
+
+
+def cupos(turno):
+    regulares = set(Inscripcion.objects.filter(
+        comision__turnocomision__turno=turno,
+        comision__turnocomision__tipo_vinculo="habitual",
+        fecha_baja__isnull=True,
+    ).values_list("pk", flat=True))
+    cambios = CambioTransitorio.objects.filter(
+        Q(estado__in=["activo", "efectivo"]) | Q(reubicacion_pendiente=True),
+    )
+    salen = set(cambios.filter(turno_origen=turno).values_list("inscripcion_id", flat=True))
+    entran = set(cambios.filter(
+        turno_destino=turno, reubicacion_pendiente=False,
+    ).values_list("inscripcion_id", flat=True))
+    plazas = turno.capacidad - len((regulares - salen) | entran)
+    limite = turno.limite_sct
+    if limite is None:
+        limite = turno.actividad.unidad.cursada.catedra.limite_sct_por_defecto
+    disponible = plazas if limite is None else min(plazas, limite - len(entran))
+    return plazas, max(0, disponible)
+
+
+def inscripciones_alumno(user):
+    p = perfil(user)
+    if p.rol != PerfilUsuario.Rol.ALUMNO:
+        raise PermissionDenied
+    return Inscripcion.objects.filter(alumno=p, fecha_baja__isnull=True)
+
+
+def inscripciones_demo():
+    """Devuelve las inscripciones de ejemplo del primer alumno ficticio."""
+    usuario, legajo = COMISIONES_DEMO["1"]
+    return Inscripcion.objects.filter(
+        cursada__catedra__codigo__in=CODIGOS_CATEDRAS_DEMO,
+        alumno__rol=PerfilUsuario.Rol.ALUMNO,
+        alumno__usuario__username=usuario,
+        alumno__legajo=legajo,
+        alumno__correo=f"{usuario}@example.com",
+        fecha_baja__isnull=True,
+    )
+
+
+def cronograma_alumno(user, cursada_id=None):
+    return _filas_cronograma(inscripciones_alumno(user), cursada_id)
+
+
+def cronograma_demo(cursada_id=None):
+    return _filas_cronograma(inscripciones_demo(), cursada_id)
+
+
+def _filas_cronograma(inscripciones, cursada_id):
+    ahora = timezone.now()
+    if cursada_id is not None:
+        inscripciones = inscripciones.filter(cursada_id=cursada_id)
+    por_cursada = {
+        inscripcion.cursada_id: inscripcion
+        for inscripcion in inscripciones.select_related("comision")
+    }
+    turnos = Turno.objects.filter(
+        actividad__unidad__cursada_id__in=por_cursada,
+        estado="habilitado", actividad__estado="habilitado", inicio__gt=ahora,
+    ).select_related(
+        "actividad__unidad__cursada__catedra", "actividad__tipo",
+    ).prefetch_related("turnocomision_set__comision")
+    resultado = []
+    for turno in turnos.order_by("inicio"):
+        unidad = turno.actividad.unidad
+        catedra = unidad.cursada.catedra
+        inscripcion = por_cursada[unidad.cursada_id]
+        vinculos = list(turno.turnocomision_set.all())
+        if turno.es_recuperacion and not any(
+            v.comision_id == inscripcion.comision_id and v.tipo_vinculo == TurnoComision.Vinculo.HABILITADA
+            for v in vinculos
+        ):
+            continue
+        comisiones = sorted(
+            v.comision.numero for v in vinculos if v.tipo_vinculo == TurnoComision.Vinculo.HABITUAL
+        )
+        habitual = any(
+            v.comision_id == inscripcion.comision_id and v.tipo_vinculo == TurnoComision.Vinculo.HABITUAL
+            for v in vinculos
+        )
+        apertura = unidad.apertura_sct
+        if apertura is None and catedra.dias_apertura is not None:
+            apertura = timezone.make_aware(
+                datetime.combine(unidad.fecha_inicio, time.min),
+            ) - timedelta(days=catedra.dias_apertura)
+        cierre = turno.inicio - timedelta(minutes=catedra.anticipacion_minutos or 0)
+        if unidad.cierre_sct:
+            cierre = min(cierre, unidad.cierre_sct)
+        _, disponibles = cupos(turno)
+        existente = CambioTransitorio.objects.filter(
+            inscripcion=inscripcion, actividad=turno.actividad, estado="activo",
+        ).exists()
+        configurado = (
+            catedra.anticipacion_minutos is not None and apertura is not None
+            and catedra.limite_sct_por_defecto is not None
+        )
+        habilitado = configurado and apertura <= ahora < cierre and disponibles > 0 and not habitual and not existente
+        resultado.append({
+            "turno": turno, "habitual": habitual, "disponibles": disponibles,
+            "comision_habitual": inscripcion.comision.numero,
+            "comisiones": comisiones,
+            "habilitado": habilitado,
+            "estado": "Turno habitual" if habitual else
+            "Disponible para SCT" if habilitado else
+            "Ya tenés un SCT activo" if existente else
+            "Sin cupo" if disponibles == 0 else "Fuera de ventana o política pendiente",
+        })
+    return resultado

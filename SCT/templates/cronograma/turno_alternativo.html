@@ -1,0 +1,13 @@
+<li>
+    {% if not fila.turno.es_recuperacion %}
+        <strong>
+            {% if fila.comisiones %}
+                {% if fila.comisiones|length == 1 %}Comisión{% else %}Comisiones{% endif %} {{ fila.comisiones|join:", " }}
+            {% else %}
+                Turno alternativo
+            {% endif %}
+        </strong>
+    {% endif %}
+    {% include 'cronograma/horario_turno.html' with turno=fila.turno only %}
+    <p>{{ fila.estado }}{% if fila.disponibles %} · {{ fila.disponibles }} cupo{{ fila.disponibles|pluralize }} SCT{% endif %}</p>
+</li>

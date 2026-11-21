@@ -1,0 +1,125 @@
+from django import forms
+from django.core.exceptions import ValidationError
+from django.db.models import Q
+from django.utils import timezone
+
+from SCT.models import Actividad, Catedra, Comision, Cursada, Inscripcion, Turno, Unidad
+from SCT.services.academico import MODELOS, alcance
+
+
+class FormularioAcademico(forms.ModelForm):
+    def __init__(self, *args, user, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.user = user
+        for campo in self.fields.values():
+            if isinstance(campo, forms.ModelChoiceField):
+                campo.queryset = alcance(user, campo.queryset.model)
+                campo.label_from_instance = etiqueta
+            if isinstance(campo, forms.DateTimeField):
+                campo.widget = forms.DateTimeInput(
+                    format="%Y-%m-%dT%H:%M", attrs={"type": "datetime-local"},
+                )
+                campo.input_formats = ["%Y-%m-%dT%H:%M"]
+            elif isinstance(campo, forms.DateField):
+                campo.widget = forms.DateInput(format="%Y-%m-%d", attrs={"type": "date"})
+        etiquetas = {
+            "codigo": "Código", "anticipacion_minutos": "Anticipación mínima (minutos)",
+            "dias_apertura": "Días de apertura antes de la unidad",
+            "limite_sct_por_defecto": "Límite de ingresos SCT por defecto",
+            "numero": "Número", "periodo": "Período académico", "cursada": "Cátedra",
+            "apertura_sct": "Apertura SCT (opcional)", "cierre_sct": "Cierre SCT (opcional)",
+            "es_recuperacion": "Es un turno de recuperación",
+            "limite_sct": "Límite de ingresos SCT (opcional)",
+        }
+        for nombre, texto in etiquetas.items():
+            if nombre in self.fields:
+                self.fields[nombre].label = texto
+        if isinstance(self.instance, Catedra):
+            for nombre in ("anticipacion_minutos", "dias_apertura", "limite_sct_por_defecto"):
+                self.fields[nombre].required = True
+        if isinstance(self.instance, Turno):
+            self.fields["comisiones"].required = True
+            self.fields["comisiones"].help_text = "Seleccioná una o más comisiones de la misma cátedra. En recuperaciones son las únicas autorizadas."
+            if self.instance.pk and not self.is_bound:
+                self.initial["comisiones"] = self.instance.comisiones.all()
+
+    def clean(self):
+        datos = super().clean()
+        obj = self.instance
+        if isinstance(obj, Unidad):
+            inicio, fin = datos.get("fecha_inicio"), datos.get("fecha_fin")
+            if inicio and fin and fin < inicio:
+                self.add_error("fecha_fin", "La fecha final debe ser igual o posterior al inicio.")
+            if obj.pk and inicio and fin and Turno.objects.filter(
+                actividad__unidad=obj,
+            ).filter(Q(inicio__date__lt=inicio) | Q(fin__date__gt=fin)).exists():
+                raise ValidationError("Las fechas dejarían turnos existentes fuera de la unidad.")
+        if not isinstance(obj, Turno):
+            return datos
+        inicio, fin = datos.get("inicio"), datos.get("fin")
+        actividad = datos.get("actividad")
+        comisiones = datos.get("comisiones")
+        if not (inicio and fin and actividad and comisiones):
+            return datos
+        if fin <= inicio:
+            self.add_error("fin", "El horario de fin debe ser posterior al inicio.")
+        unidad = actividad.unidad
+        if timezone.localdate(inicio) < unidad.fecha_inicio or timezone.localdate(fin) > unidad.fecha_fin:
+            self.add_error("inicio", "El turno debe estar dentro de las fechas de la unidad.")
+        if comisiones.exclude(cursada=unidad.cursada).exists():
+            self.add_error("comisiones", "Todas las comisiones deben ser de la cátedra de la actividad.")
+        otros = Turno.objects.filter(
+            inicio__lt=fin, fin__gt=inicio, estado="habilitado",
+            actividad__estado="habilitado",
+        ).exclude(pk=obj.pk)
+        if otros.filter(aula__iexact=datos.get("aula", "").strip()).exists():
+            self.add_error("aula", "El aula ya está ocupada en ese horario.")
+        if not datos.get("es_recuperacion"):
+            regulares = Inscripcion.objects.filter(
+                comision__in=comisiones, fecha_baja__isnull=True,
+            ).count()
+            if datos.get("capacidad") is not None and datos["capacidad"] < regulares:
+                self.add_error("capacidad", "La capacidad no puede ser menor que los alumnos regulares activos.")
+            if Turno.objects.filter(
+                actividad=actividad, es_recuperacion=False, estado="habilitado",
+                comisiones__in=comisiones,
+            ).exclude(pk=obj.pk).exists():
+                self.add_error("comisiones", "Una comisión ya tiene turno habitual para esta actividad.")
+            if otros.filter(
+                es_recuperacion=False, comisiones__in=comisiones,
+            ).exists():
+                self.add_error("inicio", "El horario se superpone con otro turno de estas comisiones.")
+        return datos
+
+
+def etiqueta(obj):
+    if isinstance(obj, Catedra):
+        return obj.nombre
+    if isinstance(obj, Cursada):
+        return f"{obj.catedra.nombre} · {obj.periodo}"
+    if isinstance(obj, Comision):
+        return f"{etiqueta(obj.cursada)} · Comisión {obj.numero}"
+    if isinstance(obj, Unidad):
+        return f"{etiqueta(obj.cursada)} · Unidad {obj.numero}"
+    if isinstance(obj, Actividad):
+        return f"{obj.nombre} · {etiqueta(obj.unidad)}"
+    if isinstance(obj, Turno):
+        return f"{obj.actividad.nombre} · {obj.inicio:%d/%m %H:%M}"
+    return obj.nombre
+
+
+CAMPOS = {
+    "catedras": ["nombre", "codigo", "anticipacion_minutos", "dias_apertura", "limite_sct_por_defecto"],
+    "cursadas": ["catedra", "periodo"],
+    "comisiones": ["cursada", "numero"],
+    "unidades": ["cursada", "numero", "fecha_inicio", "fecha_fin", "apertura_sct", "cierre_sct"],
+    "tipos": ["nombre", "descripcion"],
+    "actividades": ["unidad", "tipo", "nombre"],
+    "turnos": ["actividad", "inicio", "fin", "aula", "capacidad", "limite_sct", "es_recuperacion", "comisiones"],
+}
+
+
+def formulario(recurso):
+    return forms.modelform_factory(
+        MODELOS[recurso], form=FormularioAcademico, fields=CAMPOS[recurso],
+    )

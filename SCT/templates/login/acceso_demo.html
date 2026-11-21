@@ -1,0 +1,28 @@
+{% extends 'layout.html' %}
+{% load static %}
+
+{% block title %}Iniciar sesión de prueba · SCT{% endblock %}
+{% block estilos_seccion %}
+    <link rel="stylesheet" href="{% static 'SCT/css/login.css' %}">
+{% endblock %}
+
+{% block contenido_layout %}
+    <main class="pagina-acceso">
+        <h1>Iniciar sesión de prueba</h1>
+        <section class="acceso-demo">
+            <p>Elegí uno de los DNI ficticios para ver su cronograma.</p>
+            <ul>
+                {% for dni, comision in dnis_demo.items %}
+                    <li><strong>{{ dni }}</strong> · Comisión {{ comision }} de Fisiología</li>
+                {% endfor %}
+            </ul>
+            <form method="post">
+                {% csrf_token %}
+                {{ formulario.dni.label_tag }}
+                {{ formulario.dni }}
+                {{ formulario.dni.errors }}
+                <button class="boton boton--primario" type="submit">Iniciar sesión</button>
+            </form>
+        </section>
+    </main>
+{% endblock %}

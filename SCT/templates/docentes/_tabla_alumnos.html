@@ -1,0 +1,14 @@
+<div class="tabla-scroll" role="region" aria-label="Listado de estudiantes" tabindex="0">
+    <table>
+        <thead>
+            <tr><th scope="col">Apellido</th><th scope="col">Nombre</th><th scope="col">Legajo</th></tr>
+        </thead>
+        <tbody>
+            {% for i in filas %}
+                <tr><td>{{ i.alumno.usuario.last_name }}</td><td>{{ i.alumno.usuario.first_name }}</td><td>{{ i.alumno.legajo }}</td></tr>
+            {% empty %}
+                <tr><td colspan="3">No hay estudiantes en este grupo.</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>

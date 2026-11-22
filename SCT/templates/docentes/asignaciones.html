@@ -1,0 +1,48 @@
+{% extends 'usuarios/base.html' %}
+
+{% block title %}Asignaciones docentes · SCT{% endblock %}
+
+{% block gestion %}
+<section class="formulario-gestion">
+    <h1>Asignación de docentes</h1>
+    <form method="post">
+        {% csrf_token %}
+        {{ formulario.as_div }}
+        <div class="formulario-acciones">
+            <button class="boton boton--primario" type="submit">Asignar</button>
+        </div>
+    </form>
+</section>
+
+<h2>Asignaciones vigentes</h2>
+<div class="tabla-scroll" role="region" aria-label="Asignaciones vigentes" tabindex="0">
+    <table>
+        <caption>{{ pagina.paginator.count }} asignacion{{ pagina.paginator.count|pluralize:"es" }}</caption>
+        <thead>
+            <tr>
+                <th scope="col">Docente</th>
+                <th scope="col">Cátedra</th>
+                <th scope="col">Comisión</th>
+                <th scope="col">Unidad</th>
+                <th scope="col">Modalidad</th>
+                <th scope="col">Turno</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for a in pagina %}
+                <tr>
+                    <td>{{ a.docente.usuario.last_name }}, {{ a.docente.usuario.first_name }}</td>
+                    <td>{{ a.comision.cursada.catedra.nombre }}</td>
+                    <td>{{ a.comision.numero }}</td>
+                    <td>{{ a.unidad.numero }}</td>
+                    <td>{{ a.get_modalidad_display }}</td>
+                    <td>{% if a.turno %}{{ a.turno.actividad.nombre }} · {{ a.turno.inicio|date:"d/m H:i" }}{% else %}Toda la unidad{% endif %}</td>
+                </tr>
+            {% empty %}
+                <tr><td colspan="6">Todavía no hay asignaciones.</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% include 'usuarios/paginacion.html' %}
+{% endblock %}

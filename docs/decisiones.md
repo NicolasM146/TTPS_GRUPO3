@@ -135,3 +135,54 @@ a React y Tailwind, integrados progresivamente en las páginas Django. Se mantie
 las rutas, validaciones y permisos del servidor, los envíos HTML y el respaldo
 sin JavaScript. Los recursos compilados se versionan para que Docker continúe
 funcionando sin instalar Node; se regeneran con `npm ci` y `npm run build`.
+
+
+
+# Decisiones del módulo 4 — Operaciones docentes
+
+Cada decisión indica el problema, lo que se resolvió provisoriamente y qué RF o pruebas alcanza.
+Las marcadas **Pendiente de confirmar** dependen de otro módulo o de la cátedra.
+
+## D1. Alcance del docente en la consulta de turnos (RF15, RF16)
+- **Problema:** `catedras_visibles()` le da al docente toda la cátedra apenas tiene una asignación, pero RF15 habla de los turnos que *tiene asignados*.
+- **Decisión:** `turnos_del_docente()` filtra por `AsignacionDocente`. Una asignación **fija** abarca los turnos habituales de su comisión y unidad. Una **rotativa** abarca solo el turno indicado. El administrador ve todo su alcance.
+- **Efecto:** un docente que pide un turno ajeno recibe 404, igual que si no existiera (evita IDOR).
+- **Pruebas:** `AlcanceTests`, `VistasTests`.
+
+## D2. Turnos de recuperación en el listado esperado (RF16)
+- **Problema:** no existe un modelo de inscripción a recuperaciones.
+- **Decisión:** en una recuperación solo se listan como esperados los alumnos que ingresan por SCT. Los regulares quedan vacíos.
+- **Pendiente de confirmar:** cómo se anotan los alumnos a una recuperación (módulos 2 y 3).
+- **Pruebas:** `test_recuperacion_lista_solo_entradas_por_sct`.
+
+## D3. SCT con `reubicacion_pendiente`
+- **Problema:** `cupos()` cuenta ese SCT como salida del origen y no como entrada al destino.
+- **Decisión:** el listado usa la misma lógica. El alumno no aparece en ningún turno hasta que se resuelva la reubicación.
+- **Pendiente de confirmar:** con el módulo 3, que define cuándo se activa ese estado.
+- **Pruebas:** `test_reubicacion_pendiente_no_aparece_en_ningun_listado`.
+
+## D4. Estado "Efectivo"
+- **Decisión:** este módulo no cambia el estado de ningún SCT. Los estados `activo` y `efectivo` se tratan igual en el listado esperado.
+- **Pendiente de confirmar:** cuándo un SCT pasa a efectivo. No se debe inferir asistencia: LUCA es un sistema independiente.
+
+## D5. Formato del CSV (RF16)
+- **Problema:** con coma como separador, Excel en configuración regional es-AR muestra todo en una sola columna.
+- **Decisión:** separador `;`, codificación UTF-8 con BOM y columnas `Nombre;Apellido;Legajo;Condición`. El SRS solo pide "formato CSV".
+- **Seguridad:** las celdas que empiezan con `=`, `+`, `-`, `@`, tabulación o retorno de carro se prefijan con `'`.
+- **Pruebas:** `test_csv_usa_punto_y_coma`, `test_csv_neutraliza_formulas`, `test_exportar_descarga_csv_con_bom`.
+
+## D6. Validación de asignaciones (RF22)
+- **Reglas:** solo el administrador asigna. El docente debe existir, estar activo y tener membresía en la cátedra de la comisión. La modalidad fija no lleva turno y la rotativa lo exige. No se permiten duplicados. Cada alta queda auditada con el código `RF22` en la misma transacción.
+- **Pendiente de confirmar:** hoy estas reglas están solo en el servicio. Falta una migración con las restricciones en la base. El modelo `AsignacionDocente` es del módulo 2.
+- **Pruebas:** `AsignacionTests`.
+
+## D7. Operaciones que modifican SCT (RF10, RF19, RF20)
+- **Decisión:** este módulo no escribe sobre `CambioTransitorio` ni sobre los cupos. Cuando exista `services/cambios.py` se llamará a:
+  - `cancelar_sct_administrativo(actor, sct, motivo)`
+  - `crear_sct_excepcional(actor, inscripcion, turno_destino, justificacion)`
+  - `suspender_turno_y_cancelar_sct(actor, turno, estado, motivo)`
+- **Pendiente de confirmar:** las firmas con el módulo 3.
+
+## D8. Auditoría
+- **Decisión:** se usa `registrar()` de `services/usuarios.py` con los códigos `RF22` (implementado) y `RF10`, `RF19`, `RF20` (a implementar).
+- **Pendiente de confirmar:** que el módulo 5 los agregue al diccionario `ACCIONES` de `views/auditoria.py`, para mostrar nombres descriptivos en lugar del código.

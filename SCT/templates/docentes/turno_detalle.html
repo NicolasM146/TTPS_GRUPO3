@@ -1,0 +1,30 @@
+{% extends 'usuarios/base.html' %}
+
+{% block title %}{{ turno.actividad.nombre }} · SCT{% endblock %}
+
+{% block gestion %}
+<p><a href="{% url 'SCT:docente_turnos' %}">← Volver a los turnos</a></p>
+<h1>{{ turno.actividad.nombre }}</h1>
+<p>
+    {{ turno.actividad.unidad.cursada.catedra.nombre }} · Unidad {{ turno.actividad.unidad.numero }} ·
+    {{ turno.actividad.tipo.nombre }}{% if turno.es_recuperacion %} · Recuperación{% endif %}
+</p>
+<p>{{ turno.inicio|date:"l d/m/Y, H:i" }} a {{ turno.fin|date:"H:i" }} · {{ turno.aula }}</p>
+<p>Comisiones: {{ numeros|join:", " }} · Estado: {{ turno.get_estado_display }}</p>
+<p>
+    <strong>{{ total }}</strong> estudiante{{ total|pluralize }} esperado{{ total|pluralize }}
+    ({{ regulares|length }} regular{{ regulares|length|pluralize:",es" }},
+    {{ externos|length }} externo{{ externos|length|pluralize }}).
+</p>
+{% if turno.es_recuperacion %}
+    <p>En recuperaciones solo se listan los estudiantes ingresados mediante SCT.</p>
+{% endif %}
+<p><a class="boton boton--primario" href="{% url 'SCT:docente_exportar' turno.pk %}">Exportar listado (CSV)</a></p>
+<p><small>Es una lista de asistencia esperada; no reemplaza el registro en LUCA.</small></p>
+
+<h2>Estudiantes regulares ({{ regulares|length }})</h2>
+{% include 'docentes/_tabla_alumnos.html' with filas=regulares %}
+
+<h2>Estudiantes externos por SCT ({{ externos|length }})</h2>
+{% include 'docentes/_tabla_alumnos.html' with filas=externos %}
+{% endblock %}

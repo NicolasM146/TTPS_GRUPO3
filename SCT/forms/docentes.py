@@ -1,0 +1,55 @@
+from django import forms
+from django.core.exceptions import ValidationError
+
+from SCT.forms.academico import etiqueta
+from SCT.models import AsignacionDocente, Comision, PerfilUsuario, Turno, Unidad
+
+
+class FiltroTurnosForm(forms.Form):
+    desde = forms.DateField(label="Desde", required=False,
+                            widget=forms.DateInput(format="%Y-%m-%d", attrs={"type": "date"}))
+    hasta = forms.DateField(label="Hasta", required=False,
+                            widget=forms.DateInput(format="%Y-%m-%d", attrs={"type": "date"}))
+
+    def clean(self):
+        datos = super().clean()
+        if datos.get("desde") and datos.get("hasta") and datos["desde"] > datos["hasta"]:
+            raise ValidationError("La fecha desde debe ser anterior o igual a la fecha hasta.")
+        return datos
+
+
+class AsignacionForm(forms.Form):
+    """RF22. Las reglas de negocio las valida el servicio; acá solo se eligen los datos."""
+    docente = forms.ModelChoiceField(label="Docente", queryset=PerfilUsuario.objects.none(),
+                                     empty_label="Seleccioná un docente")
+    comision = forms.ModelChoiceField(label="Comisión", queryset=Comision.objects.none(),
+                                      empty_label="Seleccioná una comisión")
+    unidad = forms.ModelChoiceField(label="Unidad temática", queryset=Unidad.objects.none(),
+                                    empty_label="Seleccioná una unidad")
+    modalidad = forms.ChoiceField(label="Modalidad", choices=AsignacionDocente.Modalidad.choices)
+    turno = forms.ModelChoiceField(
+        label="Turno (solo rotativa)", queryset=Turno.objects.none(), required=False,
+        empty_label="Sin turno (asignación fija)",
+        help_text="La asignación fija abarca toda la unidad. La rotativa requiere un turno.",
+    )
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["docente"].queryset = PerfilUsuario.objects.filter(
+            rol=PerfilUsuario.Rol.DOCENTE, desactivado_en__isnull=True,
+        ).select_related("usuario").order_by("usuario__last_name", "usuario__first_name")
+        self.fields["docente"].label_from_instance = lambda p: (
+            f"{p.usuario.last_name}, {p.usuario.first_name} · {p.correo}"
+        )
+        self.fields["comision"].queryset = Comision.objects.select_related(
+            "cursada__catedra",
+        ).order_by("cursada__catedra__nombre", "numero")
+        self.fields["comision"].label_from_instance = etiqueta
+        self.fields["unidad"].queryset = Unidad.objects.select_related(
+            "cursada__catedra",
+        ).order_by("cursada__catedra__nombre", "numero")
+        self.fields["unidad"].label_from_instance = etiqueta
+        self.fields["turno"].queryset = Turno.objects.select_related(
+            "actividad__unidad__cursada__catedra",
+        ).order_by("-inicio")
+        self.fields["turno"].label_from_instance = etiqueta

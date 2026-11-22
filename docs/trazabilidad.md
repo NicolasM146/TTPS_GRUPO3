@@ -16,3 +16,46 @@
 | 12–14, 18–20 | Cambios | Esquema; motor y cupos pendientes | Origen/destino y unicidad de cambios activos |
 | 15–16, 24–25 | Consultas y reportes | Pendientes | — |
 | RF26–RF27 | Auditoría | Registro inmutable existente y consulta exclusiva de administradores con filtros por fecha, usuario y acción; filtros por rol y entidad pendientes de interfaz. Cobertura de escritura integral pendiente según módulos | Permisos y filtros de consulta; actor y cambios de políticas/altas/bajas |
+
+
+
+# Trazabilidad — Módulo 4 (Operaciones docentes)
+
+Estados: **Hecho** (implementado y con pruebas escritas), **Pendiente** (falta implementar) y **Bloqueado** (depende de otro módulo).
+
+> Las pruebas de `SCT/tests_docentes.py` están escritas pero hay que correrlas con `docker compose run --rm web python manage.py test SCT.tests_docentes`. Anotar acá el resultado real antes del PR.
+
+| RF | Descripción | Archivos | Estado | Pruebas |
+|---|---|---|---|---|
+| RF15 | Consultar turnos y actividades asignados | `services/docentes.py` (`turnos_del_docente`, `turno_autorizado`, `detalle_turno`), `views/docentes.py` (`turnos`, `turno_detalle`), `templates/docentes/turnos.html`, `turno_detalle.html` | Hecho | `AlcanceTests`, `VistasTests` |
+| RF16 | Exportar listado del día (CSV) | `services/docentes.py` (`esperados`, `exportar_csv`), `views/docentes.py` (`exportar`) | Hecho | `EsperadosCsvTests`, `VistasTests` |
+| RF22 | Asignar docentes (fija o rotativa) | `services/docentes.py` (`asignar_docente`), `forms/docentes.py`, `views/docentes.py` (`asignaciones`), `templates/docentes/asignaciones.html` | Hecho | `AsignacionTests`, `VistasTests` |
+| RF10 | Suspender o cancelar turnos y actividades | — | Bloqueado: servicio del módulo 3 | — |
+| RF19 | Cancelar el SCT de un estudiante | — | Bloqueado: servicio del módulo 3 | — |
+| RF20 | Crear SCT excepcional (sobrecupo) | — | Bloqueado: servicio del módulo 3 | — |
+
+## Requisitos transversales
+
+| Requisito | Cómo se cubre | Estado |
+|---|---|---|
+| RF26 (auditoría de RF22) | `registrar(..., "RF22")` en la misma transacción | Hecho |
+| RNF02 (permisos por rol) | `restringida()` y `exigir_admin()` en vista y servicio | Hecho |
+| RNF03 (privacidad) | Solo docente y administrador acceden a los listados | Hecho |
+| RNF01 (responsive) | Tablas dentro de `tabla-scroll` | Para revisar en pantalla chica |
+
+## Dependencias externas abiertas
+
+| Con quién | Qué falta | Ver |
+|---|---|---|
+| Módulo 3 | Servicios `cancelar_sct_administrativo`, `crear_sct_excepcional`, `suspender_turno_y_cancelar_sct`; definir "efectivo" y `reubicacion_pendiente` | D3, D4, D7 |
+| Módulo 2 | Restricciones de `AsignacionDocente` en una migración | D6 |
+| Módulo 5 | Agregar `RF22`, `RF10`, `RF19`, `RF20` a `ACCIONES` | D8 |
+
+## Cómo verificar
+
+```sh
+docker compose run --rm web python manage.py check
+docker compose run --rm web python manage.py makemigrations --check --dry-run
+docker compose run --rm web python manage.py test SCT.tests_docentes
+docker compose run --rm web python manage.py test SCT
+```

@@ -1,5 +1,6 @@
 """Permisos, consultas y escrituras del módulo académico."""
 from datetime import datetime, time, timedelta
+from itertools import groupby
 
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.serializers.json import DjangoJSONEncoder
@@ -224,14 +225,25 @@ def inscripciones_demo():
 
 
 def cronograma_alumno(user, cursada_id=None):
-    return _filas_cronograma(inscripciones_alumno(user), cursada_id)
+    return cronograma_inscripciones(inscripciones_alumno(user), cursada_id)[1]
 
 
-def cronograma_demo(cursada_id=None):
-    return _filas_cronograma(inscripciones_demo(), cursada_id)
+def _unidades_visibles(cursadas, fecha):
+    """Devuelve las dos unidades más recientes liberadas de cada cursada."""
+    unidades = Unidad.objects.filter(cursada_id__in=cursadas).order_by("cursada_id", "numero")
+    visibles = []
+    for _, unidades_de_cursada in groupby(unidades, key=lambda unidad: unidad.cursada_id):
+        habilitadas = []
+        for unidad in unidades_de_cursada:
+            # El día de cierre ya se puede consultar la unidad siguiente.
+            if habilitadas and fecha < habilitadas[-1].fecha_fin:
+                break
+            habilitadas.append(unidad)
+        visibles.extend(habilitadas[-2:])
+    return visibles
 
 
-def _filas_cronograma(inscripciones, cursada_id):
+def cronograma_inscripciones(inscripciones, cursada_id=None):
     ahora = timezone.now()
     if cursada_id is not None:
         inscripciones = inscripciones.filter(cursada_id=cursada_id)
@@ -239,9 +251,10 @@ def _filas_cronograma(inscripciones, cursada_id):
         inscripcion.cursada_id: inscripcion
         for inscripcion in inscripciones.select_related("comision")
     }
+    unidades = _unidades_visibles(por_cursada, timezone.localdate(ahora))
     turnos = Turno.objects.filter(
-        actividad__unidad__cursada_id__in=por_cursada,
-        estado="habilitado", actividad__estado="habilitado", inicio__gt=ahora,
+        actividad__unidad_id__in=[unidad.pk for unidad in unidades],
+        estado="habilitado", actividad__estado="habilitado",
     ).select_related(
         "actividad__unidad__cursada__catedra", "actividad__tipo",
     ).prefetch_related("turnocomision_set__comision")
@@ -263,31 +276,38 @@ def _filas_cronograma(inscripciones, cursada_id):
             v.comision_id == inscripcion.comision_id and v.tipo_vinculo == TurnoComision.Vinculo.HABITUAL
             for v in vinculos
         )
-        apertura = unidad.apertura_sct
-        if apertura is None and catedra.dias_apertura is not None:
-            apertura = timezone.make_aware(
-                datetime.combine(unidad.fecha_inicio, time.min),
-            ) - timedelta(days=catedra.dias_apertura)
-        cierre = turno.inicio - timedelta(minutes=catedra.anticipacion_minutos or 0)
-        if unidad.cierre_sct:
-            cierre = min(cierre, unidad.cierre_sct)
-        _, disponibles = cupos(turno)
-        existente = CambioTransitorio.objects.filter(
-            inscripcion=inscripcion, actividad=turno.actividad, estado="activo",
-        ).exists()
-        configurado = (
-            catedra.anticipacion_minutos is not None and apertura is not None
-            and catedra.limite_sct_por_defecto is not None
-        )
-        habilitado = configurado and apertura <= ahora < cierre and disponibles > 0 and not habitual and not existente
+        if turno.inicio <= ahora:
+            disponibles, habilitado = 0, False
+            estado = "Turno pasado" if turno.fin <= ahora else "Turno en curso"
+        else:
+            apertura = unidad.apertura_sct
+            if apertura is None and catedra.dias_apertura is not None:
+                apertura = timezone.make_aware(
+                    datetime.combine(unidad.fecha_inicio, time.min),
+                ) - timedelta(days=catedra.dias_apertura)
+            cierre = turno.inicio - timedelta(minutes=catedra.anticipacion_minutos or 0)
+            if unidad.cierre_sct:
+                cierre = min(cierre, unidad.cierre_sct)
+            _, disponibles = cupos(turno)
+            existente = CambioTransitorio.objects.filter(
+                inscripcion=inscripcion, actividad=turno.actividad, estado="activo",
+            ).exists()
+            configurado = (
+                catedra.anticipacion_minutos is not None and apertura is not None
+                and catedra.limite_sct_por_defecto is not None
+            )
+            habilitado = configurado and apertura <= ahora < cierre and disponibles > 0 and not habitual and not existente
+            estado = (
+                "Turno habitual" if habitual else
+                "Disponible para SCT" if habilitado else
+                "Ya tenés un SCT activo" if existente else
+                "Sin cupo" if disponibles == 0 else "Fuera de ventana o política pendiente"
+            )
         resultado.append({
             "turno": turno, "habitual": habitual, "disponibles": disponibles,
             "comision_habitual": inscripcion.comision.numero,
             "comisiones": comisiones,
             "habilitado": habilitado,
-            "estado": "Turno habitual" if habitual else
-            "Disponible para SCT" if habilitado else
-            "Ya tenés un SCT activo" if existente else
-            "Sin cupo" if disponibles == 0 else "Fuera de ventana o política pendiente",
+            "estado": estado,
         })
-    return resultado
+    return unidades, resultado

@@ -24,53 +24,60 @@
     </form>
 {% endif %}
 
-{% for grupo in actividades %}
-    {% with actividad=grupo.actividad %}
-        <section class="tarjeta actividad-cronograma" aria-labelledby="actividad-{{ actividad.pk }}">
-            <p class="etiqueta">{{ actividad.unidad.cursada.catedra.nombre }} · Unidad {{ actividad.unidad.numero }} · {{ actividad.tipo.nombre }}</p>
-            <h2 id="actividad-{{ actividad.pk }}">{{ actividad.nombre }}</h2>
-            <p>Tu comisión: <strong>Comisión {{ grupo.comision }}</strong></p>
-            <div class="turnos-cronograma">
-                <section class="grupo-turnos turno-habitual">
-                    <h3>Tu turno habitual</h3>
-                    {% for fila in grupo.habituales %}
-                        {% include 'cronograma/horario_turno.html' with turno=fila.turno only %}
-                    {% empty %}
-                        <p>No hay un turno habitual próximo para esta actividad.</p>
-                    {% endfor %}
-                </section>
-                <details class="grupo-turnos" open>
-                    <summary>Turnos alternativos ({{ grupo.alternativos|length }})</summary>
-                    <ul class="lista-turnos">
-                        {% for fila in grupo.alternativos %}
-                            {% include 'cronograma/turno_alternativo.html' with fila=fila only %}
-                        {% empty %}
-                            <li>
-                                {% if destino %}
-                                    No hay turnos de la Comisión {{ destino }} para esta actividad.
-                                {% else %}
-                                    No hay otros turnos para esta actividad.
-                                {% endif %}
-                            </li>
-                        {% endfor %}
-                    </ul>
-                </details>
-                {% if grupo.recuperaciones %}
-                    <details class="grupo-turnos" open>
-                        <summary>Recuperaciones para tu comisión ({{ grupo.recuperaciones|length }})</summary>
-                        <ul class="lista-turnos">
-                            {% for fila in grupo.recuperaciones %}
-                                {% include 'cronograma/turno_alternativo.html' with fila=fila only %}
+{% for bloque in bloques_unidades %}
+    <section class="unidad-cronograma" aria-labelledby="unidad-{{ bloque.unidad.pk }}">
+        <h2 id="unidad-{{ bloque.unidad.pk }}">Unidad {{ bloque.unidad.numero }}</h2>
+        {% for grupo in bloque.actividades %}
+            {% with actividad=grupo.actividad %}
+                <section class="tarjeta actividad-cronograma" aria-labelledby="actividad-{{ actividad.pk }}">
+                    <p class="etiqueta">{{ actividad.unidad.cursada.catedra.nombre }} · Unidad {{ actividad.unidad.numero }} · {{ actividad.tipo.nombre }}</p>
+                    <h3 id="actividad-{{ actividad.pk }}">{{ actividad.nombre }}</h3>
+                    <p>Tu comisión: <strong>Comisión {{ grupo.comision }}</strong></p>
+                    <div class="turnos-cronograma">
+                        <section class="grupo-turnos turno-habitual">
+                            <h4>Tu turno habitual</h4>
+                            {% for fila in grupo.habituales %}
+                                {% include 'cronograma/horario_turno.html' with turno=fila.turno only %}
+                            {% empty %}
+                                <p>No hay un turno habitual para esta actividad.</p>
                             {% endfor %}
-                        </ul>
-                    </details>
-                {% endif %}
-            </div>
-        </section>
-    {% endwith %}
+                        </section>
+                        <details class="grupo-turnos" open>
+                            <summary>Turnos alternativos ({{ grupo.alternativos|length }})</summary>
+                            <ul class="lista-turnos">
+                                {% for fila in grupo.alternativos %}
+                                    {% include 'cronograma/turno_alternativo.html' with fila=fila only %}
+                                {% empty %}
+                                    <li>
+                                        {% if destino %}
+                                            No hay turnos de la Comisión {{ destino }} para esta actividad.
+                                        {% else %}
+                                            No hay otros turnos para esta actividad.
+                                        {% endif %}
+                                    </li>
+                                {% endfor %}
+                            </ul>
+                        </details>
+                        {% if grupo.recuperaciones %}
+                            <details class="grupo-turnos" open>
+                                <summary>Recuperaciones para tu comisión ({{ grupo.recuperaciones|length }})</summary>
+                                <ul class="lista-turnos">
+                                    {% for fila in grupo.recuperaciones %}
+                                        {% include 'cronograma/turno_alternativo.html' with fila=fila only %}
+                                    {% endfor %}
+                                </ul>
+                            </details>
+                        {% endif %}
+                    </div>
+                </section>
+            {% endwith %}
+        {% empty %}
+            <p class="tarjeta">No hay turnos para esta unidad.</p>
+        {% endfor %}
+    </section>
 {% empty %}
     <p class="tarjeta">
-        {% if materia %}No hay turnos futuros para esta materia.{% else %}No hay turnos futuros para tus inscripciones.{% endif %}
+        {% if materia %}No hay unidades para esta materia.{% else %}No hay turnos para tus inscripciones.{% endif %}
     </p>
 {% endfor %}
 {% endblock %}

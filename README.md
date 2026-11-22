@@ -74,6 +74,11 @@ destino** para filtrar los turnos alternativos de las comisiones 2 a 8. Cada
 actividad conserva visible el turno habitual y las recuperaciones autorizadas.
 El comando agrega los ejemplos faltantes cuando ya existe la cátedra ficticia.
 
+El cronograma muestra las dos unidades habilitadas más recientes de la
+materia. La primera unidad está visible desde el inicio y cada unidad
+siguiente aparece el mismo día en que termina la anterior. **Comisión de
+destino** filtra las alternativas de las unidades visibles.
+
 ### Probar dos sesiones de estudiante
 
 En PowerShell, con Django instalado localmente, ejecutar estos comandos

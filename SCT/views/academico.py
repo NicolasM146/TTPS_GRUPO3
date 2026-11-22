@@ -8,7 +8,7 @@ from django.views.decorators.http import require_safe
 from SCT.acceso_demo import acceso_local, sesion_demo
 from SCT.models import PerfilUsuario
 from SCT.services.academico import (
-    cronograma_alumno, cronograma_demo, inscripciones_alumno, inscripciones_demo, perfil,
+    cronograma_inscripciones, inscripciones_alumno, inscripciones_demo, perfil,
 )
 
 
@@ -40,23 +40,20 @@ def cronograma(request):
     if cursada_pedida and cursada_pedida not in materias:
         raise Http404
     materia = materias.get(cursada_pedida) or next(iter(materias.values()), None)
-    if materia is None:
-        filas = []
-    elif demo:
-        filas = cronograma_demo(materia.pk)
-    else:
-        filas = cronograma_alumno(request.user, materia.pk)
 
-    numeros_destino = sorted({
-        numero for fila in filas if not fila["habitual"] and not fila["turno"].es_recuperacion
+    unidades, filas = cronograma_inscripciones(inscripciones, materia.pk) if materia else ([], [])
+
+    destinos = {
+        str(numero): numero
+        for fila in filas if not fila["habitual"] and not fila["turno"].es_recuperacion
         for numero in fila["comisiones"]
-    })
-    destinos = {str(numero): numero for numero in numeros_destino}
+    }
     destino = destinos.get(request.GET.get("destino"))
 
-    actividades = {}
+    actividades_por_unidad = {unidad.pk: {} for unidad in unidades}
     for fila in filas:
         actividad = fila["turno"].actividad
+        actividades = actividades_por_unidad[actividad.unidad_id]
         if actividad.pk not in actividades:
             actividades[actividad.pk] = {
                 "actividad": actividad, "comision": fila["comision_habitual"],
@@ -71,8 +68,12 @@ def cronograma(request):
             grupo["alternativos"].append(fila)
 
     return render(request, "cronograma/cronograma.html", {
-        "actividades": actividades.values(), "demo": demo,
+        "bloques_unidades": [
+            {"unidad": unidad, "actividades": actividades_por_unidad[unidad.pk].values()}
+            for unidad in unidades
+        ],
+        "demo": demo,
         "mostrar_cierre_demo": mostrar_cierre_demo,
-        "numeros_destino": numeros_destino, "destino": destino,
+        "numeros_destino": sorted(destinos.values()), "destino": destino,
         "materias": materias.values(), "materia": materia,
     })

@@ -10,7 +10,7 @@
 | RF21 | Inscripciones | Baja individual o global, plazas derivadas y cancelación de SCT futuros | UsuariosTests: baja con SCT, otra cátedra vigente, idempotencia e historial |
 | RF02 | Académico | Validación y guardado de políticas con alcance por cátedra y auditoría. Pantalla pendiente | AcademicoTests.test_politica_se_guarda_y_audita |
 | RF09.1–RF09.3 | Académico | Servicios de alta/edición y baja lógica de actividad sin SCT vinculados. Pantallas pendientes | Validación de horarios, capacidad, relaciones y baja |
-| RF11 | Cronograma | Consulta por inscripción, filtro de comisión de destino, cupos, ventanas y exclusión de recuperaciones ajenas; vista de ejemplo en desarrollo | Visibilidad, filtro de alternativas, ventana, estados y cálculo de cupos |
+| RF11 | Cronograma | Consulta por inscripción, apertura de la unidad siguiente el día de cierre, filtro de comisión de destino, cupos y exclusión de recuperaciones ajenas | Límite de fecha, visibilidad de unidades y turnos reprogramados, filtro, permisos y cupos |
 | RF23 | Académico | Servicio de recuperaciones con comisiones autorizadas y auditoría. Pantalla de alta pendiente | test_recuperacion_restringida_desde_formulario |
 | RF10, RF22 | Operaciones docentes | Asignaciones existentes definen alcance; gestión y suspensión pendientes del módulo 4 | Sin implementación nueva de esos flujos |
 | 12–14, 18–20 | Cambios | Esquema; motor y cupos pendientes | Origen/destino y unicidad de cambios activos |

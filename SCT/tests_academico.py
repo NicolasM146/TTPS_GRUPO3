@@ -1,5 +1,6 @@
 from datetime import datetime, time, timedelta
 from io import StringIO
+from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import AnonymousUser
@@ -12,7 +13,7 @@ from django.utils import timezone
 from SCT.forms.academico import formulario
 from SCT.models import (
     Actividad, AsignacionDocente, CambioTransitorio, Catedra, Comision,
-    Cursada, EventoAuditoria, Inscripcion, PerfilUsuario, Turno, TurnoComision,
+    Cursada, EventoAuditoria, Inscripcion, PerfilUsuario, Turno, TurnoComision, Unidad,
 )
 from SCT.services.academico import (
     alcance, cronograma_alumno, cupos, eliminar_actividad, exigir_gestion, guardar,
@@ -168,6 +169,97 @@ class AcademicoTests(TestCase):
         self.actividad.save()
         self.assertEqual(cronograma_alumno(self.alumno.usuario), [])
 
+    def test_la_unidad_siguiente_se_muestra_el_dia_de_cierre(self):
+        hoy = timezone.localdate()
+        unidad = self.actividad.unidad
+        unidad.fecha_inicio, unidad.fecha_fin = hoy - timedelta(days=6), hoy
+        unidad.save(update_fields=["fecha_inicio", "fecha_fin"])
+        siguiente = Unidad.objects.create(
+            cursada=self.cursada, numero=2,
+            fecha_inicio=hoy + timedelta(days=1), fecha_fin=hoy + timedelta(days=7),
+        )
+        tercera = Unidad.objects.create(
+            cursada=self.cursada, numero=3,
+            fecha_inicio=hoy + timedelta(days=8), fecha_fin=hoy + timedelta(days=14),
+        )
+        actividad = Actividad.objects.create(
+            unidad=siguiente, tipo=self.actividad.tipo, nombre="Práctica de la segunda unidad",
+        )
+        destinos = [
+            Comision.objects.create(cursada=self.cursada, numero=numero) for numero in (3, 4)
+        ]
+        for comision in (self.comision, *destinos):
+            turno = Turno.objects.create(
+                actividad=actividad, inicio=self.turnos[0].inicio, fin=self.turnos[0].fin,
+                aula=f"Aula de la segunda unidad {comision.numero}", capacidad=10,
+            )
+            TurnoComision.objects.create(turno=turno, comision=comision, tipo_vinculo="habitual")
+
+        self.client.force_login(self.alumno.usuario)
+        url = reverse("SCT:cronograma")
+        cierre = timezone.make_aware(datetime.combine(hoy, time.min))
+        with patch("SCT.services.academico.timezone.now", return_value=cierre - timedelta(minutes=1)):
+            respuesta = self.client.get(url, {"unidad": siguiente.pk})
+        self.assertContains(respuesta, self.actividad.nombre)
+        self.assertNotContains(respuesta, actividad.nombre)
+
+        with patch("SCT.services.academico.timezone.now", return_value=cierre):
+            respuesta = self.client.get(url)
+            filtrada = self.client.get(url, {"destino": 3})
+        self.assertContains(respuesta, f'<h2 id="unidad-{unidad.pk}">Unidad 1</h2>', html=True)
+        self.assertContains(respuesta, f'<h2 id="unidad-{siguiente.pk}">Unidad 2</h2>', html=True)
+        self.assertNotContains(respuesta, f'id="unidad-{tercera.pk}"')
+        self.assertContains(respuesta, actividad.nombre)
+        self.assertContains(respuesta, "Turnos alternativos (2)")
+        self.assertNotContains(respuesta, 'name="unidad"')
+        self.assertContains(filtrada, "Aula de la segunda unidad 3")
+        self.assertNotContains(filtrada, "Aula de la segunda unidad 4")
+        self.assertContains(filtrada, "Tu turno habitual")
+
+        with patch("SCT.services.academico.timezone.now", return_value=cierre + timedelta(days=7)):
+            respuesta = self.client.get(url)
+        self.assertNotContains(respuesta, f'id="unidad-{unidad.pk}"')
+        self.assertContains(respuesta, f'<h2 id="unidad-{siguiente.pk}">Unidad 2</h2>', html=True)
+        self.assertContains(respuesta, f'<h2 id="unidad-{tercera.pk}">Unidad 3</h2>', html=True)
+
+    def test_unidad_anterior_conserva_turnos_pasados_y_reprogramados(self):
+        unidad = self.actividad.unidad
+        hoy = timezone.localdate()
+        unidad.fecha_inicio, unidad.fecha_fin = hoy - timedelta(days=16), hoy - timedelta(days=2)
+        unidad.save(update_fields=["fecha_inicio", "fecha_fin"])
+        siguiente = Unidad.objects.create(
+            cursada=self.cursada, numero=2, fecha_inicio=hoy, fecha_fin=hoy + timedelta(days=14),
+        )
+        pasado = self.turnos[1]
+        pasado.inicio = timezone.now() - timedelta(days=4)
+        pasado.fin = pasado.inicio + timedelta(hours=2)
+        pasado.save(update_fields=["inicio", "fin"])
+
+        self.client.force_login(self.alumno.usuario)
+        url = reverse("SCT:cronograma")
+        respuesta = self.client.get(url)
+        bloques = {bloque["unidad"].pk: list(bloque["actividades"]) for bloque in respuesta.context["bloques_unidades"]}
+        self.assertEqual(bloques[unidad.pk][0]["habituales"][0]["turno"], self.turnos[0])
+        fila_pasada = bloques[unidad.pk][0]["alternativos"][0]
+        self.assertEqual(fila_pasada["turno"], pasado)
+        self.assertFalse(fila_pasada["habilitado"])
+        self.assertEqual(fila_pasada["disponibles"], 0)
+        self.assertContains(respuesta, "Turno pasado")
+        self.assertEqual(bloques[siguiente.pk], [])
+        self.assertContains(respuesta, "No hay turnos para esta unidad")
+
+    def test_parametro_de_unidad_no_expone_otra_cursada(self):
+        unidad = Unidad.objects.create(
+            cursada=self.otra_cursada, numero=99, fecha_inicio=timezone.localdate(),
+            fecha_fin=timezone.localdate() + timedelta(days=14),
+        )
+        self.client.force_login(self.alumno.usuario)
+        respuesta = self.client.get(
+            reverse("SCT:cronograma"), {"cursada": self.cursada.pk, "unidad": unidad.pk},
+        )
+        self.assertContains(respuesta, "Tu turno habitual")
+        self.assertNotContains(respuesta, f'id="unidad-{unidad.pk}"')
+
     def test_cupos_descuentan_salidas_y_agregan_entradas(self):
         self.assertEqual(cupos(self.turnos[0])[0], 9)
         CambioTransitorio.objects.create(
@@ -260,7 +352,7 @@ class AcademicoTests(TestCase):
         self.assertContains(respuesta, "Sin cupo")
         self.assertNotContains(respuesta, "TP 1")
         self.assertEqual(respuesta.context["numeros_destino"], list(range(2, 9)))
-        grupos = list(respuesta.context["actividades"])
+        grupos = [grupo for bloque in respuesta.context["bloques_unidades"] for grupo in bloque["actividades"]]
         self.assertTrue(grupos)
         for grupo in grupos:
             self.assertEqual(grupo["comision"], 1)
@@ -272,7 +364,7 @@ class AcademicoTests(TestCase):
         call_command("cargar_demo_academico", stdout=StringIO())
         respuesta = self.client.get(reverse("SCT:cronograma"), {"destino": "6"})
         self.assertContains(respuesta, '<option value="6" selected>Comisión 6</option>', html=True)
-        grupos = list(respuesta.context["actividades"])
+        grupos = [grupo for bloque in respuesta.context["bloques_unidades"] for grupo in bloque["actividades"]]
         self.assertEqual(len(grupos), 2)
         for grupo in grupos:
             self.assertEqual(grupo["comision"], 1)

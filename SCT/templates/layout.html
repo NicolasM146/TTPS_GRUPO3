@@ -33,6 +33,10 @@
                                 Mi cronograma
                             </a>
                         {% elif user.perfilusuario.rol == 'docente' or user.perfilusuario.rol == 'administrador' %}
+                            <a href="{% url 'SCT:docente_turnos' %}"
+                               {% if request.resolver_match.url_name == 'docente_turnos' or request.resolver_match.url_name == 'docente_turno' %}aria-current="page"{% endif %}>
+                                Turnos
+                            </a>
                             <a href="{% url 'SCT:padron' %}"
                                {% if request.resolver_match.url_name == 'padron' or request.resolver_match.url_name == 'baja_inscripcion' %}aria-current="page"{% endif %}>
                                 Padrón
@@ -42,11 +46,15 @@
                                    {% if request.resolver_match.url_name == 'usuarios' or request.resolver_match.url_name == 'crear_usuario' or request.resolver_match.url_name == 'editar_usuario' or request.resolver_match.url_name == 'desactivar_usuario' %}aria-current="page"{% endif %}>
                                     Usuarios
                                 </a>
+                                <a href="{% url 'SCT:asignaciones' %}"
+                                   {% if request.resolver_match.url_name == 'asignaciones' %}aria-current="page"{% endif %}>
+                                    Asignaciones
+                                </a>
                             {% endif %}
                             <a href="{% url 'SCT:importar_padron' %}"
                                {% if request.resolver_match.url_name == 'importar_padron' %}aria-current="page"{% endif %}>
                                 Importar CSV
-                            </a>          
+                            </a>
                             {% if user.perfilusuario.rol == 'administrador' %}
                                 <a href="{% url 'SCT:auditoria' %}"
                                    {% if request.resolver_match.url_name == 'auditoria' %}aria-current="page"{% endif %}>

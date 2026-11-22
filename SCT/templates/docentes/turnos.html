@@ -1,0 +1,46 @@
+{% extends 'usuarios/base.html' %}
+
+{% block title %}Turnos y actividades · SCT{% endblock %}
+
+{% block gestion %}
+<h1>Turnos y actividades</h1>
+<p>Se muestran los turnos desde el {{ desde|date:"d/m/Y" }}.</p>
+<form class="usuarios-busqueda" method="get">
+    {{ formulario.as_div }}
+    <button class="boton boton--primario" type="submit">Filtrar</button>
+    <a class="boton boton--secundario" href="{% url 'SCT:docente_turnos' %}">Limpiar</a>
+</form>
+<div class="tabla-scroll" role="region" aria-label="Turnos" tabindex="0">
+    <table>
+        <caption>{{ pagina.paginator.count }} turno{{ pagina.paginator.count|pluralize }}</caption>
+        <thead>
+            <tr>
+                <th scope="col">Fecha y horario</th>
+                <th scope="col">Actividad</th>
+                <th scope="col">Comisiones</th>
+                <th scope="col">Aula</th>
+                <th scope="col">Estado</th>
+                <th scope="col">Acción</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for turno in pagina %}
+                <tr>
+                    <td>{{ turno.inicio|date:"d/m/Y, H:i" }} a {{ turno.fin|date:"H:i" }}</td>
+                    <td>
+                        {{ turno.actividad.nombre }}<br>
+                        <small>{{ turno.actividad.unidad.cursada.catedra.nombre }} · Unidad {{ turno.actividad.unidad.numero }} · {{ turno.actividad.tipo.nombre }}{% if turno.es_recuperacion %} · Recuperación{% endif %}</small>
+                    </td>
+                    <td>{{ turno.numeros|join:", " }}</td>
+                    <td>{{ turno.aula }}</td>
+                    <td>{{ turno.get_estado_display }}</td>
+                    <td><a class="boton boton--secundario" href="{% url 'SCT:docente_turno' turno.pk %}">Ver</a></td>
+                </tr>
+            {% empty %}
+                <tr><td colspan="6">No hay turnos para estos filtros.</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% include 'usuarios/paginacion.html' %}
+{% endblock %}

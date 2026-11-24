@@ -13,9 +13,10 @@
 | RF11 | Cronograma | Consulta por inscripción, apertura de la unidad siguiente el día de cierre, filtro de comisión de destino, cupos y exclusión de recuperaciones ajenas | Límite de fecha, visibilidad de unidades y turnos reprogramados, filtro, permisos y cupos |
 | RF23 | Académico | Servicio de recuperaciones con comisiones autorizadas y auditoría. Pantalla de alta pendiente | test_recuperacion_restringida_desde_formulario |
 | RF10, RF22 | Operaciones docentes | Asignaciones existentes definen alcance; gestión y suspensión pendientes del módulo 4 | Sin implementación nueva de esos flujos |
-| 12–14, 18–20 | Cambios | Esquema; motor y cupos pendientes | Origen/destino y unicidad de cambios activos |
+| RF18 | Cambios | Consulta de movimientos por alumno con filtro de fechas, página propia y enlace desde el padrón. Los datos reales dependen del módulo 3 | MovimientosTests: permisos, aislamiento por alumno, orden, fechas, cancelación y 404 |
+| 12–14, 19–20 | Cambios | Esquema; motor y cupos pendientes | Origen/destino y unicidad de cambios activos |
 | 15–16, 24–25 | Consultas y reportes | Pendientes | — |
-| RF26–RF27 | Auditoría | Registro inmutable existente y consulta exclusiva de administradores con filtros por fecha, usuario y acción; filtros por rol y entidad pendientes de interfaz. Cobertura de escritura integral pendiente según módulos | Permisos y filtros de consulta; actor y cambios de políticas/altas/bajas |
+| RF26–RF27 | Auditoría | Registro inmutable; consulta exclusiva de administradores con filtros por fecha, usuario, rol, acción y entidad. Cobertura de escritura de RF10/RF12/RF13/RF19/RF20 pendiente de los módulos 3 y 4 | ConsultaAuditoriaTests: permisos, filtros, etiquetas y fechas |
 
 
 
@@ -49,7 +50,9 @@ Estados: **Hecho** (implementado y con pruebas escritas), **Pendiente** (falta i
 |---|---|---|
 | Módulo 3 | Servicios `cancelar_sct_administrativo`, `crear_sct_excepcional`, `suspender_turno_y_cancelar_sct`; definir "efectivo" y `reubicacion_pendiente` | D3, D4, D7 |
 | Módulo 2 | Restricciones de `AsignacionDocente` en una migración | D6 |
-| Módulo 5 | Agregar `RF22`, `RF10`, `RF19`, `RF20` a `ACCIONES` | D8 |
+
+Resuelto por el módulo 5: `ACCIONES` ya incluye `RF22`, `RF10`, `RF19` y `RF20`,
+y el código nuevo de auditoría usa `registrar()` (D8, D9).
 
 ## Cómo verificar
 
@@ -59,3 +62,13 @@ docker compose run --rm web python manage.py makemigrations --check --dry-run
 docker compose run --rm web python manage.py test SCT.tests_docentes
 docker compose run --rm web python manage.py test SCT
 ```
+
+# Trazabilidad — Módulo 5 (auditoría, movimientos y panel)
+
+| RF | Descripción | Archivos | Estado | Pruebas |
+|---|---|---|---|---|
+| RF27 | Consultar auditoría con filtros por fecha, usuario, rol, acción y entidad | `views/auditoria.py`, `templates/auditoria/registro.html` | Hecho | `ConsultaAuditoriaTests` |
+| RF18 | Movimientos de un alumno con filtro de fechas | `services/movimientos.py`, `views/movimientos.py`, `templates/movimientos/alumno.html`, enlace en el padrón | Hecho con fixtures; los datos reales dependen del módulo 3 | `MovimientosTests` |
+| RF26 | Registro inmutable y cobertura de operaciones | `models/auditoria.py`, `migrations/0003_auditoria_inmutable.py`, catálogo `ACCIONES` | Infraestructura hecha; cobertura de RF10, RF12, RF13, RF19 y RF20 pendiente de los módulos 3 y 4 | `ConsultaAuditoriaTests` y pruebas de cada módulo |
+| RF24 | Estadísticas de uso | — | Bloqueado: módulo 3 | — |
+| RF25 | Panel de alertas | — | Bloqueado: módulo 3 y acuerdo de umbrales | — |

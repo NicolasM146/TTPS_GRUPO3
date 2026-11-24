@@ -33,6 +33,7 @@ select[multiple] { min-height: 145px; }
 .tabla-scroll { overflow-x: auto; }
 table { border-collapse: collapse; width: 100%; background: white; text-align: left; }
 caption { text-align: left; padding: 12px 0; }
+.tabla-auditoria caption, .tabla-movimientos caption { padding: 12px; background: #f4f8f6; border-bottom: 1px solid #dbe7e2; font-weight: 600; font-size: .95rem; color: #40564e; }
 th, td { padding: 14px 12px; border-bottom: 1px solid #dee5e3; vertical-align: top; }
 th { font-size: 14px; font-weight: 600; }
 td a { display: inline-block; margin: 0 12px 8px 0; }

@@ -6,7 +6,7 @@ from django.db.models import Q
 from django.shortcuts import render
 from django.views.decorators.http import require_safe
 
-from SCT.models import EventoAuditoria
+from SCT.models import EventoAuditoria, PerfilUsuario
 from SCT.views.usuarios import restringida
 
 ACCIONES = {
@@ -18,14 +18,42 @@ ACCIONES = {
     'RF07': 'Recuperación de contraseña',
     'RF08.3': 'Edición de usuario o alumno',
     'RF08.4': 'Desactivación de cuenta',
+    'RF09.1': 'Alta de actividad',
+    'RF09.2': 'Baja de actividad',
+    'RF09.3': 'Edición de actividad',
+    'RF10': 'Suspensión o cancelación de turno',
+    'RF12': 'Solicitud de cambio transitorio',
+    'RF13': 'Cancelación de cambio por el estudiante',
+    'RF19': 'Cancelación de cambio por administración',
+    'RF20': 'Cambio transitorio excepcional',
     'RF21': 'Baja de alumno',
     'RF21_cancelacion_sct': 'Cancelación de cambio por baja de alumno',
+    'RF22': 'Asignación de docente',
+    'RF23': 'Turno de recuperación',
     'alta_academica': 'Alta académica',
     'edicion_academica': 'Edición académica',
     'baja_actividad': 'Baja de actividad',
     'carga_demo': 'Carga de datos de demostración',
     'carga_datos_prueba': 'Carga de datos de prueba',
 }
+
+ENTIDADES = {
+    'actividad': 'Actividad',
+    'asignaciondocente': 'Asignación docente',
+    'cambiotransitorio': 'Cambio transitorio',
+    'catedra': 'Cátedra',
+    'comision': 'Comisión',
+    'cursada': 'Cursada',
+    'inscripcion': 'Inscripción',
+    'padron': 'Padrón',
+    'perfilusuario': 'Usuario',
+    'turno': 'Turno',
+    'unidad': 'Unidad',
+}
+
+
+def nombre_entidad(codigo):
+    return ENTIDADES.get(codigo, codigo.replace('_', ' ').capitalize())
 
 
 def nombre_accion(evento):
@@ -40,6 +68,8 @@ class FiltrosAuditoria(forms.Form):
     desde = forms.DateField(label='Desde', required=False, widget=forms.DateInput(attrs={'type': 'date'}))
     hasta = forms.DateField(label='Hasta', required=False, widget=forms.DateInput(attrs={'type': 'date'}))
     operacion = forms.ChoiceField(label='Tipo de acción', required=False)
+    rol = forms.ChoiceField(label='Rol', required=False)
+    entidad = forms.ChoiceField(label='Entidad afectada', required=False)
     actor = forms.CharField(label='Usuario', max_length=150, required=False)
 
     def __init__(self, *args, **kwargs):
@@ -52,6 +82,12 @@ class FiltrosAuditoria(forms.Form):
             else:
                 opciones.append((codigo, ACCIONES.get(codigo, codigo.replace('_', ' ').capitalize())))
         self.fields['operacion'].choices = [('', 'Todas las acciones')] + sorted(opciones, key=lambda item: item[1])
+        roles = [(valor, etiqueta) for valor, etiqueta in PerfilUsuario.Rol.choices]
+        roles.append(('Sistema', 'Sistema'))
+        self.fields['rol'].choices = [('', 'Todos los roles')] + roles
+        entidades = EventoAuditoria.objects.exclude(entidad='').order_by().values_list('entidad', flat=True).distinct()
+        opciones_entidad = [(codigo, nombre_entidad(codigo)) for codigo in entidades]
+        self.fields['entidad'].choices = [('', 'Todas las entidades')] + sorted(opciones_entidad, key=lambda item: item[1])
 
     def clean(self):
         datos = super().clean()
@@ -80,6 +116,10 @@ def registro(request):
             )
         elif accion:
             eventos = eventos.filter(operacion=accion)
+        if datos['rol']:
+            eventos = eventos.filter(rol_actor=datos['rol'])
+        if datos['entidad']:
+            eventos = eventos.filter(entidad=datos['entidad'])
         if datos['actor']:
             texto = datos['actor']
             filtro = Q(actor__username__icontains=texto) | Q(actor__email__icontains=texto) | Q(actor__first_name__icontains=texto) | Q(actor__last_name__icontains=texto)
@@ -91,6 +131,7 @@ def registro(request):
     pagina = Paginator(eventos, 12).get_page(request.GET.get('pagina'))
     for evento in pagina:
         evento.accion_descriptiva = nombre_accion(evento)
+        evento.entidad_descriptiva = nombre_entidad(evento.entidad)
     consulta = request.GET.copy()
     consulta.pop('pagina', None)
     return render(request, 'auditoria/registro.html', {'formulario': formulario, 'pagina': pagina, 'consulta': consulta.urlencode()})

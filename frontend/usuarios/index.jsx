@@ -214,7 +214,15 @@ function FilaPadron({ fila, admin }) {
           {fila.catedras.map(catedra => <span className="etiqueta-catedra-padron" key={catedra}>{catedra}</span>)}
         </div>
       </TableCell>
-      {admin && <TableCell>{fila.editar && <a className="boton boton--secundario" href={fila.editar}>Editar</a>}{fila.baja && <a className="boton boton--peligro" href={fila.baja}>Baja</a>}</TableCell>}
+      {admin && (
+        <TableCell>
+          {fila.editar && <a className="boton boton--secundario" href={fila.editar}>Editar</a>}
+          {fila.movimientos && (
+            <a className="boton boton--secundario" href={fila.movimientos} aria-label={`Ver movimientos de ${fila.nombre}`}>Movimientos</a>
+          )}
+          {fila.baja && <a className="boton boton--peligro" href={fila.baja}>Baja</a>}
+        </TableCell>
+      )}
     </TableRow>
   );
 }

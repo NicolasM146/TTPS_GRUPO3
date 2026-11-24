@@ -186,3 +186,58 @@ Las marcadas **Pendiente de confirmar** dependen de otro módulo o de la cátedr
 ## D8. Auditoría
 - **Decisión:** se usa `registrar()` de `services/usuarios.py` con los códigos `RF22` (implementado) y `RF10`, `RF19`, `RF20` (a implementar).
 - **Pendiente de confirmar:** que el módulo 5 los agregue al diccionario `ACCIONES` de `views/auditoria.py`, para mostrar nombres descriptivos en lugar del código.
+
+# Decisiones del módulo 5 — Auditoría, movimientos y panel
+
+## D9. Escritor de auditoría para código nuevo (RF26)
+- **Problema:** existen dos funciones de escritura, `registrar()` en
+  `services/usuarios.py` y `auditar()` en `services/academico.py`.
+- **Decisión:** no se modifican. El código nuevo de los módulos 3 y 4 usa
+  `registrar()`. `auditar()` queda para las operaciones académicas, que
+  siempre tienen un usuario con perfil.
+- **Motivo:** evitar cambios en módulos ajenos y conflictos con sus ramas.
+- **Efecto:** `auditar()` no debe usarse en procesos automáticos: falla si
+  `actor` es `None`. Las cancelaciones automáticas de RF10 usan `registrar()`.
+- **Pendiente de confirmar:** evaluar la unificación cuando el módulo 3 esté
+  estabilizado.
+
+## D10. Códigos de auditoría y eventos históricos (RF26, RF27)
+- **Decisión:** los códigos nuevos se guardan con la numeración del SRS
+  (`RF12`, `RF13`, `RF10`, `RF19`, `RF20`). Los eventos históricos con códigos
+  genéricos (`alta_academica`, `edicion_academica`, `baja_actividad`) no se
+  reescriben ni se reinterpretan: conservan su descripción actual.
+- **Motivo:** la bitácora es inmutable y no se actualizan filas existentes;
+  además, las descripciones existentes fueron definidas por otros módulos.
+- **Efecto:** `ACCIONES` solo recibe claves nuevas, sin modificar las
+  existentes. La entidad se muestra con un nombre legible (`perfilusuario` →
+  “Usuario”) y el filtro por entidad usa esos nombres.
+
+## D11. Acceso a movimientos por alumno (RF18)
+- **Decisión:** página propia en `/padron/<pk>/movimientos/`, no modal, con
+  filtro por rango de fechas y paginación. Enlace “Movimientos” por fila del
+  padrón, visible solo para administradores.
+- **Motivo:** RF18 exige filtrado por fecha; una página es enlazable, paginable
+  y funciona sin JavaScript.
+- **Efecto:** cambio mínimo en el módulo 1: URL por fila en `views/usuarios.py`,
+  enlace en `FilaPadron` de `frontend/usuarios/index.jsx`, regeneración del
+  bundle y actualización del parámetro de caché en `usuarios/base.html`.
+
+## D12. Alcance de RF26 en esta etapa
+- **Estado:** la infraestructura está completa (modelo, inmutabilidad,
+  consulta, catálogo). La cobertura de RF10, RF12, RF13, RF19 y RF20 queda
+  pendiente de los módulos 3 y 4.
+- **Efecto:** RF27 puede cerrarse; RF26 no se declara completo hasta que
+  existan esos servicios.
+
+## D13. Leyenda de las tablas de movimientos y auditoría (RF18, RF27)
+- **Problema:** el `<caption>` se mostraba como texto suelto ("630 eventos"),
+  sin alineación con las columnas ni jerarquía visual, dentro de un contenedor
+  con borde y encabezado.
+- **Decisión:** se estiliza solo en las tablas del módulo, con las clases
+  `tabla-movimientos` y `tabla-auditoria`. El padrón y el portal docente
+  conservan su aspecto actual.
+- **Motivo:** esas tablas pertenecen a los módulos 1 y 4; unificarlas requiere
+  su revisión.
+- **Efecto:** si el equipo decide unificar, alcanza con promover la regla a
+  `.gestion caption` y subir el `?v=` de `usuarios.css`. Es CSS escrito a mano:
+  no requiere recompilar el bundle.

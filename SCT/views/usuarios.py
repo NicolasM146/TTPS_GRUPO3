@@ -177,6 +177,7 @@ def padron(request):
         "id": alumno["id"], "nombre": alumno["nombre"], "legajo": alumno["legajo"],
         "correo": alumno["correo"], "catedras": sorted(alumno["catedras"]),
         "editar": alumno["editar"], "baja": alumno["baja"],
+        "movimientos": reverse("SCT:movimientos_alumno", args=[alumno["id"]]) if es_admin else None,
     } for alumno in pagina]
     return render(request, "usuarios/padron.html", {
         "formulario": form, "pagina": pagina, "consulta": query.urlencode(),

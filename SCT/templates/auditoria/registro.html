@@ -34,7 +34,7 @@
     <a class="boton boton--secundario" href="{% url 'SCT:auditoria' %}">Limpiar</a>
 </form>
 <div class="tabla-scroll" role="region" aria-label="Registro de auditoría" tabindex="0">
-    <table>
+    <table class="tabla-auditoria">
         <caption>{{ pagina.paginator.count }} eventos</caption>
         <thead>
             <tr>
@@ -55,7 +55,7 @@
                     <td>{% if evento.actor %}{{ evento.actor.get_full_name|default:evento.actor.username }} ({{ evento.actor.username }}){% else %}Sistema{% endif %}</td>
                     <td>{{ evento.rol_actor|default:'—' }}</td>
                     <td>{{ evento.accion_descriptiva }}</td>
-                    <td>{{ evento.entidad }}{% if evento.entidad_id %} · {{ evento.entidad_id }}{% endif %}</td>
+                    <td>{{ evento.entidad_descriptiva }}{% if evento.entidad_id %} · {{ evento.entidad_id }}{% endif %}</td>
                     <td>{{ evento.catedra.nombre|default:'—' }}</td>
                 </tr>
             {% empty %}

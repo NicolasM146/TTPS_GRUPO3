@@ -1,18 +1,23 @@
-"""Pantallas del módulo docente: turnos (RF15), listado CSV (RF16) y asignaciones (RF22).
+"""Pantallas del módulo docente: turnos (RF15), listado CSV (RF16), asignaciones (RF22)
+y operaciones sobre cambios transitorios (RF10, RF19, RF20).
 
-Las reglas de negocio y los permisos viven en SCT.services.docentes.
+Las reglas de negocio y los permisos viven en SCT.services.docentes y SCT.services.sct_admin.
 """
 from django.contrib import messages
 from django.core.exceptions import ValidationError
 from django.core.paginator import Paginator
+from django.db.models import Q
 from django.http import Http404, HttpResponse
 from django.shortcuts import redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_http_methods, require_safe
 
-from SCT.forms.docentes import AsignacionForm, FiltroTurnosForm
-from SCT.models import AsignacionDocente, Turno
+from SCT.forms.docentes import (
+    AsignacionForm, ExcepcionalForm, FiltroTurnosForm, MotivoForm, SuspensionForm,
+)
+from SCT.models import Actividad, AsignacionDocente, CambioTransitorio, Turno
 from SCT.services import docentes as doc
+from SCT.services import sct_admin as adm
 from SCT.views.usuarios import restringida
 
 
@@ -25,11 +30,14 @@ def _turno_o_404(user, pk):
 
 
 def _numeros_comisiones(turno):
-    return sorted(
-        v.comision.numero for v in turno.turnocomision_set.all()
-    )
+    return sorted(v.comision.numero for v in turno.turnocomision_set.all())
 
 
+def _hora(valor):
+    return timezone.localtime(valor).strftime("%d/%m/%Y %H:%M")
+
+
+# ---------------------------------------------------------------- RF15 / RF16
 @restringida()
 @require_safe
 def turnos(request):
@@ -62,6 +70,7 @@ def turno_detalle(request, pk):
         "turno": turno, "numeros": _numeros_comisiones(turno),
         "regulares": regulares, "externos": externos,
         "total": len(regulares) + len(externos),
+        "puede_suspender": turno.estado != "cancelado" and turno.fin > timezone.now(),
     })
 
 
@@ -76,6 +85,7 @@ def exportar(request, pk):
     return respuesta
 
 
+# ---------------------------------------------------------------- RF22
 @restringida(admin=True)
 @require_http_methods(["GET", "POST"])
 def asignaciones(request):
@@ -97,3 +107,163 @@ def asignaciones(request):
     ).order_by("-pk")
     pagina = Paginator(lista, 12).get_page(request.GET.get("pagina"))
     return render(request, "docentes/asignaciones.html", {"formulario": form, "pagina": pagina})
+
+
+# ---------------------------------------------------------------- RF19
+def _resumen_cambio(c):
+    a = c.inscripcion.alumno
+    return [
+        f"Estudiante: {a.usuario.last_name}, {a.usuario.first_name} (legajo {a.legajo or '—'})",
+        f"Actividad: {c.actividad.nombre} · {c.actividad.unidad.cursada.catedra.nombre}",
+        f"Turno de origen: {_hora(c.turno_origen.inicio)} · {c.turno_origen.aula}",
+        f"Turno de destino: {_hora(c.turno_destino.inicio)} · {c.turno_destino.aula}",
+    ]
+
+
+@restringida()
+@require_safe
+def cambios(request):
+    buscar = request.GET.get("buscar", "").strip()[:100]
+    base = adm.cambios_en_alcance(request.user)
+    qs = base.filter(estado=CambioTransitorio.Estado.ACTIVO, turno_destino__inicio__gt=timezone.now())
+    for palabra in buscar.split():
+        qs = qs.filter(
+            Q(inscripcion__alumno__legajo__icontains=palabra)
+            | Q(inscripcion__alumno__usuario__first_name__icontains=palabra)
+            | Q(inscripcion__alumno__usuario__last_name__icontains=palabra)
+        )
+    pagina = Paginator(qs.order_by("turno_destino__inicio", "pk"), 12).get_page(request.GET.get("pagina"))
+    pendientes = base.filter(reubicacion_pendiente=True).order_by("-fecha_cancelacion", "-pk")[:50]
+    consulta = request.GET.copy()
+    consulta.pop("pagina", None)
+    return render(request, "docentes/cambios.html", {
+        "pagina": pagina, "pendientes": pendientes, "buscar": buscar,
+        "consulta": consulta.urlencode(),
+    })
+
+
+@restringida()
+@require_http_methods(["GET", "POST"])
+def cancelar_cambio(request, pk):
+    try:
+        cambio = adm.cambio_en_alcance(request.user, pk)
+    except CambioTransitorio.DoesNotExist:
+        raise Http404
+    form = MotivoForm(request.POST or None)
+    if request.method == "POST" and form.is_valid():
+        try:
+            resultado = adm.cancelar_sct_administrativo(request.user, pk, form.cleaned_data["motivo"])
+        except ValidationError as exc:
+            form.add_error(None, exc)
+        else:
+            if resultado.reubicacion_pendiente:
+                messages.warning(
+                    request, "Cambio cancelado. El turno de origen no tiene lugar: "
+                    "el estudiante quedó pendiente de reubicación.",
+                )
+            else:
+                messages.success(request, "Cambio cancelado. El estudiante vuelve a su turno de origen.")
+            return redirect("SCT:docente_cambios")
+    return render(request, "docentes/accion.html", {
+        "titulo": "Cancelar cambio transitorio", "resumen": _resumen_cambio(cambio),
+        "advertencia": "Si el turno de origen no tiene lugar, el estudiante queda pendiente de reubicación.",
+        "formulario": form, "boton": "Cancelar cambio", "peligro": True,
+        "volver": "SCT:docente_cambios",
+    })
+
+
+# ---------------------------------------------------------------- RF10
+def _avisar_suspension(request, resultado):
+    messages.success(request, f"Estado actualizado. Cambios cancelados: {resultado['cancelados']}.")
+    if resultado["pendientes"]:
+        messages.warning(
+            request, f"{resultado['pendientes']} estudiante(s) quedaron pendientes de reubicación.",
+        )
+
+
+@restringida()
+@require_http_methods(["GET", "POST"])
+def suspender_turno(request, pk):
+    try:
+        turno = adm.turno_en_alcance(request.user, pk)
+    except Turno.DoesNotExist:
+        raise Http404
+    form = SuspensionForm(request.POST or None)
+    if request.method == "POST" and form.is_valid():
+        try:
+            resultado = adm.suspender_turno_y_cancelar_sct(
+                request.user, pk, form.cleaned_data["estado"], form.cleaned_data["motivo"],
+            )
+        except ValidationError as exc:
+            form.add_error(None, exc)
+        else:
+            _avisar_suspension(request, resultado)
+            return redirect("SCT:docente_turnos")
+    return render(request, "docentes/accion.html", {
+        "titulo": "Suspender o cancelar turno",
+        "resumen": [
+            f"Actividad: {turno.actividad.nombre} · {turno.actividad.unidad.cursada.catedra.nombre}",
+            f"Turno: {_hora(turno.inicio)} · {turno.aula}",
+            f"Estado actual: {turno.get_estado_display()}",
+        ],
+        "advertencia": "Se deshabilitan nuevas solicitudes hacia este turno y se cancelan "
+                       "automáticamente los cambios transitorios que iban hacia él.",
+        "formulario": form, "boton": "Confirmar", "peligro": True, "volver": "SCT:docente_turnos",
+    })
+
+
+@restringida()
+@require_http_methods(["GET", "POST"])
+def suspender_actividad(request, pk):
+    try:
+        actividad = adm.actividad_en_alcance(request.user, pk)
+    except Actividad.DoesNotExist:
+        raise Http404
+    form = SuspensionForm(request.POST or None)
+    if request.method == "POST" and form.is_valid():
+        try:
+            resultado = adm.suspender_actividad_y_cancelar_sct(
+                request.user, pk, form.cleaned_data["estado"], form.cleaned_data["motivo"],
+            )
+        except ValidationError as exc:
+            form.add_error(None, exc)
+        else:
+            _avisar_suspension(request, resultado)
+            return redirect("SCT:docente_turnos")
+    return render(request, "docentes/accion.html", {
+        "titulo": "Suspender o cancelar actividad completa",
+        "resumen": [
+            f"Actividad: {actividad.nombre} · {actividad.unidad.cursada.catedra.nombre} · Unidad {actividad.unidad.numero}",
+            f"Estado actual: {actividad.get_estado_display()}",
+        ],
+        "advertencia": "Afecta a todos los turnos de la actividad: se cancelan todos sus cambios "
+                       "transitorios activos.",
+        "formulario": form, "boton": "Confirmar", "peligro": True, "volver": "SCT:docente_turnos",
+    })
+
+
+# ---------------------------------------------------------------- RF20
+@restringida()
+@require_http_methods(["GET", "POST"])
+def cambio_excepcional(request):
+    form = ExcepcionalForm(request.POST or None, actor=request.user)
+    if request.method == "POST" and form.is_valid():
+        turno = form.cleaned_data["turno"]
+        try:
+            inscripcion = adm.inscripcion_por_legajo(request.user, form.cleaned_data["legajo"], turno)
+            adm.crear_sct_excepcional(
+                request.user, inscripcion.pk, turno.pk, form.cleaned_data["justificacion"],
+            )
+        except ValidationError as exc:
+            form.add_error(None, exc)
+        else:
+            messages.success(request, "Cambio excepcional registrado.")
+            return redirect("SCT:docente_cambios")
+    return render(request, "docentes/accion.html", {
+        "titulo": "Cambio excepcional (sobrecupo)",
+        "resumen": [],
+        "advertencia": "Omite el control de cupos y puede generar sobrecupo. Queda registrado "
+                       "como cambio forzado, con tu usuario y la justificación.",
+        "formulario": form, "boton": "Registrar cambio", "peligro": False,
+        "volver": "SCT:docente_cambios",
+    })

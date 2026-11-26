@@ -22,6 +22,7 @@ ACCIONES = {
     'RF09.2': 'Baja de actividad',
     'RF09.3': 'Edición de actividad',
     'RF10': 'Suspensión o cancelación de turno',
+    'RF10_cancelacion_sct': 'Cancelación de cambio por suspensión de turno',
     'RF12': 'Solicitud de cambio transitorio',
     'RF13': 'Cancelación de cambio por el estudiante',
     'RF19': 'Cancelación de cambio por administración',

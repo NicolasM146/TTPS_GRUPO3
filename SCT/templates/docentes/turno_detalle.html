@@ -20,6 +20,12 @@
     <p>En recuperaciones solo se listan los estudiantes ingresados mediante SCT.</p>
 {% endif %}
 <p><a class="boton boton--primario" href="{% url 'SCT:docente_exportar' turno.pk %}">Exportar listado (CSV)</a></p>
+{% if puede_suspender %}
+<p>
+    <a class="boton boton--peligro" href="{% url 'SCT:docente_turno_suspender' turno.pk %}">Suspender o cancelar turno</a>
+    <a class="boton boton--peligro" href="{% url 'SCT:docente_actividad_suspender' turno.actividad_id %}">Suspender o cancelar actividad completa</a>
+</p>
+{% endif %}
 <p><small>Es una lista de asistencia esperada; no reemplaza el registro en LUCA.</small></p>
 
 <h2>Estudiantes regulares ({{ regulares|length }})</h2>

@@ -1,8 +1,10 @@
 from django import forms
 from django.core.exceptions import ValidationError
+from django.utils import timezone
 
 from SCT.forms.academico import etiqueta
 from SCT.models import AsignacionDocente, Comision, PerfilUsuario, Turno, Unidad
+from SCT.services.academico import alcance
 
 
 class FiltroTurnosForm(forms.Form):
@@ -53,3 +55,44 @@ class AsignacionForm(forms.Form):
             "actividad__unidad__cursada__catedra",
         ).order_by("-inicio")
         self.fields["turno"].label_from_instance = etiqueta
+
+
+class MotivoForm(forms.Form):
+    motivo = forms.CharField(label="Motivo", max_length=1000,
+                             widget=forms.Textarea(attrs={"rows": 3}))
+
+
+class SuspensionForm(MotivoForm):
+    """RF10: el turno o la actividad pasa a Suspendido o Cancelado."""
+    estado = forms.ChoiceField(label="Nuevo estado", choices=[
+        ("suspendido", "Suspendido"), ("cancelado", "Cancelado"),
+    ])
+    field_order = ["estado", "motivo"]
+
+
+class ExcepcionalForm(forms.Form):
+    """RF20: cambio forzado con sobrecupo. La justificación es obligatoria."""
+    legajo = forms.CharField(label="Legajo del estudiante", max_length=30)
+    turno = forms.ModelChoiceField(label="Turno de destino", queryset=Turno.objects.none(),
+                                   empty_label="Seleccioná un turno")
+    justificacion = forms.CharField(label="Justificación", max_length=1000,
+                                    widget=forms.Textarea(attrs={"rows": 3}))
+
+    def __init__(self, *args, actor, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["turno"].queryset = alcance(actor, Turno).filter(
+            estado="habilitado", actividad__estado="habilitado", inicio__gt=timezone.now(),
+        ).select_related(
+            "actividad__unidad__cursada__catedra",
+        ).prefetch_related("turnocomision_set__comision").order_by("inicio", "pk")
+        self.fields["turno"].label_from_instance = self._etiqueta_turno
+
+    @staticmethod
+    def _etiqueta_turno(turno):
+        comisiones = ", ".join(
+            str(n) for n in sorted(v.comision.numero for v in turno.turnocomision_set.all())
+        )
+        return (
+            f"{turno.actividad.unidad.cursada.catedra.nombre} · {turno.actividad.nombre} · "
+            f"{timezone.localtime(turno.inicio):%d/%m %H:%M} · {turno.aula} · Com. {comisiones}"
+        )

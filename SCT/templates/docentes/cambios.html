@@ -1,0 +1,76 @@
+{% extends 'usuarios/base.html' %}
+
+{% block title %}Cambios transitorios · SCT{% endblock %}
+
+{% block gestion %}
+<h1>Cambios transitorios</h1>
+<div class="usuarios-herramientas">
+    <form class="usuarios-busqueda" method="get" role="search">
+        <label class="solo-lectores" for="buscar-cambios">Buscar estudiantes</label>
+        <input id="buscar-cambios" type="search" name="buscar" value="{{ buscar }}"
+               placeholder="Nombre, apellido o legajo" maxlength="100">
+        <button class="boton boton--primario" type="submit">Buscar</button>
+        <a class="boton boton--secundario" href="{% url 'SCT:docente_cambios' %}">Limpiar</a>
+    </form>
+    <a class="boton boton--primario" href="{% url 'SCT:docente_excepcional' %}">Cambio excepcional</a>
+</div>
+
+<h2>Cambios activos</h2>
+<div class="tabla-scroll" role="region" aria-label="Cambios activos" tabindex="0">
+    <table>
+        <caption>{{ pagina.paginator.count }} cambio{{ pagina.paginator.count|pluralize }} activo{{ pagina.paginator.count|pluralize }}</caption>
+        <thead>
+            <tr>
+                <th scope="col">Estudiante</th>
+                <th scope="col">Actividad</th>
+                <th scope="col">Turno de origen</th>
+                <th scope="col">Turno de destino</th>
+                <th scope="col">Tipo</th>
+                <th scope="col">Acción</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for c in pagina %}
+                <tr>
+                    <td>{{ c.inscripcion.alumno.usuario.last_name }}, {{ c.inscripcion.alumno.usuario.first_name }}<br><small>Legajo {{ c.inscripcion.alumno.legajo|default:'—' }}</small></td>
+                    <td>{{ c.actividad.nombre }}<br><small>{{ c.actividad.unidad.cursada.catedra.nombre }} · Unidad {{ c.actividad.unidad.numero }}</small></td>
+                    <td>{{ c.turno_origen.inicio|date:'d/m/Y H:i' }}<br><small>{{ c.turno_origen.aula }}</small></td>
+                    <td>{{ c.turno_destino.inicio|date:'d/m/Y H:i' }}<br><small>{{ c.turno_destino.aula }}</small></td>
+                    <td>{% if c.es_excepcional %}Excepcional{% else %}Estudiante{% endif %}</td>
+                    <td><a class="boton boton--peligro" href="{% url 'SCT:docente_cambio_cancelar' c.pk %}">Cancelar</a></td>
+                </tr>
+            {% empty %}
+                <tr><td colspan="6">No hay cambios activos para estos filtros.</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% include 'usuarios/paginacion.html' %}
+
+<h2>Pendientes de reubicación</h2>
+<div class="tabla-scroll" role="region" aria-label="Pendientes de reubicación" tabindex="0">
+    <table>
+        <thead>
+            <tr>
+                <th scope="col">Estudiante</th>
+                <th scope="col">Actividad</th>
+                <th scope="col">Turno de origen</th>
+                <th scope="col">Motivo</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for c in pendientes %}
+                <tr>
+                    <td>{{ c.inscripcion.alumno.usuario.last_name }}, {{ c.inscripcion.alumno.usuario.first_name }}<br><small>Legajo {{ c.inscripcion.alumno.legajo|default:'—' }}</small></td>
+                    <td>{{ c.actividad.nombre }}</td>
+                    <td>{{ c.turno_origen.inicio|date:'d/m/Y H:i' }} · {{ c.turno_origen.get_estado_display }}</td>
+                    <td>{{ c.motivo_cancelacion|default:'—' }}</td>
+                </tr>
+            {% empty %}
+                <tr><td colspan="4">No hay estudiantes pendientes de reubicación.</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+<p><small>Para reubicar a un estudiante, creá un cambio excepcional hacia un turno disponible.</small></p>
+{% endblock %}

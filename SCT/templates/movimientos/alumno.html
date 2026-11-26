@@ -1,0 +1,83 @@
+{% extends 'usuarios/base.html' %}
+
+{% block title %}Movimientos de {{ alumno.usuario.last_name }}, {{ alumno.usuario.first_name }} · SCT{% endblock %}
+
+{% block gestion %}
+<h1>Movimientos de {{ alumno.usuario.last_name }}, {{ alumno.usuario.first_name }}</h1>
+<p>
+    Legajo {{ alumno.legajo|default:'—' }}
+    {% if alumno.dni %}· DNI {{ alumno.dni }}{% endif %}
+    · {{ alumno.correo }}
+</p>
+<form method="get" class="filtros" aria-label="Filtros de movimientos">
+    {% for campo in formulario %}
+        <div>
+            {{ campo.label_tag }}
+            {{ campo }}
+            {{ campo.errors }}
+        </div>
+    {% endfor %}
+    {{ formulario.non_field_errors }}
+    <button class="boton boton--primario" type="submit">Filtrar</button>
+    <a class="boton boton--secundario" href="{% url 'SCT:movimientos_alumno' alumno.pk %}">Limpiar</a>
+    <a class="boton boton--secundario" href="{% url 'SCT:padron' %}">Volver al padrón</a>
+</form>
+<div class="tabla-scroll" role="region" aria-label="Movimientos de cambios transitorios" tabindex="0">
+    <table class="tabla-movimientos tabla-con-leyenda">
+        <caption>{{ pagina.paginator.count }} movimiento{{ pagina.paginator.count|pluralize }}</caption>
+        <thead>
+            <tr>
+                <th scope="col">Solicitud</th>
+                <th scope="col">Actividad</th>
+                <th scope="col">Turno de origen</th>
+                <th scope="col">Turno de destino</th>
+                <th scope="col">Estado</th>
+                <th scope="col">Cancelación</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for cambio in pagina %}
+                <tr>
+                    <td>{{ cambio.fecha_solicitud|date:'d/m/Y H:i' }}</td>
+                    <td>
+                        {{ cambio.actividad.nombre }}
+                        <br><small>{{ cambio.actividad.unidad.cursada.catedra.nombre }} · Unidad {{ cambio.actividad.unidad.numero }} · {{ cambio.actividad.tipo.nombre }}</small>
+                    </td>
+                    <td>
+                        {{ cambio.turno_origen.inicio|date:'d/m/Y H:i' }}
+                        <br><small>{{ cambio.turno_origen.aula }} · Comisión {{ cambio.inscripcion.comision.numero }}</small>
+                    </td>
+                    <td>
+                        {{ cambio.turno_destino.inicio|date:'d/m/Y H:i' }}
+                        <br><small>
+                            {{ cambio.turno_destino.aula }}
+                            {% with comisiones=cambio.turno_destino.comisiones.all %}
+                                {% if comisiones %}
+                                    · Comisión {% for comision in comisiones %}{{ comision.numero }}{% if not forloop.last %}, {% endif %}{% endfor %}
+                                {% endif %}
+                            {% endwith %}
+                        </small>
+                    </td>
+                    <td>
+                        {{ cambio.get_estado_display }}
+                        {% if cambio.es_excepcional %}<br><small>Excepcional</small>{% endif %}
+                        {% if cambio.reubicacion_pendiente %}<br><small>Reubicación pendiente</small>{% endif %}
+                    </td>
+                    <td>
+                        {% if cambio.fecha_cancelacion %}
+                            {{ cambio.fecha_cancelacion|date:'d/m/Y H:i' }}
+                            {% if cambio.cancelado_por %}
+                                <br><small>{{ cambio.cancelado_por.get_full_name|default:cambio.cancelado_por.username }}</small>
+                            {% endif %}
+                            {% if cambio.motivo_cancelacion %}<br><small>{{ cambio.motivo_cancelacion }}</small>{% endif %}
+                        {% else %}—{% endif %}
+                    </td>
+                </tr>
+            {% empty %}
+                <tr><td colspan="6">No hay movimientos para los filtros seleccionados.</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% include 'usuarios/paginacion.html' %}
+{% endblock %}

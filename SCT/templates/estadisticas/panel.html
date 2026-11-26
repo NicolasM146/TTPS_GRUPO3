@@ -1,0 +1,88 @@
+{% extends 'usuarios/base.html' %}
+
+{% block title %}Estadísticas de uso · SCT{% endblock %}
+
+{% block gestion %}
+<h1>Estadísticas de uso</h1>
+<form method="get" class="filtros" aria-label="Filtros de estadísticas">
+    {% for campo in formulario %}
+        <div>
+            {{ campo.label_tag }}
+            {{ campo }}
+            {{ campo.errors }}
+        </div>
+    {% endfor %}
+    {{ formulario.non_field_errors }}
+    <button class="boton boton--primario" type="submit">Filtrar</button>
+    <a class="boton boton--secundario" href="{% url 'SCT:estadisticas' %}">Limpiar</a>
+</form>
+
+<p class="nota">
+    {% if filtro_cursada %}
+        Métricas de {{ filtro_cursada.catedra.nombre }}, período {{ filtro_cursada.periodo }}.
+    {% else %}
+        Métricas de todos los períodos de todas las cátedras.
+    {% endif %}
+</p>
+
+<div class="indicadores">
+    <div class="indicador">
+        <span class="indicador__valor">{{ totales.solicitados }}</span>
+        <span class="indicador__etiqueta">SCT solicitados</span>
+        <ul class="indicador__detalle">
+            <li>Activos: {{ totales.activos }}</li>
+            <li>Marcados como efectivos: {{ totales.efectivos_registrados }}</li>
+        </ul>
+    </div>
+    <div class="indicador">
+        <span class="indicador__valor">{{ totales.efectivos }}</span>
+        <span class="indicador__etiqueta">SCT efectivos</span>
+        <p class="nota">Solicitados menos cancelados, según RF24.</p>
+    </div>
+    <div class="indicador">
+        <span class="indicador__valor">{{ totales.cancelados }}</span>
+        <span class="indicador__etiqueta">SCT cancelados</span>
+        <ul class="indicador__detalle">
+            <li>Por el estudiante: {{ totales.cancelados_alumno }}</li>
+            <li>Por administración: {{ totales.cancelados_admin }}</li>
+        </ul>
+    </div>
+</div>
+
+{% if totales.activos_vencidos %}
+    <p class="aviso" role="status">
+        Atención: {{ totales.activos_vencidos }} cambio{{ totales.activos_vencidos|pluralize }}
+        sigue{{ totales.activos_vencidos|pluralize:"n" }} activo{{ totales.activos_vencidos|pluralize }}
+        con el turno de destino ya realizado. Revisá si corresponde marcarlos como efectivos.
+    </p>
+{% endif %}
+
+<h2>Detalle por cátedra y período</h2>
+<div class="tabla-scroll" role="region" aria-label="Estadísticas por cátedra y período" tabindex="0">
+    <table class="tabla-con-leyenda">
+        <caption>Métricas del período seleccionado</caption>
+        <thead>
+            <tr>
+                <th scope="col">Cursada</th>
+                <th scope="col">Solicitados</th>
+                <th scope="col">Efectivos</th>
+                <th scope="col">Cancelados por el estudiante</th>
+                <th scope="col">Cancelados por administración</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for fila in filas %}
+                <tr>
+                    <td>{{ fila.etiqueta }}</td>
+                    <td>{{ fila.solicitados }}</td>
+                    <td>{{ fila.efectivos }}</td>
+                    <td>{{ fila.cancelados_alumno }}</td>
+                    <td>{{ fila.cancelados_admin }}</td>
+                </tr>
+            {% empty %}
+                <tr><td colspan="5">No hay cambios transitorios para los filtros seleccionados.</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endblock %}

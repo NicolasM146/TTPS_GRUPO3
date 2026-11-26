@@ -1,0 +1,33 @@
+{% extends 'usuarios/base.html' %}
+
+{% block title %}Configuración de alertas · SCT{% endblock %}
+
+{% block gestion %}
+<h1>Configuración de alertas</h1>
+<p>Los umbrales se expresan en plazas libres: la alerta se muestra cuando quedan esa cantidad de lugares o menos.</p>
+
+<form method="post" class="configuracion-alertas">
+    {% csrf_token %}
+    {{ formulario.non_field_errors }}
+
+    {% for grupo in grupos %}
+        <fieldset>
+            <legend>{{ grupo.titulo }}</legend>
+            {% for item in grupo.campos %}
+                <div class="campo-alerta{% if item.interruptor %} campo-alerta--interruptor{% endif %}">
+                    {{ item.campo.label_tag }}
+                    {{ item.campo }}
+                    {{ item.campo.errors }}
+                    {% if item.campo.help_text %}<small class="helptext">{{ item.campo.help_text }}</small>{% endif %}
+                </div>
+            {% endfor %}
+            {% if grupo.nota %}<p class="nota">{{ grupo.nota }}</p>{% endif %}
+        </fieldset>
+    {% endfor %}
+
+    <div class="formulario-acciones">
+        <button class="boton boton--primario" type="submit">Guardar</button>
+        <a class="boton boton--secundario" href="{% url 'SCT:alertas' %}">Volver al panel</a>
+    </div>
+</form>
+{% endblock %}

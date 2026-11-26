@@ -4,10 +4,10 @@
 
 {% block gestion %}
 <h1>Alertas del sistema</h1>
-<p>
-    Se revisan los turnos de los próximos {{ config.horizonte_dias }} días.
+<div class="encabezado-panel">
+    <p>Se revisan los turnos de los próximos {{ config.horizonte_dias }} días.</p>
     <a class="boton boton--secundario" href="{% url 'SCT:alertas_configuracion' %}">Configurar umbrales</a>
-</p>
+</div>
 
 <div class="indicadores">
     <div class="indicador">
@@ -101,7 +101,8 @@
                         <th scope="col">Estudiante</th>
                         <th scope="col">Actividad</th>
                         <th scope="col">Turno de origen</th>
-                        <th scope="col">Cancelación</th>
+                        <th scope="col">Turno de destino</th>
+                        <th scope="col">Motivo y fecha</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -120,12 +121,16 @@
                                 <small>{{ cambio.turno_origen.aula }} · {{ cambio.turno_origen.get_estado_display }}</small>
                             </td>
                             <td>
+                                {{ cambio.turno_destino.inicio|date:'d/m/Y, H:i' }}<br>
+                                <small>{{ cambio.turno_destino.aula }} · {{ cambio.turno_destino.get_estado_display }}</small>
+                            </td>
+                            <td>
                                 {{ cambio.fecha_cancelacion|date:'d/m/Y, H:i'|default:'—' }}
                                 {% if cambio.motivo_cancelacion %}<br><small>{{ cambio.motivo_cancelacion }}</small>{% endif %}
                             </td>
                         </tr>
                     {% empty %}
-                        <tr><td colspan="4">No hay cambios pendientes de reubicación.</td></tr>
+                        <tr><td colspan="5">No hay cambios pendientes de reubicación.</td></tr>
                     {% endfor %}
                 </tbody>
             </table>

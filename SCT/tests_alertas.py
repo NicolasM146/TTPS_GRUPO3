@@ -52,10 +52,10 @@ class AlertasTests(TestCase):
         def actividad(nombre):
             return Actividad.objects.create(unidad=cls.unidad, tipo=tipo, nombre=nombre)
 
-        def turno(actividad, inicio, comision, capacidad, **extra):
+        def turno(actividad, inicio, comision, capacidad, aula=None, **extra):
             creado = Turno.objects.create(
                 actividad=actividad, inicio=inicio, fin=inicio + timedelta(hours=2),
-                aula=f'Aula {actividad.pk}-{inicio:%d%m}', capacidad=capacidad, **extra,
+                aula=aula or f'Aula {actividad.pk}-{inicio:%d%m}', capacidad=capacidad, **extra,
             )
             TurnoComision.objects.create(
                 turno=creado, comision=comision, tipo_vinculo='habitual',
@@ -93,10 +93,10 @@ class AlertasTests(TestCase):
 
         cls.act_reubicacion = actividad('TP con cambio pendiente')
         cls.turno_reubicacion_origen = turno(
-            cls.act_reubicacion, futuro, comisiones[6], 10,
+            cls.act_reubicacion, futuro, comisiones[6], 10, aula='Aula R origen',
         )
         cls.turno_reubicacion_destino = turno(
-            cls.act_reubicacion, futuro, comisiones[6], 10,
+            cls.act_reubicacion, futuro, comisiones[6], 10, aula='Aula R destino',
         )
 
         cls.inscripciones = {}
@@ -234,6 +234,19 @@ class AlertasTests(TestCase):
         self.assertEqual(respuesta.content.decode().count('<details class="bloque-alertas"'), 3)
         self.assertEqual(respuesta.content.decode().count('tabla-con-leyenda'), 3)
         self.assertContains(respuesta, '>Sin casos<', count=1)
+
+    def test_reubicacion_muestra_origen_y_destino(self):
+        self.client.force_login(self.admin.usuario)
+        respuesta = self.client.get(reverse('SCT:alertas'))
+        self.assertContains(respuesta, 'Turno de origen')
+        self.assertContains(respuesta, 'Turno de destino')
+        self.assertContains(respuesta, 'Motivo y fecha')
+        self.assertContains(respuesta, self.cambio_reubicacion.turno_origen.aula)
+        self.assertContains(respuesta, self.cambio_reubicacion.turno_destino.aula)
+        self.assertNotEqual(
+            self.cambio_reubicacion.turno_origen.aula,
+            self.cambio_reubicacion.turno_destino.aula,
+        )
 
     def test_configuracion_deja_evento_de_auditoria(self):
         self.client.force_login(self.admin.usuario)

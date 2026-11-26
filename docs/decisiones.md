@@ -303,8 +303,11 @@ Las marcadas **Pendiente de confirmar** dependen de otro módulo o de la cátedr
   se activa en toda cancelación administrativa, la alerta sobre-reporta y deja
   de ser útil.
 - **Efecto:** la vista agrupa los casos de suspensión de turno (RF10) y de
-  cancelación administrativa sin vacante (RF19), y muestra estudiante,
-  actividad, turno de origen, fecha y motivo.
+  cancelación administrativa sin vacante (RF19), con una fila por estudiante
+  afectado. Muestra estudiante, actividad, turno de origen, turno de destino,
+  motivo y fecha. El destino se rotula "Turno de destino" y no "Turno
+  suspendido" porque una cancelación de RF19 puede dejar pendiente un destino
+  que sigue habilitado; su estado real se muestra en la celda.
 
 ## D17. Métricas de RF24 y el estado "efectivo"
 - **Problema:** RF24 define "SCT efectivos" como solicitados menos cancelados,

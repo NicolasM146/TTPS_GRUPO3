@@ -154,6 +154,9 @@ td a { display: inline-block; margin: 0 12px 8px 0; }
 .indicador__valor { display: block; color: #153f3a; font-size: 32px; font-weight: 700; line-height: 1.1; }
 .indicador__etiqueta { display: block; margin-top: 4px; color: #40564e; font-weight: 600; }
 .indicador__detalle { margin: 10px 0 0; padding-left: 18px; color: #5a6f68; font-size: 14px; }
+.encabezado-panel { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px; margin: 0 0 8px; }
+.encabezado-panel p { margin: 0; }
+.encabezado-panel .boton { margin-left: auto; }
 .nota { margin: 8px 0 0; color: #5a6f68; font-size: 14px; }
 .nivel { display: inline-flex; padding: 3px 9px; border-radius: 999px; font-size: 13px; font-weight: 600; }
 .nivel--critica { background: #fbe7e7; color: #8c2b2b; }
@@ -174,11 +177,11 @@ td a { display: inline-block; margin: 0 12px 8px 0; }
 .configuracion-alertas fieldset { margin: 0 0 20px; padding: 4px 18px 16px; border: 1px solid #dbe7e2; border-radius: 10px; background: #fff; }
 .configuracion-alertas legend { padding: 0 6px; color: #153f3a; font-weight: 700; }
 .configuracion-alertas .formulario-acciones { justify-content: flex-start; }
-.campo-alerta { margin-bottom: 14px; }
+.campo-alerta { margin-bottom: 20px; }
 .campo-alerta > label { display: block; margin-bottom: 6px; font-weight: 600; }
 .campo-alerta input[type="checkbox"] { width: 22px; min-height: 22px; height: 22px; }
-.campo-alerta--interruptor { display: grid; grid-template-columns: 1fr auto; align-items: center; column-gap: 12px; }
-.campo-alerta--interruptor > label { margin-bottom: 0; }
-.campo-alerta--interruptor input[type="checkbox"] { margin: 0; }
+.campo-alerta--interruptor { display: grid; grid-template-columns: auto 1fr; align-items: center; column-gap: 12px; row-gap: 6px; }
+.campo-alerta--interruptor input[type="checkbox"] { grid-column: 1; grid-row: 1; margin: 0; }
+.campo-alerta--interruptor > label { grid-column: 2; grid-row: 1; margin-bottom: 0; }
 .campo-alerta--interruptor .helptext,
 .campo-alerta--interruptor .errorlist { grid-column: 1 / -1; }

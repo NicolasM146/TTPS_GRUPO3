@@ -37,6 +37,10 @@
                                {% if request.resolver_match.url_name == 'docente_turnos' or request.resolver_match.url_name == 'docente_turno' %}aria-current="page"{% endif %}>
                                 Turnos
                             </a>
+                            <a href="{% url 'SCT:docente_cambios' %}"
+                               {% if request.resolver_match.url_name == 'docente_cambios' or request.resolver_match.url_name == 'docente_cambio_cancelar' or request.resolver_match.url_name == 'docente_excepcional' %}aria-current="page"{% endif %}>
+                                Cambios
+                            </a>
                             <a href="{% url 'SCT:padron' %}"
                                {% if request.resolver_match.url_name == 'padron' or request.resolver_match.url_name == 'baja_inscripcion' %}aria-current="page"{% endif %}>
                                 Padrón
@@ -60,7 +64,7 @@
                                    {% if request.resolver_match.url_name == 'auditoria' %}aria-current="page"{% endif %}>
                                     Auditoría
                                 </a>
-                                <a href="{% url 'SCT:estadisticas' %}"
+                                                                <a href="{% url 'SCT:estadisticas' %}"
                                    {% if request.resolver_match.url_name == 'estadisticas' %}aria-current="page"{% endif %}>
                                     Estadísticas
                                 </a>

@@ -34,4 +34,9 @@ urlpatterns = [
     path('docente/turnos/<int:pk>/', docentes.turno_detalle, name='docente_turno'),
     path('docente/turnos/<int:pk>/exportar/', docentes.exportar, name='docente_exportar'),
     path('docente/asignaciones/', docentes.asignaciones, name='asignaciones'),
+    path('docente/turnos/<int:pk>/suspender/', docentes.suspender_turno, name='docente_turno_suspender'),
+    path('docente/actividades/<int:pk>/suspender/', docentes.suspender_actividad, name='docente_actividad_suspender'),
+    path('docente/cambios/', docentes.cambios, name='docente_cambios'),
+    path('docente/cambios/excepcional/', docentes.cambio_excepcional, name='docente_excepcional'),
+    path('docente/cambios/<int:pk>/cancelar/', docentes.cancelar_cambio, name='docente_cambio_cancelar'),
 ]

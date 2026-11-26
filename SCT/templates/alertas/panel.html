@@ -1,0 +1,184 @@
+{% extends 'usuarios/base.html' %}
+
+{% block title %}Alertas del sistema · SCT{% endblock %}
+
+{% block gestion %}
+<h1>Alertas del sistema</h1>
+<p>
+    Se revisan los turnos de los próximos {{ config.horizonte_dias }} días.
+    <a class="boton boton--secundario" href="{% url 'SCT:alertas_configuracion' %}">Configurar umbrales</a>
+</p>
+
+<div class="indicadores">
+    <div class="indicador">
+        <span class="indicador__valor">{{ resumen.cupo }}</span>
+        <span class="indicador__etiqueta">Turnos con cupo al límite</span>
+        <p class="nota">{{ resumen.cupo_criticas }} en nivel crítico.</p>
+    </div>
+    <div class="indicador">
+        <span class="indicador__valor">{{ resumen.reubicacion }}</span>
+        <span class="indicador__etiqueta">Cambios pendientes de reubicación</span>
+    </div>
+    <div class="indicador">
+        <span class="indicador__valor">{{ resumen.intentos }}</span>
+        <span class="indicador__etiqueta">Solicitudes fallidas recurrentes</span>
+    </div>
+</div>
+
+<details class="bloque-alertas" id="cupo" {% if bloque_abierto == 'cupo' %}open{% endif %}>
+    <summary>
+        <h2>Cupo al límite</h2>
+        {% if cupo %}
+            <span class="nivel nivel--{{ nivel_cupo }}">
+                {{ cupo|length }} turno{{ cupo|length|pluralize }}{% if resumen.cupo_criticas %} · {{ resumen.cupo_criticas }} crítica{{ resumen.cupo_criticas|pluralize }}{% endif %}
+            </span>
+        {% else %}
+            <span class="nivel nivel--neutro">Sin casos</span>
+        {% endif %}
+    </summary>
+    <div class="bloque-alertas__cuerpo">
+        <div class="tabla-scroll" role="region" aria-label="Turnos con cupo al límite" tabindex="0">
+            <table class="tabla-con-leyenda">
+                <caption>{{ cupo|length }} turno{{ cupo|length|pluralize }} con alerta de cupo</caption>
+                <thead>
+                    <tr>
+                        <th scope="col">Turno</th>
+                        <th scope="col">Aula</th>
+                        <th scope="col">Motivos</th>
+                        <th scope="col">Nivel</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for alerta in cupo %}
+                        <tr>
+                            <td>
+                                {{ alerta.turno.actividad.nombre }}<br>
+                                <small>
+                                    {{ alerta.turno.inicio|date:'d/m/Y, H:i' }} a {{ alerta.turno.fin|date:'H:i' }}
+                                    · {{ alerta.turno.actividad.unidad.cursada.catedra.nombre }}
+                                    · Unidad {{ alerta.turno.actividad.unidad.numero }}
+                                </small>
+                            </td>
+                            <td>{{ alerta.turno.aula }}</td>
+                            <td>
+                                {% for motivo in alerta.motivos %}
+                                    {% if motivo.tipo == 'cupo_fisico' %}
+                                        Cupo físico:
+                                        {% if motivo.sobrecupo %}sobrecupo de plazas{% else %}{{ motivo.lugares }} lugar{{ motivo.lugares|pluralize }} libre{{ motivo.lugares|pluralize }}{% endif %}
+                                    {% else %}
+                                        Lugares para SCT: {{ motivo.lugares }} disponible{{ motivo.lugares|pluralize }}
+                                    {% endif %}
+                                    {% if motivo.nivel == 'critica' %}(crítico){% endif %}
+                                    {% if not forloop.last %}<br>{% endif %}
+                                {% endfor %}
+                            </td>
+                            <td><span class="nivel nivel--{{ alerta.nivel }}">{% if alerta.nivel == 'critica' %}Crítica{% else %}Advertencia{% endif %}</span></td>
+                        </tr>
+                    {% empty %}
+                        <tr><td colspan="4">No hay turnos con cupo al límite en el horizonte configurado.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</details>
+
+<details class="bloque-alertas" id="reubicacion" {% if bloque_abierto == 'reubicacion' %}open{% endif %}>
+    <summary>
+        <h2>Turnos suspendidos con estudiantes pendientes de reubicación</h2>
+        {% if reubicacion %}
+            <span class="nivel nivel--advertencia">{{ reubicacion|length }} cambio{{ reubicacion|length|pluralize }}</span>
+        {% else %}
+            <span class="nivel nivel--neutro">Sin casos</span>
+        {% endif %}
+    </summary>
+    <div class="bloque-alertas__cuerpo">
+        <div class="tabla-scroll" role="region" aria-label="Cambios pendientes de reubicación" tabindex="0">
+            <table class="tabla-con-leyenda">
+                <caption>{{ reubicacion|length }} cambio{{ reubicacion|length|pluralize }} pendiente{{ reubicacion|length|pluralize }}</caption>
+                <thead>
+                    <tr>
+                        <th scope="col">Estudiante</th>
+                        <th scope="col">Actividad</th>
+                        <th scope="col">Turno de origen</th>
+                        <th scope="col">Cancelación</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for cambio in reubicacion %}
+                        <tr>
+                            <td>
+                                {{ cambio.inscripcion.alumno.usuario.last_name }}, {{ cambio.inscripcion.alumno.usuario.first_name }}
+                                <br><small>Legajo {{ cambio.inscripcion.alumno.legajo|default:'—' }}</small>
+                            </td>
+                            <td>
+                                {{ cambio.actividad.nombre }}<br>
+                                <small>{{ cambio.actividad.unidad.cursada.catedra.nombre }} · Unidad {{ cambio.actividad.unidad.numero }}</small>
+                            </td>
+                            <td>
+                                {{ cambio.turno_origen.inicio|date:'d/m/Y, H:i' }}<br>
+                                <small>{{ cambio.turno_origen.aula }} · {{ cambio.turno_origen.get_estado_display }}</small>
+                            </td>
+                            <td>
+                                {{ cambio.fecha_cancelacion|date:'d/m/Y, H:i'|default:'—' }}
+                                {% if cambio.motivo_cancelacion %}<br><small>{{ cambio.motivo_cancelacion }}</small>{% endif %}
+                            </td>
+                        </tr>
+                    {% empty %}
+                        <tr><td colspan="4">No hay cambios pendientes de reubicación.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</details>
+
+<details class="bloque-alertas" id="intentos" {% if bloque_abierto == 'intentos' %}open{% endif %}>
+    <summary>
+        <h2>Solicitudes fallidas recurrentes</h2>
+        {% if intentos %}
+            <span class="nivel nivel--advertencia">{{ intentos|length }} caso{{ intentos|length|pluralize }}</span>
+        {% else %}
+            <span class="nivel nivel--neutro">Sin casos</span>
+        {% endif %}
+    </summary>
+    <div class="bloque-alertas__cuerpo">
+        <div class="tabla-scroll" role="region" aria-label="Solicitudes fallidas recurrentes" tabindex="0">
+            <table class="tabla-con-leyenda">
+                <caption>{{ intentos|length }} caso{{ intentos|length|pluralize }} recurrente{{ intentos|length|pluralize }}</caption>
+                <thead>
+                    <tr>
+                        <th scope="col">Estudiante</th>
+                        <th scope="col">Actividad</th>
+                        <th scope="col">Rechazos</th>
+                        <th scope="col">Último intento</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for fila in intentos %}
+                        <tr>
+                            <td>
+                                {{ fila.alumno__usuario__last_name }}, {{ fila.alumno__usuario__first_name }}
+                                <br><small>Legajo {{ fila.alumno__legajo|default:'—' }}</small>
+                            </td>
+                            <td>
+                                {{ fila.actividad__nombre }}<br>
+                                <small>{{ fila.actividad__unidad__cursada__catedra__nombre }} · Unidad {{ fila.actividad__unidad__numero }}</small>
+                            </td>
+                            <td>{{ fila.intentos }}</td>
+                            <td>{{ fila.ultimo|date:'d/m/Y, H:i' }}</td>
+                        </tr>
+                    {% empty %}
+                        <tr>
+                            <td colspan="4">
+                                No hay solicitudes rechazadas de forma recurrente en las últimas
+                                {{ config.intentos_horas }} horas.
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</details>
+{% endblock %}

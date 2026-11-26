@@ -60,6 +60,14 @@
                                    {% if request.resolver_match.url_name == 'auditoria' %}aria-current="page"{% endif %}>
                                     Auditoría
                                 </a>
+                                <a href="{% url 'SCT:estadisticas' %}"
+                                   {% if request.resolver_match.url_name == 'estadisticas' %}aria-current="page"{% endif %}>
+                                    Estadísticas
+                                </a>
+                                <a href="{% url 'SCT:alertas' %}"
+                                   {% if request.resolver_match.url_name == 'alertas' or request.resolver_match.url_name == 'alertas_configuracion' %}aria-current="page"{% endif %}>
+                                    Alertas
+                                </a>
                             {% endif %}
                         {% endif %}
                     </div>

@@ -229,15 +229,138 @@ Las marcadas **Pendiente de confirmar** dependen de otro módulo o de la cátedr
 - **Efecto:** RF27 puede cerrarse; RF26 no se declara completo hasta que
   existan esos servicios.
 
-## D13. Leyenda de las tablas de movimientos y auditoría (RF18, RF27)
+## D13. Leyenda de las tablas (RF18, RF25, RF27)
 - **Problema:** el `<caption>` se mostraba como texto suelto ("630 eventos"),
   sin alineación con las columnas ni jerarquía visual, dentro de un contenedor
   con borde y encabezado.
-- **Decisión:** se estiliza solo en las tablas del módulo, con las clases
-  `tabla-movimientos` y `tabla-auditoria`. El padrón y el portal docente
-  conservan su aspecto actual.
-- **Motivo:** esas tablas pertenecen a los módulos 1 y 4; unificarlas requiere
-  su revisión.
-- **Efecto:** si el equipo decide unificar, alcanza con promover la regla a
-  `.gestion caption` y subir el `?v=` de `usuarios.css`. Es CSS escrito a mano:
-  no requiere recompilar el bundle.
+- **Decisión:** una sola clase compartida, `tabla-con-leyenda`, aplicada a las
+  tablas de auditoría, movimientos, estadísticas y alertas. Concentra el estilo
+  de la leyenda en un selector en lugar de ir sumando nombres de tabla.
+- **Motivo:** las cuatro tablas pertenecen al módulo 5; el padrón y el portal
+  docente siguen siendo de los módulos 1 y 4 y conservan su aspecto actual.
+- **Efecto:** si el equipo decide unificar el resto, alcanza con agregar la
+  clase a esas tablas y subir el `?v=` de `usuarios.css`. Es CSS escrito a mano:
+  no requiere recompilar el bundle. Las clases `tabla-auditoria` y
+  `tabla-movimientos` se conservan porque identifican el contenido en las
+  pruebas.
+
+## D14. Umbrales de alertas de cupo (RF25)
+- **Problema:** RF25 pide alertas de "cupos al límite" sin definir el umbral.
+- **Decisión:** los umbrales se guardan en **plazas libres**, no en porcentaje,
+  con dos niveles (advertencia y crítica) y un interruptor por alerta. Una sola
+  fila global (`ConfiguracionAlertas`, `pk=1`) para todas las cátedras, creada
+  con valores por defecto en la primera consulta. Valores iniciales:
+  advertencia 2, crítica 1, horizonte 14 días.
+- **Motivo:** en un turno de 30 lugares, 5% y 2% colapsan a 1 y 0 plazas; el
+  porcentaje solo cambia el resultado en turnos grandes y depende de cada aula.
+  "Avisame cuando quede 1 lugar" es lo que el administrador puede accionar.
+  Al ser configurable, el valor exacto deja de ser una decisión irreversible.
+- **Alcance de cada alerta:**
+  - **Cupo físico:** `plazas` libres del turno (capacidad menos ocupación
+    esperada), según `cupos()` de `services/academico.py`.
+  - **Lugares para SCT:** `disponible` del mismo cálculo (`min(plazas,
+    limite_sct - entradas)`). Solo se evalúa si hay límite configurado en el
+    turno o en la cátedra; sin límite, la alerta sería un duplicado de la física.
+  - Ambas pueden dispararse en el mismo turno y se muestran juntas, con el
+    nivel más grave.
+- **Alcance temporal:** solo turnos y actividades habilitados, con inicio entre
+  ahora y el horizonte configurado. Turnos pasados, suspendidos o cancelados no
+  generan alerta.
+- **Efecto:** el panel vive en `/alertas/` y la configuración en
+  `/alertas/configuracion/`, ambas exclusivas de administración. No modifica
+  modelos ni servicios de otros módulos: solo consume `cupos()`.
+- **Rendimiento:** el panel recalcula los cupos con `cupos()` turno por turno,
+  para no duplicar la fórmula del módulo 2. Con 54 turnos en el horizonte son
+  unas 165 consultas: aceptable para una pantalla de administración. Si el
+  volumen crece, se optimiza con una consulta agregada que replique `cupos()`.
+- **Pendiente de confirmar:** RF26 no incluye los cambios de esta configuración
+  en su catálogo (solo referencia RF02). Hoy no se audita; si el equipo quiere
+  trazabilidad, se agrega un código nuevo en `ACCIONES` y una llamada a
+  `registrar()` en la vista de configuración.
+
+## D15. Solicitudes fallidas recurrentes (RF25)
+- **Problema:** "solicitudes fallidas recurrentes" no tiene definición en el
+  SRS y el sistema no registraba los rechazos.
+- **Decisión:** modelo `IntentoFallidoSCT` (alumno, actividad, turno destino
+  opcional, cátedra, motivo y fecha) más una ventana configurable. Valores por
+  defecto: **3 rechazos del mismo alumno sobre la misma actividad en 24 horas**.
+- **Motivo:** "3 en total" no es recurrencia; la ventana evita alertas eternas.
+- **Efecto en el módulo 3 (contrato):** cada vez que un servicio de cambios
+  rechace una solicitud, debe crear un `IntentoFallidoSCT` con el motivo
+  correspondiente (`sin_cupo`, `fuera_de_ventana`, `turno_suspendido`,
+  `sin_inscripcion`, `sct_activo`, `turno_no_habilitado`, `otro`).
+- **Trampa importante:** el registro debe escribirse **fuera** del
+  `transaction.atomic()` que se revierte. Si se crea dentro del bloque que
+  termina en error, el rollback lo borra y la alerta nunca aparece.
+- **Efecto:** el panel muestra los casos recurrentes; el modelo queda vacío
+  hasta que el módulo 3 escriba en él.
+
+## D16. Reubicación pendiente en las alertas (RF25, RF10, RF19)
+- **Decisión:** la alerta se calcula con `CambioTransitorio.reubicacion_pendiente
+  = True`; no requiere columnas ni tablas nuevas.
+- **Contrato con el módulo 3:** el flag se activa **solo** cuando la cancelación
+  administrativa o la suspensión no encuentran lugar en el turno de origen. Si
+  se activa en toda cancelación administrativa, la alerta sobre-reporta y deja
+  de ser útil.
+- **Efecto:** la vista agrupa los casos de suspensión de turno (RF10) y de
+  cancelación administrativa sin vacante (RF19), y muestra estudiante,
+  actividad, turno de origen, fecha y motivo.
+
+## D17. Métricas de RF24 y el estado "efectivo"
+- **Problema:** RF24 define "SCT efectivos" como solicitados menos cancelados,
+  mientras RF14 usa "Efectivo" como estado histórico. Nada asigna hoy ese
+  estado.
+- **Decisión:** el panel calcula `solicitados` (todos los SCT), `cancelados`
+  (por estudiante + administrativos) y `efectivos = solicitados - cancelados`,
+  tal como dice RF24. Además informa los cambios marcados explícitamente como
+  `efectivo` y cuenta los activos cuyo turno de destino ya terminó, como señal
+  de calidad de datos, sin reinterpretar el estado.
+- **Motivo:** no se infiere asistencia ni se equipara actividad pasada con
+  efectividad; LUCA es externo e independiente.
+- **Efecto:** mientras el módulo 3 no asigne `efectivo`, ese estado queda en 0 y
+  la señal de "activos con turno ya realizado" indica que la transición falta.
+  No se elimina el estado del modelo.
+
+## D18. Solicitud fallida no es evento de auditoría (RF25, RF26)
+- **Decisión:** los rechazos se guardan en `IntentoFallidoSCT` y no en
+  `EventoAuditoria`.
+- **Motivo:** el catálogo de RF26 es cerrado y una solicitud rechazada no es una
+  operación auditable; además ensuciaría la bitácora y podría exponer datos
+  personales innecesarios.
+- **Efecto:** `/auditoria/` no muestra rechazos; `/alertas/` sí los resume.
+
+## D19. Auditoría del cambio de configuración de alertas (RF25, RF26)
+- **Problema:** el catálogo de RF26 sólo incluye RF02 dentro de
+  "Configuración". La configuración de umbrales de alertas no está listada.
+- **Decisión:** se audita igual, con el código nuevo `RF25_configuracion`
+  ("Configuración de alertas") y la entidad `configuracionalertas`. Es una
+  extensión deliberada del catálogo, pedida por el equipo: si un administrador
+  deja los umbrales en valores que silencian las alertas, queda el rastro.
+- **Cómo se registra:** la vista toma la fila única con `select_for_update()`
+  dentro de `transaction.atomic()`, guarda la instantánea de los once campos
+  antes y después, y llama a `registrar()` con la misma transacción. Un
+  formulario inválido no genera evento.
+- **Qué no se guarda:** datos personales, sesiones ni credenciales. Sólo
+  umbrales, interruptores y horizonte.
+- **Efecto:** el cambio es global (una sola fila para todo el sistema), así que
+  el evento alcanza para saber quién modificó qué y cuándo. Si dos
+  administradores guardan a la vez, gana el último y la bitácora conserva
+  ambos eventos; no hay control optimista con conflicto visible.
+
+## D20. Presentación del panel de alertas (RF25)
+- **Problema:** tres tablas apiladas se leían como un bloque continuo y los
+  interruptores de la configuración quedaban en una línea aparte de su
+  etiqueta.
+- **Decisión:** cada bloque es un `<details>` con un `<summary>` que muestra el
+  título, la cantidad de casos y la peor gravedad; se abre sólo el primer bloque
+  con casos. Sin JavaScript: el acordeón es nativo y navegable por teclado. Los
+  interruptores se muestran en la misma línea que su etiqueta, con el check al
+  final.
+- **Motivo:** reduce el ruido visual sin ocultar información de forma
+  permanente, y mantiene el estado abierto/cerrado en el propio HTML.
+- **Efecto:** el panel sigue mostrando los tres bloques en el orden cupo,
+  reubicación e intentos.
+- **Fuera de alcance por ahora:** ordenamiento por columnas y aviso de alertas
+  fuera del panel (badge en el menú). Se evalúan después de la primera entrega.
+  El ordenamiento en servidor es de costo bajo, pero ordenar sólo la página
+  visible en el cliente daría resultados falsos si más adelante se pagina.

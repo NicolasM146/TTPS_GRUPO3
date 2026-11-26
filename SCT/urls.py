@@ -1,6 +1,8 @@
 from django.urls import path
 
-from SCT.views import acceso_demo, academico, auditoria, docentes, movimientos, usuarios
+from SCT.views import (
+    acceso_demo, academico, alertas, auditoria, docentes, estadisticas, movimientos, usuarios,
+)
 
 app_name = 'SCT'
 
@@ -18,6 +20,9 @@ urlpatterns = [
     path('padron/<int:pk>/movimientos/', movimientos.alumno, name='movimientos_alumno'),
     path('usuarios/', usuarios.usuarios, name='usuarios'),
     path('auditoria/', auditoria.registro, name='auditoria'),
+    path('estadisticas/', estadisticas.panel, name='estadisticas'),
+    path('alertas/', alertas.panel, name='alertas'),
+    path('alertas/configuracion/', alertas.configuracion, name='alertas_configuracion'),
     path('usuarios/nuevo/', usuarios.cuenta, name='crear_usuario'),
     path('usuarios/<int:pk>/editar/', usuarios.cuenta, name='editar_usuario'),
     path('usuarios/<int:pk>/desactivar/', usuarios.desactivar, name='desactivar_usuario'),

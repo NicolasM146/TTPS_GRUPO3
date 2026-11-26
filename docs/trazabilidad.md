@@ -15,7 +15,8 @@
 | RF10, RF22 | Operaciones docentes | Asignaciones existentes definen alcance; gestión y suspensión pendientes del módulo 4 | Sin implementación nueva de esos flujos |
 | RF18 | Cambios | Consulta de movimientos por alumno con filtro de fechas, página propia y enlace desde el padrón. Los datos reales dependen del módulo 3 | MovimientosTests: permisos, aislamiento por alumno, orden, fechas, cancelación y 404 |
 | 12–14, 19–20 | Cambios | Esquema; motor y cupos pendientes | Origen/destino y unicidad de cambios activos |
-| 15–16, 24–25 | Consultas y reportes | Pendientes | — |
+| RF15–RF16 | Operaciones docentes | Turnos asignados y exportación CSV del día | Tests del módulo 4 |
+| RF24–RF25 | Estadísticas y alertas | Panel de métricas y panel de alertas con configuración de umbrales | EstadisticasTests, AlertasTests |
 | RF26–RF27 | Auditoría | Registro inmutable; consulta exclusiva de administradores con filtros por fecha, usuario, rol, acción y entidad. Cobertura de escritura de RF10/RF12/RF13/RF19/RF20 pendiente de los módulos 3 y 4 | ConsultaAuditoriaTests: permisos, filtros, etiquetas y fechas |
 
 
@@ -69,6 +70,16 @@ docker compose run --rm web python manage.py test SCT
 |---|---|---|---|---|
 | RF27 | Consultar auditoría con filtros por fecha, usuario, rol, acción y entidad | `views/auditoria.py`, `templates/auditoria/registro.html` | Hecho | `ConsultaAuditoriaTests` |
 | RF18 | Movimientos de un alumno con filtro de fechas | `services/movimientos.py`, `views/movimientos.py`, `templates/movimientos/alumno.html`, enlace en el padrón | Hecho con fixtures; los datos reales dependen del módulo 3 | `MovimientosTests` |
-| RF26 | Registro inmutable y cobertura de operaciones | `models/auditoria.py`, `migrations/0003_auditoria_inmutable.py`, catálogo `ACCIONES` | Infraestructura hecha; cobertura de RF10, RF12, RF13, RF19 y RF20 pendiente de los módulos 3 y 4 | `ConsultaAuditoriaTests` y pruebas de cada módulo |
-| RF24 | Estadísticas de uso | — | Bloqueado: módulo 3 | — |
-| RF25 | Panel de alertas | — | Bloqueado: módulo 3 y acuerdo de umbrales | — |
+| RF26 | Registro inmutable y cobertura de operaciones | `models/auditoria.py`, `migrations/0003_auditoria_inmutable.py`, catálogo `ACCIONES` | Infraestructura hecha; la configuración de alertas ya se audita (`RF25_configuracion`, D19); cobertura de RF10, RF12, RF13, RF19 y RF20 pendiente de los módulos 3 y 4 | `ConsultaAuditoriaTests` y pruebas de cada módulo |
+| RF24 | Estadísticas de uso por período | `services/estadisticas.py`, `views/estadisticas.py`, `templates/estadisticas/panel.html` | Hecho; el detalle agrupa por cátedra y período; los datos reales dependen del módulo 3 (estado "efectivo") | `EstadisticasTests` |
+| RF25 | Panel de alertas: cupo al límite, reubicación pendiente y solicitudes fallidas recurrentes | `models/alertas.py`, `migrations/0004_configuracionalertas_intentofallidosct.py`, `services/alertas.py`, `views/alertas.py`, `templates/alertas/panel.html`, `templates/alertas/configuracion.html` | Hecho; acordeón por bloque y configuración auditada (D19, D20); la alerta de intentos queda vacía hasta que el módulo 3 escriba `IntentoFallidoSCT` (D15) | `AlertasTests` |
+
+## Dependencias abiertas del módulo 5
+
+| Con quién | Qué falta | Ver |
+|---|---|---|
+| Módulo 3 | Escribir `IntentoFallidoSCT` en cada rechazo, fuera de la transacción que se revierte | D15 |
+| Módulo 3 | Activar `reubicacion_pendiente` solo cuando no hay lugar en el origen | D16 |
+| Módulo 3 | Asignar `efectivo` o confirmar que no se usará; el panel ya informa la señal de activos con turno realizado | D17 |
+| Módulo 3/4 | Eventos RF10, RF12, RF13, RF19 y RF20 en `registrar()` | D9, D10 |
+

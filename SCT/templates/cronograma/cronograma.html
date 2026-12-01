@@ -46,7 +46,7 @@
                             <summary>Turnos alternativos ({{ grupo.alternativos|length }})</summary>
                             <ul class="lista-turnos">
                                 {% for fila in grupo.alternativos %}
-                                    {% include 'cronograma/turno_alternativo.html' with fila=fila only %}
+                                    {% include 'cronograma/turno_alternativo.html' with fila=fila demo=demo cursada=materia.pk csrf_token=csrf_token only %}
                                 {% empty %}
                                     <li>
                                         {% if destino %}
@@ -63,7 +63,7 @@
                                 <summary>Recuperaciones para tu comisión ({{ grupo.recuperaciones|length }})</summary>
                                 <ul class="lista-turnos">
                                     {% for fila in grupo.recuperaciones %}
-                                        {% include 'cronograma/turno_alternativo.html' with fila=fila only %}
+                                        {% include 'cronograma/turno_alternativo.html' with fila=fila demo=demo cursada=materia.pk csrf_token=csrf_token only %}
                                     {% endfor %}
                                 </ul>
                             </details>

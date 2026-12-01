@@ -1,0 +1,70 @@
+{% extends 'usuarios/base.html' %}
+
+{% block title %}Mis cambios transitorios · SCT{% endblock %}
+
+{% block gestion %}
+<h1>Mis cambios transitorios</h1>
+
+<h2>Cambios activos</h2>
+<div class="tabla-scroll" role="region" aria-label="Cambios activos" tabindex="0">
+    <table>
+        <caption>{{ activos|length }} cambio{{ activos|length|pluralize }} activo{{ activos|length|pluralize }}</caption>
+        <thead>
+            <tr>
+                <th scope="col">Actividad</th>
+                <th scope="col">Fecha y horario</th>
+                <th scope="col">Comisión de destino</th>
+                <th scope="col">Acciones</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for c in activos %}
+                <tr>
+                    <td>{{ c.actividad.nombre }}<br><small>{{ c.actividad.unidad.cursada.catedra.nombre }} · Unidad {{ c.actividad.unidad.numero }}</small></td>
+                    <td>{{ c.turno_destino.inicio|date:"l d/m/Y, H:i" }} a {{ c.turno_destino.fin|date:"H:i" }}<br><small>{{ c.turno_destino.aula }}</small></td>
+                    <td>{{ c.numeros_destino|join:", "|default:"—" }}</td>
+                    <td>
+                        <a class="boton boton--secundario" href="{% url 'SCT:comprobante_cambio' c.pk %}">Comprobante</a>
+                        {% if c.cancelable %}<a class="boton boton--peligro" href="{% url 'SCT:cancelar_mi_cambio' c.pk %}">Cancelar</a>{% endif %}
+                    </td>
+                </tr>
+            {% empty %}
+                <tr><td colspan="4">No tenés cambios activos.</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+<h2>Historial</h2>
+<form method="get" class="filtros" aria-label="Filtrar historial">
+    {{ formulario.as_div }}
+    <button class="boton boton--primario" type="submit">Filtrar</button>
+    <a class="boton boton--secundario" href="{% url 'SCT:mis_cambios' %}">Limpiar</a>
+</form>
+<div class="tabla-scroll" role="region" aria-label="Historial de cambios" tabindex="0">
+    <table>
+        <caption>{{ pagina.paginator.count }} solicitud{{ pagina.paginator.count|pluralize:",es" }}</caption>
+        <thead>
+            <tr>
+                <th scope="col">Solicitud</th>
+                <th scope="col">Actividad</th>
+                <th scope="col">Turno de destino</th>
+                <th scope="col">Estado final</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for c in pagina %}
+                <tr>
+                    <td>{{ c.fecha_solicitud|date:"d/m/Y H:i" }}</td>
+                    <td>{{ c.actividad.nombre }}<br><small>{{ c.actividad.unidad.cursada.catedra.nombre }} · Unidad {{ c.actividad.unidad.numero }}</small></td>
+                    <td>{{ c.turno_destino.inicio|date:"d/m/Y H:i" }}{% if c.numeros_destino %} · Comisión {{ c.numeros_destino|join:", " }}{% endif %}</td>
+                    <td>{{ c.estado_final }}{% if c.reubicacion_pendiente %}<br><small>Pendiente de reubicación: la cátedra se va a comunicar con vos.</small>{% endif %}</td>
+                </tr>
+            {% empty %}
+                <tr><td colspan="4">No hay solicitudes en el historial para estos filtros.</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% include 'usuarios/paginacion.html' %}
+{% endblock %}

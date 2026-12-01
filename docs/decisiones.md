@@ -367,3 +367,33 @@ Las marcadas **Pendiente de confirmar** dependen de otro módulo o de la cátedr
   fuera del panel (badge en el menú). Se evalúan después de la primera entrega.
   El ordenamiento en servidor es de costo bajo, pero ordenar sólo la página
   visible en el cliente daría resultados falsos si más adelante se pagina.
+
+# Decisiones del módulo 3 — Motor de SCT y portal del estudiante
+
+## D21. Cupos, bloqueos y concurrencia (RF12, RF13)
+- **Decisión:** `services/cambios.py` no persiste contadores; calcula disponibilidad
+  con `cupos()` de `services/academico.py` y bloquea ambos turnos involucrados
+  (`bloquear_turnos`, ordenado por `pk`) junto con los `CambioTransitorio`
+  activos de la actividad antes de validar y guardar.
+- **Límite del entorno:** la suite actual (`SCT/tests_cambios.py`) corre sobre
+  SQLite y verifica el rechazo del segundo pedido en secuencia; la prueba de
+  concurrencia simultánea real con locks de fila queda pendiente sobre PostgreSQL.
+
+## D22. Rechazos de solicitud e intentos fallidos (RF12, RF25)
+- **Decisión:** toda validación de negocio fallida en `_solicitar()` levanta
+  `SolicitudRechazada` (subclase de `ValidationError`) para revertir la
+  transacción principal y registrar `IntentoFallidoSCT` fuera del
+  `transaction.atomic()` (según contrato D15). Si el turno no pertenece al
+  alcance visible del estudiante (otra cátedra, unidad no liberada o recuperación
+  no autorizada), se oculta con `Turno.DoesNotExist` (404) y no se registra intento.
+
+## D23. Estado "Efectivo" derivado en consulta (RF14)
+- **Decisión:** `estado_visible()` y `mis_cambios()` consideran `"Efectivo"` todo
+  cambio en estado `activo` cuyo `turno_destino.fin <= timezone.now()`, sin
+  requerir un job que mute filas históricas (alineado con D17 y `estadisticas.py`).
+
+## D24. Convivencia con `services/sct_admin.py` (módulo 4)
+- **Decisión:** en esta rama se preservan intactos los servicios provisorios de
+  `services/sct_admin.py` para no introducir conflictos con el módulo 4; las
+  utilidades equivalentes (`bloquear_turnos`, `turno_origen`, `origen_con_lugar`)
+  quedan disponibles en `services/cambios.py` para una unificación posterior.

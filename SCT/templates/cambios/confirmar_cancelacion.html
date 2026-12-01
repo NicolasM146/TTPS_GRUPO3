@@ -1,0 +1,19 @@
+{% extends 'usuarios/base.html' %}
+
+{% block title %}Cancelar cambio transitorio · SCT{% endblock %}
+
+{% block gestion %}
+<section class="formulario-gestion">
+    <h1>Cancelar cambio transitorio</h1>
+    <p>{{ cambio.actividad.nombre }} · {{ cambio.actividad.unidad.cursada.catedra.nombre }}</p>
+    <p>Turno de destino: {{ hora_destino }} · {{ cambio.turno_destino.aula }}{% if comisiones_destino %} · Comisión {{ comisiones_destino|join:", " }}{% endif %}</p>
+    <p role="note"><strong>Importante:</strong> solo se puede cancelar si tu turno original todavía tiene un lugar disponible.</p>
+    <form method="post">
+        {% csrf_token %}
+        <div class="formulario-acciones">
+            <a class="boton boton--primario" href="{% url 'SCT:mis_cambios' %}">Volver</a>
+            <button class="boton boton--peligro-solid" type="submit">Cancelar cambio</button>
+        </div>
+    </form>
+</section>
+{% endblock %}

@@ -14,10 +14,10 @@
 | RF23 | Académico | Servicio de recuperaciones con comisiones autorizadas y auditoría. Pantalla de alta pendiente | test_recuperacion_restringida_desde_formulario |
 | RF10, RF22 | Operaciones docentes | Asignaciones existentes definen alcance; gestión y suspensión pendientes del módulo 4 | Sin implementación nueva de esos flujos |
 | RF18 | Cambios | Consulta de movimientos por alumno con filtro de fechas, página propia y enlace desde el padrón. Los datos reales dependen del módulo 3 | MovimientosTests: permisos, aislamiento por alumno, orden, fechas, cancelación y 404 |
-| 12–14, 19–20 | Cambios | Esquema; motor y cupos pendientes | Origen/destino y unicidad de cambios activos |
+| RF12–RF14 | Cambios | Motor de solicitud, cancelación propia, comprobante e historial del estudiante | `tests_cambios`: `SolicitudTests`, `CancelacionPropiaTests`, `ConsultaTests`, `VistasCambiosTests` |
 | RF15–RF16 | Operaciones docentes | Turnos asignados y exportación CSV del día | Tests del módulo 4 |
 | RF24–RF25 | Estadísticas y alertas | Panel de métricas y panel de alertas con configuración de umbrales | EstadisticasTests, AlertasTests |
-| RF26–RF27 | Auditoría | Registro inmutable; consulta exclusiva de administradores con filtros por fecha, usuario, rol, acción y entidad. Cobertura de escritura de RF10/RF12/RF13/RF19/RF20 pendiente de los módulos 3 y 4 | ConsultaAuditoriaTests: permisos, filtros, etiquetas y fechas |
+| RF26–RF27 | Auditoría | Registro inmutable; consulta exclusiva de administradores con filtros por fecha, usuario, rol, acción y entidad. RF12/RF13 auditados; cobertura RF10/RF19/RF20 en módulo 4 | ConsultaAuditoriaTests, `tests_cambios` |
 
 
 
@@ -83,3 +83,11 @@ docker compose run --rm web python manage.py test SCT
 | Módulo 3 | Asignar `efectivo` o confirmar que no se usará; el panel ya informa la señal de activos con turno realizado | D17 |
 | Módulo 3/4 | Eventos RF10, RF12, RF13, RF19 y RF20 en `registrar()` | D9, D10 |
 
+# Trazabilidad — Módulo 3 (Motor de SCT y portal del estudiante)
+
+| RF | Descripción | Archivos | Estado | Pruebas |
+| --- | --- | --- | --- | --- |
+| RF12 | Solicitar cambio transitorio, cupos, ventana y comprobante | `services/cambios.py` (`solicitar_sct`, `ventana_solicitud`, `bloquear_turnos`), `views/cambios.py` (`solicitar`, `comprobante`), `templates/cambios/comprobante.html`, `templates/cronograma/turno_alternativo.html` | Hecho (concurrencia real pendiente en PostgreSQL, D21) | `SolicitudTests`, `VistasCambiosTests` |
+| RF13 | Cancelar SCT propio validando plazo y cupo en origen | `services/cambios.py` (`cancelar_sct_propio`, `origen_con_lugar`), `views/cambios.py` (`cancelar`), `templates/cambios/confirmar_cancelacion.html` | Hecho | `CancelacionPropiaTests`, `VistasCambiosTests` |
+| RF14 | Consultar SCT activos e historial propio con filtro de fechas | `services/cambios.py` (`mis_cambios`, `estado_visible`, `puede_cancelar`), `forms/cambios.py` (`FiltroHistorialForm`), `views/cambios.py` (`mis_cambios`), `templates/cambios/mis_cambios.html` | Hecho | `ConsultaTests`, `VistasCambiosTests` |
+| RF26 / RF25 | Auditoría `RF12`/`RF13` y registro de rechazos en `IntentoFallidoSCT` | `services/cambios.py` | Hecho (D22) | `test_solicitud_exitosa`, `test_cancelacion_exitosa`, `test_los_intentos_quedan_aunque_la_transaccion_se_revierta` |

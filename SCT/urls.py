@@ -1,7 +1,7 @@
 from django.urls import path
 
 from SCT.views import (
-    acceso_demo, academico, alertas, auditoria, docentes, estadisticas, movimientos, usuarios,
+    acceso_demo, academico, alertas, auditoria, cambios, docentes, estadisticas, movimientos, usuarios,
 )
 
 app_name = 'SCT'
@@ -39,4 +39,13 @@ urlpatterns = [
     path('docente/cambios/', docentes.cambios, name='docente_cambios'),
     path('docente/cambios/excepcional/', docentes.cambio_excepcional, name='docente_excepcional'),
     path('docente/cambios/<int:pk>/cancelar/', docentes.cancelar_cambio, name='docente_cambio_cancelar'),
+    path('docente/turnos/<int:pk>/suspender/', docentes.suspender_turno, name='docente_turno_suspender'),
+    path('docente/actividades/<int:pk>/suspender/', docentes.suspender_actividad, name='docente_actividad_suspender'),
+    path('docente/cambios/', docentes.cambios, name='docente_cambios'),
+    path('docente/cambios/excepcional/', docentes.cambio_excepcional, name='docente_excepcional'),
+    path('docente/cambios/<int:pk>/cancelar/', docentes.cancelar_cambio, name='docente_cambio_cancelar'),
+    path('cambios/solicitar/', cambios.solicitar, name='solicitar_cambio'),
+    path('mis-cambios/', cambios.mis_cambios, name='mis_cambios'),
+    path('mis-cambios/<int:pk>/', cambios.comprobante, name='comprobante_cambio'),
+    path('mis-cambios/<int:pk>/cancelar/', cambios.cancelar, name='cancelar_mi_cambio'),
 ]

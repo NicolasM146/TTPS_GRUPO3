@@ -32,6 +32,12 @@
                                {% if request.resolver_match.url_name == 'cronograma' %}aria-current="page"{% endif %}>
                                 Mi cronograma
                             </a>
+                            {% if user.is_authenticated and user.perfilusuario.rol == 'alumno' %}
+                                <a href="{% url 'SCT:mis_cambios' %}"
+                                   {% if request.resolver_match.url_name == 'mis_cambios' or request.resolver_match.url_name == 'comprobante_cambio' or request.resolver_match.url_name == 'cancelar_mi_cambio' %}aria-current="page"{% endif %}>
+                                    Mis cambios
+                                </a>
+                            {% endif %}
                         {% elif user.perfilusuario.rol == 'docente' or user.perfilusuario.rol == 'administrador' %}
                             <a href="{% url 'SCT:docente_turnos' %}"
                                {% if request.resolver_match.url_name == 'docente_turnos' or request.resolver_match.url_name == 'docente_turno' %}aria-current="page"{% endif %}>
@@ -64,7 +70,7 @@
                                    {% if request.resolver_match.url_name == 'auditoria' %}aria-current="page"{% endif %}>
                                     Auditoría
                                 </a>
-                                                                <a href="{% url 'SCT:estadisticas' %}"
+                                <a href="{% url 'SCT:estadisticas' %}"
                                    {% if request.resolver_match.url_name == 'estadisticas' %}aria-current="page"{% endif %}>
                                     Estadísticas
                                 </a>

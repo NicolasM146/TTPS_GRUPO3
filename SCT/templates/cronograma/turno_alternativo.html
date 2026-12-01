@@ -10,4 +10,12 @@
     {% endif %}
     {% include 'cronograma/horario_turno.html' with turno=fila.turno only %}
     <p>{{ fila.estado }}{% if fila.disponibles %} · {{ fila.disponibles }} cupo{{ fila.disponibles|pluralize }} SCT{% endif %}</p>
+    {% if fila.habilitado and not demo %}
+        <form method="post" action="{% url 'SCT:solicitar_cambio' %}">
+            {% csrf_token %}
+            <input type="hidden" name="turno" value="{{ fila.turno.pk }}">
+            <input type="hidden" name="cursada" value="{{ cursada }}">
+            <button class="boton boton--primario" type="submit">Solicitar cambio</button>
+        </form>
+    {% endif %}
 </li>

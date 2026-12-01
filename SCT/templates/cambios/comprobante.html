@@ -1,0 +1,30 @@
+{% extends 'usuarios/base.html' %}
+
+{% block title %}Comprobante de cambio transitorio · SCT{% endblock %}
+
+{% block gestion %}
+<h1>Comprobante de cambio transitorio</h1>
+<section class="comprobante" aria-label="Datos del cambio">
+    <p><strong>Comprobante N.º {{ cambio.pk }}</strong> · {{ estado }}</p>
+    <dl>
+        <dt>Legajo</dt><dd>{{ alumno.legajo|default:'—' }}</dd>
+        <dt>Estudiante</dt><dd>{{ alumno.usuario.last_name }}, {{ alumno.usuario.first_name }}</dd>
+        <dt>Actividad</dt>
+        <dd>{{ cambio.actividad.nombre }} · {{ cambio.actividad.tipo.nombre }} · {{ cambio.actividad.unidad.cursada.catedra.nombre }} · Unidad {{ cambio.actividad.unidad.numero }}</dd>
+        <dt>Comisión de origen</dt><dd>Comisión {{ cambio.inscripcion.comision.numero }}</dd>
+        <dt>Turno de origen</dt><dd>{{ cambio.turno_origen.inicio|date:"l d/m/Y, H:i" }} · {{ cambio.turno_origen.aula }}</dd>
+        <dt>Turno de destino</dt>
+        <dd>
+            {{ cambio.turno_destino.inicio|date:"l d/m/Y, H:i" }} a {{ cambio.turno_destino.fin|date:"H:i" }}
+            · {{ cambio.turno_destino.aula }}
+            {% if comisiones_destino %}· Comisión {{ comisiones_destino|join:", " }}{% endif %}
+        </dd>
+        <dt>Solicitado</dt><dd>{{ cambio.fecha_solicitud|date:"d/m/Y, H:i" }}</dd>
+    </dl>
+    <p><small>El cambio vale solo para esta actividad y no modifica tu comisión habitual.</small></p>
+</section>
+<p>
+    <a class="boton boton--primario" href="{% url 'SCT:mis_cambios' %}">Mis cambios</a>
+    <a class="boton boton--secundario" href="{% url 'SCT:cronograma' %}">Volver al cronograma</a>
+</p>
+{% endblock %}

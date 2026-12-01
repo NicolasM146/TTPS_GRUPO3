@@ -26,7 +26,6 @@
     <a class="boton boton--peligro" href="{% url 'SCT:docente_actividad_suspender' turno.actividad_id %}">Suspender o cancelar actividad completa</a>
 </p>
 {% endif %}
-<p><small>Es una lista de asistencia esperada; no reemplaza el registro en LUCA.</small></p>
 
 <h2>Estudiantes regulares ({{ regulares|length }})</h2>
 {% include 'docentes/_tabla_alumnos.html' with filas=regulares %}

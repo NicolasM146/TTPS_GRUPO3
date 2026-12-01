@@ -30,6 +30,9 @@
             </nav>
         </aside>
         <div class="vista-cronograma">
+            {% for message in messages %}
+                <p class="aviso" role="status">{{ message }}</p>
+            {% endfor %}
             {% block contenido_estudiante %}{% endblock %}
         </div>
     </main>

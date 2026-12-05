@@ -1,0 +1,19 @@
+{% extends 'usuarios/base.html' %}
+
+{% block title %}{{ titulo }} · SCT{% endblock %}
+
+{% block gestion %}
+<section class="formulario-gestion">
+    <h1>{{ titulo }}</h1>
+    <form method="post">
+        {% csrf_token %}
+        {{ formulario.as_div }}
+        <div class="formulario-acciones">
+            <a class="boton boton--secundario" href="{% url 'SCT:materias' %}">Cancelar</a>
+            <button class="boton boton--primario" type="submit">
+                {% if editando %}Guardar cambios{% else %}Crear materia{% endif %}
+            </button>
+        </div>
+    </form>
+</section>
+{% endblock %}

@@ -1,14 +1,20 @@
 from django.conf import settings
-from django.core.exceptions import PermissionDenied
+from django.contrib import messages
+from django.contrib.auth.decorators import login_required
+from django.core.exceptions import PermissionDenied, ValidationError
+from django.core.paginator import Paginator
+from django.db.models import Count, Q
 from django.http import Http404
-from django.shortcuts import redirect, render
+from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.cache import never_cache
-from django.views.decorators.http import require_safe
+from django.views.decorators.http import require_http_methods, require_safe
 
 from SCT.acceso_demo import acceso_local, sesion_demo
-from SCT.models import PerfilUsuario
+from SCT.forms.academico import formulario
+from SCT.models import Catedra, Inscripcion, PerfilUsuario
 from SCT.services.academico import (
-    cronograma_inscripciones, inscripciones_alumno, inscripciones_demo, perfil,
+    catedras_visibles, cronograma_inscripciones, eliminar_catedra, es_admin,
+    exigir_gestion, guardar_catedra, inscripciones_alumno, inscripciones_demo, perfil,
 )
 
 
@@ -76,4 +82,84 @@ def cronograma(request):
         "mostrar_cierre_demo": mostrar_cierre_demo,
         "numeros_destino": sorted(destinos.values()), "destino": destino,
         "materias": materias.values(), "materia": materia,
+    })
+
+
+@login_required
+@never_cache
+@require_safe
+def materias(request):
+    exigir_gestion(request.user, "catedras")
+    buscar = (request.GET.get("buscar") or "").strip()
+    qs = catedras_visibles(request.user).annotate(
+        alumnos_activos=Count(
+            "cursada__inscripcion",
+            filter=Q(cursada__inscripcion__fecha_baja__isnull=True),
+            distinct=True,
+        ),
+    ).order_by("nombre")
+    if buscar:
+        qs = qs.filter(Q(nombre__icontains=buscar) | Q(codigo__icontains=buscar))
+    query = request.GET.copy()
+    query.pop("pagina", None)
+    pagina = Paginator(qs, 12).get_page(request.GET.get("pagina"))
+    return render(request, "academico/materias.html", {
+        "pagina": pagina,
+        "buscar": buscar,
+        "query": query.urlencode(),
+        "es_admin": es_admin(request.user),
+    })
+
+
+@login_required
+@never_cache
+@require_http_methods(["GET", "POST"])
+def materia_form(request, pk=None):
+    exigir_gestion(request.user, "catedras")
+    if pk is None:
+        if not es_admin(request.user):
+            raise PermissionDenied("Solo administración puede crear materias.")
+        catedra = None
+        titulo = "Crear materia"
+    else:
+        catedra = get_object_or_404(catedras_visibles(request.user), pk=pk)
+        titulo = f"Editar materia · {catedra.nombre}"
+    form_cls = formulario("catedras")
+    form = form_cls(request.POST or None, instance=catedra, user=request.user)
+    if request.method == "POST" and form.is_valid():
+        guardar_catedra(request.user, form)
+        messages.success(
+            request,
+            "Materia creada correctamente." if pk is None else "Materia actualizada correctamente.",
+        )
+        return redirect("SCT:materias")
+    return render(request, "academico/materia_form.html", {
+        "titulo": titulo,
+        "formulario": form,
+        "editando": pk is not None,
+    })
+
+
+@login_required
+@never_cache
+@require_http_methods(["GET", "POST"])
+def eliminar_materia(request, pk):
+    if not es_admin(request.user):
+        raise PermissionDenied("Solo administración puede eliminar materias.")
+    catedra = get_object_or_404(Catedra, pk=pk)
+    alumnos_activos = Inscripcion.objects.filter(
+        cursada__catedra=catedra, fecha_baja__isnull=True,
+    ).count()
+    error = None
+    if request.method == "POST":
+        try:
+            eliminar_catedra(request.user, catedra)
+            messages.success(request, f"Materia «{catedra.nombre}» eliminada.")
+            return redirect("SCT:materias")
+        except ValidationError as exc:
+            error = exc.messages[0]
+    return render(request, "academico/materia_eliminar.html", {
+        "catedra": catedra,
+        "alumnos_activos": alumnos_activos,
+        "error": error,
     })

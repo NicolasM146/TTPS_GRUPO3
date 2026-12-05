@@ -51,6 +51,10 @@
                                {% if request.resolver_match.url_name == 'padron' or request.resolver_match.url_name == 'baja_inscripcion' %}aria-current="page"{% endif %}>
                                 Padrón
                             </a>
+                            <a href="{% url 'SCT:materias' %}"
+                               {% if request.resolver_match.url_name == 'materias' or request.resolver_match.url_name == 'crear_materia' or request.resolver_match.url_name == 'editar_materia' or request.resolver_match.url_name == 'eliminar_materia' %}aria-current="page"{% endif %}>
+                                Materias
+                            </a>
                             {% if user.perfilusuario.rol == 'administrador' %}
                                 <a href="{% url 'SCT:usuarios' %}"
                                    {% if request.resolver_match.url_name == 'usuarios' or request.resolver_match.url_name == 'crear_usuario' or request.resolver_match.url_name == 'editar_usuario' or request.resolver_match.url_name == 'desactivar_usuario' %}aria-current="page"{% endif %}>

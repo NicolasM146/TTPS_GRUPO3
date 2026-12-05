@@ -100,6 +100,10 @@ Decisiones confirmadas con el usuario durante esta implementación:
   dadas de baja, sin reingresar al estudiante a un turno: sus plazas regulares
   dejan de contar. Se auditan baja y cancelaciones dentro de la misma transacción.
   La desactivación global elimina las sesiones y anula tokens pendientes.
+- La reactivación administrativa revierte la desactivación de la cuenta y queda
+  auditada, pero no revierte bajas de inscripción ni restaura sesiones o tokens.
+  Si el correo no estaba confirmado, la cuenta continúa inactiva y requiere
+  invitación/activación por correo.
 - No se permite autodesactivación ni desactivar el último administrador activo.
   La edición conserva el rol; un cambio de rol con historia requiere otro flujo.
   Tampoco cambia el correo confirmado desde este formulario: requiere revisión

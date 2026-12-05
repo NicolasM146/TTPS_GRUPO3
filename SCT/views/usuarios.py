@@ -223,9 +223,12 @@ def usuarios(request):
     from django.middleware.csrf import get_token
     datos = [{"id": p.pk, "nombre": f"{p.usuario.first_name} {p.usuario.last_name}",
               "correo": p.correo, "legajo": p.legajo, "rol": p.get_rol_display(),
+              "rol_codigo": p.rol,
               "estado": "Desactivada" if p.desactivado_en else "Activa" if p.usuario.is_active else "Pendiente de activación",
+              "estado_codigo": "desactivada" if p.desactivado_en else "activa" if p.usuario.is_active else "pendiente",
               "editar": reverse("SCT:editar_usuario", args=[p.pk]),
               "desactivar": reverse("SCT:desactivar_usuario", args=[p.pk]) if not p.desactivado_en else None,
+              "reactivar": reverse("SCT:reactivar_usuario", args=[p.pk]) if p.desactivado_en else None,
               "invitar": reverse("SCT:invitar_usuario", args=[p.pk]) if not p.desactivado_en and not p.email_confirmado_en and not p.usuario.is_active else None}
              for p in pagina]
     return render(request, "usuarios/lista.html", {"pagina": pagina, "busqueda": busqueda, "rol": rol, "consulta": consulta.urlencode(), "tabla_react": {
@@ -284,6 +287,19 @@ def desactivar(request, pk):
         url_volver=reverse("SCT:usuarios"),
         boton_confirmacion="Desactivar",
     )
+
+
+@restringida(admin=True)
+@require_POST
+def reactivar(request, pk):
+    get_object_or_404(PerfilUsuario, pk=pk)
+    try:
+        cuentas.reactivar_cuenta(request.user, pk)
+    except ValidationError as exc:
+        messages.error(request, " ".join(exc.messages))
+    else:
+        messages.success(request, "Cuenta reactivada. Se conserva su historial.")
+    return redirect("SCT:usuarios")
 
 
 @restringida(admin=True)

@@ -22,6 +22,8 @@
 .boton--secundario:hover:not(:disabled) { background: #eaf4f0; }
 .boton--peligro { color: #8a3030; background: #fff; border-color: #d8aaaa; }
 .boton--peligro:hover:not(:disabled) { color: #702323; background: #fbeeee; }
+.boton--reactivar { color: #80520c; background: #fff; border-color: #e2b65b; }
+.boton--reactivar:hover:not(:disabled) { color: #684006; background: #fff5df; border-color: #cf9e36; }
 .boton--inverso { color: #fff; background: transparent; border-color: #a8c3bc; }
 .boton--inverso:hover:not(:disabled) { background: #20534d; }
 .boton--icono { width: 44px; padding: 0; color: #145d62; background: #f1f7f6; border-color: #d4e3e3; }

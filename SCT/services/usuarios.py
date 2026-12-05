@@ -178,3 +178,19 @@ def desactivar_cuenta(actor, cuenta_id, motivo):
             sesion.delete()
     TokenConfirmacion.objects.filter(perfil=p, usado_en__isnull=True, invalidado_en__isnull=True).update(invalidado_en=timezone.now())
     registrar(actor, p, "RF08.4", antes, datos_publicables(p), motivo)
+
+
+@transaction.atomic
+def reactivar_cuenta(actor, cuenta_id):
+    exigir_admin(actor)
+    p = PerfilUsuario.objects.select_for_update().select_related("usuario").get(pk=cuenta_id)
+    if not p.desactivado_en:
+        raise ValidationError("La cuenta no está desactivada.")
+    antes = datos_publicables(p)
+    p.desactivado_en = None
+    p.save(update_fields=["desactivado_en"])
+    # Una cuenta pendiente de confirmar debe seguir inactiva hasta completar
+    # su activación por correo.
+    p.usuario.is_active = bool(p.email_confirmado_en)
+    p.usuario.save(update_fields=["is_active"])
+    registrar(actor, p, "RF08.4_reactivacion", antes, datos_publicables(p))

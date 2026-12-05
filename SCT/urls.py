@@ -26,6 +26,7 @@ urlpatterns = [
     path('usuarios/nuevo/', usuarios.cuenta, name='crear_usuario'),
     path('usuarios/<int:pk>/editar/', usuarios.cuenta, name='editar_usuario'),
     path('usuarios/<int:pk>/desactivar/', usuarios.desactivar, name='desactivar_usuario'),
+    path('usuarios/<int:pk>/reactivar/', usuarios.reactivar, name='reactivar_usuario'),
     path('usuarios/<int:pk>/invitar/', usuarios.reenviar_invitacion, name='invitar_usuario'),
     path('cronograma/', academico.cronograma, name='cronograma'),
     path('demo/ingresar/', acceso_demo.ingresar, name='ingresar_demo'),

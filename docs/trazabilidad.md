@@ -5,7 +5,7 @@
 | RF01 | Padrón | Importación CSV provisional, identidad por legajo, inscripciones e informe por fila | UsuariosTests: CSV válido, repetido, otra cátedra, conflictos, permisos y rollback |
 | RF03 | Acceso | Registro desde padrón, envío al correo registrado y activación | UsuariosTests: registro, desconocido/activado, token vencido/usado, cuenta de baja |
 | RF04–RF07 | Acceso | Login/logout, cambio y recuperación de contraseña; límites persistentes | UsuariosTests: tres roles, CSRF, contraseña actual, recuperación y sesiones |
-| RF08.1–RF08.4 | Usuarios | Listado, alta con invitación, edición segura y desactivación lógica | UsuariosTests: alta, edición, permisos, auditoría, autodesactivación y bootstrap |
+| RF08.1–RF08.4 | Usuarios | Listado, alta con invitación, edición segura, desactivación y reactivación lógica; pills visuales de rol y estado | UsuariosTests cubre alta, edición, permisos, desactivación y auditoría. Reactivación: pendiente de prueba automatizada; compilación frontend verificada con `npm run build` |
 | RF17 | Padrón | Filtros por legajo, DNI, nombre y fecha de inscripción con alcance docente | UsuariosTests: búsqueda y privacidad entre cátedras |
 | RF21 | Inscripciones | Baja individual o global, plazas derivadas y cancelación de SCT futuros | UsuariosTests: baja con SCT, otra cátedra vigente, idempotencia e historial |
 | RF02 | Académico | Validación y guardado de políticas con alcance por cátedra y auditoría. Pantalla pendiente | AcademicoTests.test_politica_se_guarda_y_audita |

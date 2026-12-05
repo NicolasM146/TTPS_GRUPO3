@@ -1,0 +1,19 @@
+.pill {
+  display: inline-flex;
+  align-items: center;
+  min-height: 28px;
+  padding: 3px 10px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 650;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.pill--rol-administrador { color: #264b75; background: #eaf1f9; border-color: #e5e9c5; }
+.pill--rol-docente { color: #7d810d; background: #f1f5d3; border-color: #d6da90; }
+.pill--estado-activa { color: #236044; background: #e9f5ed; border-color: #c3e2cd; }
+.pill--estado-desactivada { color: #8a3030; background: #fbebeb; border-color: #e8c3c3; }
+.pill--estado-pendiente { color: #74551d; background: #fbf3df; border-color: #ead9a8; }
+.pill--neutral { color: #42534f; background: #eef2f0; border-color: #d6dfdb; }

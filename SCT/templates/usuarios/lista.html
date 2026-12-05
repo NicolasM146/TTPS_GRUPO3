@@ -48,18 +48,18 @@
                     <tr>
                         <td>{{ p.usuario.first_name }} {{ p.usuario.last_name }}</td>
                         <td>{{ p.correo }}{% if p.legajo %}<br>{{ p.legajo }}{% endif %}</td>
-                        <td>{{ p.get_rol_display }}</td>
+                        <td><span class="pill pill--rol-{{ p.rol }}">{{ p.get_rol_display }}</span></td>
                         <td>
-                            {% if p.desactivado_en %}Desactivada
-                            {% elif p.usuario.is_active %}Activa
-                            {% else %}Pendiente de activación{% endif %}
+                            {% if p.desactivado_en %}<span class="pill pill--estado-desactivada">Desactivada</span>
+                            {% elif p.usuario.is_active %}<span class="pill pill--estado-activa">Activa</span>
+                            {% else %}<span class="pill pill--estado-pendiente">Pendiente de activación</span>{% endif %}
                         </td>
                         <td class="acciones-usuario">
                             <a class="boton boton--secundario" href="{% url 'SCT:editar_usuario' p.pk %}">
                                 Editar
                             </a>
                             {% if not p.desactivado_en %}
-                                <a class="boton boton--peligro" href="{% url 'SCT:desactivar_usuario' p.pk %}">
+                                <a class="boton boton--peligro usuario-accion-estado" href="{% url 'SCT:desactivar_usuario' p.pk %}">
                                     Desactivar
                                 </a>
                                 {% if not p.email_confirmado_en and not p.usuario.is_active %}
@@ -68,6 +68,21 @@
                                         <button class="boton boton--primario" type="submit">Reenviar activación</button>
                                     </form>
                                 {% endif %}
+                            {% else %}
+                                <button class="boton boton--reactivar usuario-accion-estado" type="button" data-confirmar-modal="confirmar-reactivacion-{{ p.pk }}">
+                                    Reactivar
+                                </button>
+                                <dialog id="confirmar-reactivacion-{{ p.pk }}" class="modal-confirmacion" aria-labelledby="titulo-reactivacion-{{ p.pk }}" aria-describedby="descripcion-reactivacion-{{ p.pk }}">
+                                    <h2 id="titulo-reactivacion-{{ p.pk }}">¿Reactivar esta cuenta?</h2>
+                                    <p id="descripcion-reactivacion-{{ p.pk }}">La cuenta de {{ p.usuario.first_name }} {{ p.usuario.last_name }} volverá a estar disponible.</p>
+                                    <div class="modal-confirmacion__acciones">
+                                        <button class="boton boton--secundario" type="button" data-cerrar-modal="confirmar-reactivacion-{{ p.pk }}" autofocus>Cancelar</button>
+                                        <form method="post" action="{% url 'SCT:reactivar_usuario' p.pk %}">
+                                            {% csrf_token %}
+                                            <button class="boton boton--reactivar" type="submit">Confirmar reactivación</button>
+                                        </form>
+                                    </div>
+                                </dialog>
                             {% endif %}
                         </td>
                     </tr>

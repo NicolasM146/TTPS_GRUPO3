@@ -1,6 +1,7 @@
 import React, { useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { FormControl, FormLabel, OutlinedInput, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, ThemeProvider, createTheme } from '@mui/material';
+import Pill from './components/Pill';
 
 const tema = createTheme({
   palette: { primary: { main: '#006c64' } },
@@ -232,11 +233,29 @@ function FilaUsuario({ fila, csrf }) {
     <TableRow>
       <TableCell>{fila.nombre}</TableCell>
       <TableCell>{fila.correo}{fila.legajo && <><br />{fila.legajo}</>}</TableCell>
-      <TableCell>{fila.rol}</TableCell>
-      <TableCell>{fila.estado}</TableCell>
-      <TableCell align="right">
+      <TableCell><Pill tone={`rol-${fila.rol_codigo}`}>{fila.rol}</Pill></TableCell>
+      <TableCell><Pill tone={`estado-${fila.estado_codigo}`}>{fila.estado}</Pill></TableCell>
+      <TableCell align="right" className="acciones-usuario">
         <a className="boton boton--secundario" href={fila.editar}>Editar</a>
-        {fila.desactivar && <a className="boton boton--peligro" href={fila.desactivar}>Desactivar</a>}
+        {fila.desactivar && <a className="boton boton--peligro usuario-accion-estado" href={fila.desactivar}>Desactivar</a>}
+        {fila.reactivar && (
+          <>
+            <button className="boton boton--reactivar usuario-accion-estado" type="button" data-confirmar-modal={`confirmar-reactivacion-${fila.id}`}>
+              Reactivar
+            </button>
+            <dialog id={`confirmar-reactivacion-${fila.id}`} className="modal-confirmacion" aria-labelledby={`titulo-reactivacion-${fila.id}`} aria-describedby={`descripcion-reactivacion-${fila.id}`}>
+              <h2 id={`titulo-reactivacion-${fila.id}`}>¿Reactivar esta cuenta?</h2>
+              <p id={`descripcion-reactivacion-${fila.id}`}>La cuenta de {fila.nombre} volverá a estar disponible.</p>
+              <div className="modal-confirmacion__acciones">
+                <button className="boton boton--secundario" type="button" data-cerrar-modal={`confirmar-reactivacion-${fila.id}`} autoFocus>Cancelar</button>
+                <form method="post" action={fila.reactivar}>
+                  <input type="hidden" name="csrfmiddlewaretoken" value={csrf} />
+                  <button className="boton boton--reactivar" type="submit">Confirmar reactivación</button>
+                </form>
+              </div>
+            </dialog>
+          </>
+        )}
         {fila.invitar && (
           <form method="post" action={fila.invitar}>
             <input type="hidden" name="csrfmiddlewaretoken" value={csrf} />

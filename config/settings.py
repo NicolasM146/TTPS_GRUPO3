@@ -125,11 +125,18 @@ STATIC_URL = 'static/'
 # Email
 # https://docs.djangoproject.com/en/6.1/topics/email/#topic-email-configuration
 
-MAILERS = {
-    'default': {
-        'BACKEND': 'django.core.mail.backends.console.EmailBackend',
-    },
-}
+EMAIL_BACKEND = os.environ.get(
+    'EMAIL_BACKEND',
+    'django.core.mail.backends.console.EmailBackend',
+)
+EMAIL_HOST = os.environ.get('EMAIL_HOST', 'smtp.resend.com')
+EMAIL_PORT = int(os.environ.get('EMAIL_PORT', '587'))
+EMAIL_USE_TLS = os.environ.get('EMAIL_USE_TLS', 'True').lower() == 'true'
+EMAIL_USE_SSL = os.environ.get('EMAIL_USE_SSL', 'False').lower() == 'true'
+EMAIL_HOST_USER = os.environ.get('EMAIL_HOST_USER', 'resend')
+EMAIL_HOST_PASSWORD = os.environ.get('RESEND_API_KEY', '')
+SCT_EMAIL_TEST_MODE = os.environ.get('SCT_EMAIL_TEST_MODE', 'False').lower() == 'true'
+SCT_EMAIL_TEST_RECIPIENT = 'delivered@resend.dev'
 
 if not SCT_ACCESO_DEMO:
     AUTHENTICATION_BACKENDS = ['SCT.services.autenticacion.AccesoSCTBackend']
@@ -144,3 +151,6 @@ SCT_CSV_MAX_FILAS = int(os.environ.get('SCT_CSV_MAX_FILAS', '10000'))
 # Una URL pública explícita evita construir enlaces desde cabeceras no confiables.
 SCT_URL_PUBLICA = os.environ.get('SCT_URL_PUBLICA', '')
 SECURE_REFERRER_POLICY = 'same-origin'
+
+# Seteo de la duración de la cookie de sesión a 5 horas (en segundos)
+SESSION_COOKIE_AGE = 60 * 60 * 5

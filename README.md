@@ -152,11 +152,16 @@ desactivación de cuenta afecta todas sus inscripciones e invalida las sesiones.
 Ambas acciones piden motivo, conservan historia y cancelan los SCT futuros
 activos afectados. No se permite autodesactivación del administrador.
 
-Los mensajes de correo se imprimen en consola: todavía no se conecta SMTP.
-`SCT_URL_PUBLICA` fija la URL del sistema para los enlaces; las duraciones,
-límites y remitente están documentados en `.env.example`. Si ejecutás Python
-localmente, exportá las variables en tu terminal: Django no lee `.env` por sí solo.
-Docker Compose debe recibir esas variables en el contenedor para aplicarlas.
+Por defecto, los mensajes de correo se imprimen en consola. Para probar con
+Resend, copiá `.env.example` como `.env` en la raíz (junto a `compose.yaml`),
+poné tu API key en `RESEND_API_KEY` y dejá `SCT_EMAIL_TEST_MODE=True`. En ese
+modo todos los correos de activación y recuperación se redirigen a
+`delivered@resend.dev` y usan `onboarding@resend.dev`, sin enviar a destinatarios
+reales ni requerir un dominio propio. Revisá el mensaje en Emails en el panel de
+Resend. Para envíos reales, desactivá el modo de prueba y verificá un dominio.
+`SCT_URL_PUBLICA` fija la URL de los enlaces. Si ejecutás Python localmente,
+exportá las variables: Django no lee `.env` por sí solo. Docker Compose lee `.env`
+y pasa las variables declaradas en `compose.yaml` al contenedor.
 
 También se puede verificar localmente sin Docker:
 

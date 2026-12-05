@@ -2,7 +2,7 @@
 {% load static %}
 
 {% block extra_css %}
-    <link rel="stylesheet" href="{% static 'SCT/css/layout.css' %}?v=2">
+    <link rel="stylesheet" href="{% static 'SCT/css/layout.css' %}?v=3">
     {% block estilos_seccion %}{% endblock %}
 {% endblock %}
 
@@ -92,22 +92,53 @@
                 {% endif %}
 
                 {% if url_cierre %}
-                    <form class="sesion-demo" method="post" action="{{ url_cierre }}" data-cierre-sesion>
-                        {% csrf_token %}
-                        <button class="boton boton--inverso" type="submit">Cerrar sesión</button>
-                        <dialog class="modal-cierre" aria-labelledby="titulo-cierre" aria-describedby="descripcion-cierre">
-                            <h2 id="titulo-cierre">¿Querés cerrar sesión?</h2>
-                            <p id="descripcion-cierre">Vas a salir del Sistema de Cambios Transitorios.</p>
-                            <div class="modal-cierre__acciones">
-                                <button class="boton boton--secundario" type="button" data-cancelar-cierre autofocus>
-                                    Cancelar
-                                </button>
-                                <button class="boton boton--primario" type="submit" data-confirmar-cierre>
-                                    Cerrar sesión
-                                </button>
+                    {% if user.is_authenticated %}
+                        <details class="sesion-demo menu-cuenta">
+                            <summary class="boton boton--inverso menu-cuenta__boton">
+                                Mi cuenta <span aria-hidden="true">▾</span>
+                            </summary>
+                            <div class="menu-cuenta__panel">
+                                <a class="menu-cuenta__item"
+                                   href="{% url 'SCT:cambiar_password' %}"
+                                   {% if request.resolver_match.url_name == 'cambiar_password' %}aria-current="page"{% endif %}>
+                                    Cambiar contraseña
+                                </a>
+                                <form method="post" action="{{ url_cierre }}" data-cierre-sesion>
+                                    {% csrf_token %}
+                                    <button class="menu-cuenta__item menu-cuenta__item--salir" type="submit">Cerrar sesión</button>
+                                    <dialog class="modal-cierre" aria-labelledby="titulo-cierre" aria-describedby="descripcion-cierre">
+                                        <h2 id="titulo-cierre">¿Querés cerrar sesión?</h2>
+                                        <p id="descripcion-cierre">Vas a salir del Sistema de Cambios Transitorios.</p>
+                                        <div class="modal-cierre__acciones">
+                                            <button class="boton boton--secundario" type="button" data-cancelar-cierre autofocus>
+                                                Cancelar
+                                            </button>
+                                            <button class="boton boton--primario" type="submit" data-confirmar-cierre>
+                                                Cerrar sesión
+                                            </button>
+                                        </div>
+                                    </dialog>
+                                </form>
                             </div>
-                        </dialog>
-                    </form>
+                        </details>
+                    {% else %}
+                        <form class="sesion-demo" method="post" action="{{ url_cierre }}" data-cierre-sesion>
+                            {% csrf_token %}
+                            <button class="boton boton--inverso" type="submit">Cerrar sesión</button>
+                            <dialog class="modal-cierre" aria-labelledby="titulo-cierre" aria-describedby="descripcion-cierre">
+                                <h2 id="titulo-cierre">¿Querés cerrar sesión?</h2>
+                                <p id="descripcion-cierre">Vas a salir del Sistema de Cambios Transitorios.</p>
+                                <div class="modal-cierre__acciones">
+                                    <button class="boton boton--secundario" type="button" data-cancelar-cierre autofocus>
+                                        Cancelar
+                                    </button>
+                                    <button class="boton boton--primario" type="submit" data-confirmar-cierre>
+                                        Cerrar sesión
+                                    </button>
+                                </div>
+                            </dialog>
+                        </form>
+                    {% endif %}
                     <script src="{% static 'SCT/js/cierre-sesion.js' %}" defer></script>
                 {% endif %}
             </div>

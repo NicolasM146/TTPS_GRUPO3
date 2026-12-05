@@ -230,10 +230,27 @@ class UsuariosTests(TestCase):
         url = reverse('SCT:cambiar_password')
         r = self.client.post(url, {'old_password': 'incorrecta', 'new_password1': NUEVA, 'new_password2': NUEVA})
         self.assertEqual(r.status_code, 200)
-        self.assertRedirects(self.client.post(url, {'old_password': CLAVE, 'new_password1': NUEVA, 'new_password2': NUEVA}), reverse('SCT:cronograma'))
+        r_corta = self.client.post(url, {'old_password': CLAVE, 'new_password1': '12345', 'new_password2': '12345'})
+        self.assertEqual(r_corta.status_code, 200)
+        r_distinta = self.client.post(url, {'old_password': CLAVE, 'new_password1': NUEVA, 'new_password2': 'OtraClave99!'})
+        self.assertEqual(r_distinta.status_code, 200)
+        self.assertRedirects(self.client.post(url, {'old_password': CLAVE, 'new_password1': '123456', 'new_password2': '123456'}), reverse('SCT:cronograma'))
         self.alumno.refresh_from_db()
-        self.assertTrue(self.alumno.check_password(NUEVA))
+        self.assertTrue(self.alumno.check_password('123456'))
         self.assertIn(SESSION_KEY, self.client.session)
+
+    def test_enlace_cambiar_clave_visible_para_todos_los_roles(self):
+        self.activar()
+        url_cambio = reverse('SCT:cambiar_password')
+        for usuario, vista in [
+            (self.alumno, 'SCT:cronograma'),
+            (self.docente, 'SCT:docente_turnos'),
+            (self.admin, 'SCT:usuarios'),
+        ]:
+            self.client.force_login(usuario)
+            respuesta = self.client.get(reverse(vista))
+            self.assertEqual(respuesta.status_code, 200)
+            self.assertContains(respuesta, f'href="{url_cambio}"')
 
     @override_settings(SCT_LIMITE_INTENTOS=2)
     def test_limites_y_ventana(self):

@@ -11,6 +11,15 @@ body { margin: 0; }
 .barra-institucional .navegacion-principal a:hover { background: #20534d; color: #fff; }
 .barra-institucional .navegacion-principal a[aria-current="page"] { border-bottom-color: #96d7bd; color: #fff; background: #20534d; }
 .barra-institucional .sesion-demo { flex: none; margin: 0 0 0 auto; color: #d9ece6; font: 14px system-ui, sans-serif; }
+.menu-cuenta { position: relative; }
+.menu-cuenta__boton { list-style: none; display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+.menu-cuenta__boton::-webkit-details-marker { display: none; }
+.menu-cuenta__panel { position: absolute; right: 0; top: calc(100% + 6px); z-index: 30; min-width: 200px; padding: 6px; border: 1px solid #dbe5e2; border-radius: 8px; background: #fff; box-shadow: 0 10px 30px rgb(0 0 0 / 18%); display: flex; flex-direction: column; gap: 2px; }
+.barra-institucional .navegacion-principal .menu-cuenta__item { display: block; width: 100%; box-sizing: border-box; min-height: auto; padding: 10px 12px; border: 0; border-radius: 6px; background: transparent; color: #153f3a; font: 600 14px system-ui, sans-serif; text-align: left; text-decoration: none; white-space: nowrap; cursor: pointer; }
+.barra-institucional .navegacion-principal .menu-cuenta__item:hover,
+.barra-institucional .navegacion-principal .menu-cuenta__item[aria-current="page"] { background: #eef5f3; color: #113f3b; border-bottom-color: transparent; }
+.barra-institucional .navegacion-principal .menu-cuenta__item--salir { color: #9b1c1c; }
+.barra-institucional .navegacion-principal .menu-cuenta__item--salir:hover { background: #fdf2f2; color: #7f1d1d; }
 .saltar-contenido { position: fixed; z-index: 20; top: 8px; left: 8px; padding: 12px; background: #fff; color: #113f3b; transform: translateY(-150%); }
 .saltar-contenido:focus { transform: translateY(0); }
 @media (max-width: 700px) {

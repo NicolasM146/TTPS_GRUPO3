@@ -61,9 +61,15 @@ def permitir_peticion(request, ambito, identificador):
 
 
 def _enviar(correo, enlace):
+    destinatario = correo
+    remitente = settings.DEFAULT_FROM_EMAIL
+    if settings.SCT_EMAIL_TEST_MODE:
+        # Resend procesa este destinatario simulado sin enviar a una casilla real.
+        destinatario = settings.SCT_EMAIL_TEST_RECIPIENT
+        remitente = "onboarding@resend.dev"
     mail.send_mail("Acceso al Sistema de Cambios Transitorios", 
                    "Para continuar con tu solicitud de acceso al SCT, abrí este enlace de un solo uso:\n\n" + enlace,
-                   settings.DEFAULT_FROM_EMAIL, [correo])
+                   remitente, [destinatario])
 
 
 def emitir_token(p, finalidad, base_url):

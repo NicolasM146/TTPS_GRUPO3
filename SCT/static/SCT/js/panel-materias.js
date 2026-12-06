@@ -6,7 +6,7 @@ const pantallaCompacta = window.matchMedia("(max-width: 620px)");
 const clavePanel = "sct.panelMaterias";
 
 function mostrarMaterias(abierto) {
-    const etiqueta = abierto ? "Ocultar materias" : "Mostrar materias";
+    const etiqueta = abierto ? "Ocultar cátedras" : "Mostrar cátedras";
     paginaEstudiante.dataset.materiasAbiertas = String(abierto);
     panelMaterias.hidden = !abierto;
     botonesMaterias.forEach((boton) => {

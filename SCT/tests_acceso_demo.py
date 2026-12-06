@@ -71,7 +71,7 @@ class AccesoDemoTests(TestCase):
 
         self.client.post(ingresar, {"dni": "90000001"})
         fisiologia = self.client.get(url)
-        self.assertContains(fisiologia, "Mis materias")
+        self.assertContains(fisiologia, "Mis cátedras")
         self.assertContains(fisiologia, "SCT/css/academico.css")
         self.assertContains(fisiologia, 'aria-controls="panel-materias"')
         self.assertContains(fisiologia, "SCT/css/panel-materias.css")

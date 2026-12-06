@@ -1,0 +1,31 @@
+{% extends 'usuarios/base.html' %}
+
+{% block title %}Eliminar materia · SCT{% endblock %}
+
+{% block gestion %}
+<section class="formulario-gestion formulario-gestion--confirmacion">
+    <h1>Eliminar materia</h1>
+    <p><strong>{{ catedra.nombre }}</strong> ({{ catedra.codigo }})</p>
+    {% if error %}
+        <p role="alert" class="errorlist">{{ error }}</p>
+    {% endif %}
+    {% if alumnos_activos > 0 %}
+        <p role="alert" class="errorlist">
+            Esta materia tiene {{ alumnos_activos }} alumno{{ alumnos_activos|pluralize }} inscripto{{ alumnos_activos|pluralize }} activo{{ alumnos_activos|pluralize }}.
+            Para poder eliminarla, primero debés dar de baja a los alumnos desde el <a href="{% url 'SCT:padron' %}">Padrón</a>.
+        </p>
+        <div class="formulario-acciones">
+            <a class="boton boton--primario" href="{% url 'SCT:materias' %}">Volver a materias</a>
+        </div>
+    {% else %}
+        <p>¿Confirmás que querés eliminar esta materia? Esta acción no se puede deshacer.</p>
+        <form method="post">
+            {% csrf_token %}
+            <div class="formulario-acciones">
+                <a class="boton boton--secundario" href="{% url 'SCT:materias' %}">Cancelar</a>
+                <button class="boton boton--peligro-solid" type="submit">Eliminar materia</button>
+            </div>
+        </form>
+    {% endif %}
+</section>
+{% endblock %}

@@ -1,0 +1,31 @@
+{% extends 'usuarios/base.html' %}
+
+{% block title %}Eliminar actividad · SCT{% endblock %}
+
+{% block gestion %}
+<section class="formulario-gestion formulario-gestion--confirmacion">
+    <h1>Eliminar actividad</h1>
+    <p><strong>{{ actividad.nombre }}</strong> · {{ catedra.nombre }}</p>
+    {% if error %}
+        <p role="alert" class="errorlist">{{ error }}</p>
+    {% endif %}
+    {% if actividad.estado == 'cancelado' %}
+        <p>Esta actividad ya está eliminada del cronograma.</p>
+        <div class="formulario-acciones">
+            <a class="boton boton--primario" href="{{ url_volver }}">Volver a la materia</a>
+        </div>
+    {% else %}
+        <p>
+            La actividad y sus {{ turnos }} turno{{ turnos|pluralize }} dejarán de verse en el cronograma.
+            Queda registrada en el historial y en la auditoría. ¿Confirmás?
+        </p>
+        <form method="post">
+            {% csrf_token %}
+            <div class="formulario-acciones">
+                <a class="boton boton--secundario" href="{{ url_volver }}">Cancelar</a>
+                <button class="boton boton--peligro-solid" type="submit">Eliminar actividad</button>
+            </div>
+        </form>
+    {% endif %}
+</section>
+{% endblock %}

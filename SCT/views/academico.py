@@ -1,14 +1,24 @@
+from django import forms
 from django.conf import settings
-from django.core.exceptions import PermissionDenied
+from django.contrib import messages
+from django.contrib.auth.decorators import login_required
+from django.core.exceptions import PermissionDenied, ValidationError
+from django.core.paginator import Paginator
+from django.db.models import Count, Q
 from django.http import Http404
-from django.shortcuts import redirect, render
+from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.views.decorators.cache import never_cache
-from django.views.decorators.http import require_safe
+from django.views.decorators.http import require_http_methods, require_safe
 
 from SCT.acceso_demo import acceso_local, sesion_demo
-from SCT.models import PerfilUsuario
+from SCT.forms.academico import formulario
+from SCT.models import (
+    Actividad, Catedra, Comision, Cursada, Inscripcion, PerfilUsuario, Turno, Unidad,
+)
 from SCT.services.academico import (
-    cronograma_inscripciones, inscripciones_alumno, inscripciones_demo, perfil,
+    MODELOS, catedras_visibles, cronograma_inscripciones, eliminar_actividad, eliminar_catedra,
+    es_admin, exigir_gestion, guardar, guardar_catedra, inscripciones_alumno, inscripciones_demo, perfil,
 )
 
 
@@ -76,4 +86,287 @@ def cronograma(request):
         "mostrar_cierre_demo": mostrar_cierre_demo,
         "numeros_destino": sorted(destinos.values()), "destino": destino,
         "materias": materias.values(), "materia": materia,
+    })
+
+
+@login_required
+@never_cache
+@require_safe
+def materias(request):
+    exigir_gestion(request.user, "catedras")
+    buscar = (request.GET.get("buscar") or "").strip()
+    qs = catedras_visibles(request.user).annotate(
+        alumnos_activos=Count(
+            "cursada__inscripcion",
+            filter=Q(cursada__inscripcion__fecha_baja__isnull=True),
+            distinct=True,
+        ),
+    ).order_by("nombre")
+    if buscar:
+        qs = qs.filter(Q(nombre__icontains=buscar) | Q(codigo__icontains=buscar))
+    query = request.GET.copy()
+    query.pop("pagina", None)
+    pagina = Paginator(qs, 12).get_page(request.GET.get("pagina"))
+    return render(request, "academico/materias.html", {
+        "pagina": pagina,
+        "buscar": buscar,
+        "query": query.urlencode(),
+        "es_admin": es_admin(request.user),
+    })
+
+
+@login_required
+@never_cache
+@require_http_methods(["GET", "POST"])
+def materia_form(request, pk=None):
+    exigir_gestion(request.user, "catedras")
+    if pk is None:
+        if not es_admin(request.user):
+            raise PermissionDenied("Solo administración puede crear materias.")
+        catedra = None
+        titulo = "Crear materia"
+    else:
+        catedra = get_object_or_404(catedras_visibles(request.user), pk=pk)
+        titulo = f"Editar materia · {catedra.nombre}"
+    form_cls = formulario("catedras")
+    form = form_cls(request.POST or None, instance=catedra, user=request.user)
+    if request.method == "POST" and form.is_valid():
+        guardar_catedra(request.user, form)
+        messages.success(
+            request,
+            "Materia creada correctamente." if pk is None else "Materia actualizada correctamente.",
+        )
+        return redirect("SCT:materias")
+    return render(request, "academico/materia_form.html", {
+        "titulo": titulo,
+        "formulario": form,
+        "editando": pk is not None,
+    })
+
+
+@login_required
+@never_cache
+@require_http_methods(["GET", "POST"])
+def eliminar_materia(request, pk):
+    if not es_admin(request.user):
+        raise PermissionDenied("Solo administración puede eliminar materias.")
+    catedra = get_object_or_404(Catedra, pk=pk)
+    alumnos_activos = Inscripcion.objects.filter(
+        cursada__catedra=catedra, fecha_baja__isnull=True,
+    ).count()
+    error = None
+    if request.method == "POST":
+        try:
+            eliminar_catedra(request.user, catedra)
+            messages.success(request, f"Materia «{catedra.nombre}» eliminada.")
+            return redirect("SCT:materias")
+        except ValidationError as exc:
+            error = exc.messages[0]
+    return render(request, "academico/materia_eliminar.html", {
+        "catedra": catedra,
+        "alumnos_activos": alumnos_activos,
+        "error": error,
+    })
+
+
+RECURSOS_MATERIA = {
+    "cursadas": ("cursada", "Cursada"),
+    "comisiones": ("comisión", "Comisión"),
+    "unidades": ("unidad", "Unidad"),
+    "actividades": ("actividad", "Actividad"),
+    "turnos": ("turno", "Turno"),
+}
+# Filtro de pertenencia a la materia por recurso.
+FILTRO_MATERIA = {
+    "cursadas": "catedra",
+    "comisiones": "cursada__catedra",
+    "unidades": "cursada__catedra",
+    "actividades": "unidad__cursada__catedra",
+    "turnos": "actividad__unidad__cursada__catedra",
+}
+# Campos relacionales que deben limitarse a la materia.
+RESTRICCION_CAMPOS = {
+    ("cursadas", "catedra"): "pk",
+    ("comisiones", "cursada"): "catedra",
+    ("unidades", "cursada"): "catedra",
+    ("actividades", "unidad"): "cursada__catedra",
+    ("turnos", "actividad"): "unidad__cursada__catedra",
+    ("turnos", "comisiones"): "cursada__catedra",
+}
+
+
+def _estructura_materia(catedra):
+    """Cursadas → comisiones y unidades → actividades → turnos de una materia."""
+    cursadas = Cursada.objects.filter(catedra=catedra).order_by("-periodo")
+    resultado = []
+    for cursada in cursadas:
+        comisiones = [
+            {
+                "obj": comision,
+                "alumnos": Inscripcion.objects.filter(
+                    comision=comision, fecha_baja__isnull=True,
+                ).count(),
+            }
+            for comision in Comision.objects.filter(cursada=cursada).order_by("numero")
+        ]
+        unidades = []
+        for unidad in Unidad.objects.filter(cursada=cursada).order_by("numero"):
+            actividades = []
+            for actividad in Actividad.objects.filter(unidad=unidad).select_related(
+                "tipo",
+            ).order_by("nombre"):
+                turnos = [
+                    {
+                        "obj": turno,
+                        "comisiones": sorted(
+                            turno.comisiones.values_list("numero", flat=True),
+                        ),
+                    }
+                    for turno in Turno.objects.filter(actividad=actividad).order_by("inicio")
+                ]
+                actividades.append({"obj": actividad, "turnos": turnos})
+            unidades.append({"obj": unidad, "actividades": actividades})
+        resultado.append({"obj": cursada, "comisiones": comisiones, "unidades": unidades})
+    return resultado
+
+
+@login_required
+@never_cache
+@require_safe
+def materia_detalle(request, pk):
+    exigir_gestion(request.user, "catedras")
+    catedra = get_object_or_404(catedras_visibles(request.user), pk=pk)
+    return render(request, "academico/materia_detalle.html", {
+        "catedra": catedra,
+        "estructura": _estructura_materia(catedra),
+        "alumnos_activos": Inscripcion.objects.filter(
+            cursada__catedra=catedra, fecha_baja__isnull=True,
+        ).count(),
+        "es_admin": es_admin(request.user),
+    })
+
+
+# Campo "padre" que ya está definido por el contexto de la materia.
+CAMPO_PADRE = {
+    "cursadas": ("catedra", Catedra),
+    "comisiones": ("cursada", Cursada),
+    "unidades": ("cursada", Cursada),
+    "actividades": ("unidad", Unidad),
+    "turnos": ("actividad", Actividad),
+}
+
+
+def _ancla(obj):
+    """Identificador de la sección del detalle donde está el objeto."""
+    if isinstance(obj, Turno):
+        return f"actividad-{obj.actividad_id}"
+    if isinstance(obj, Actividad):
+        return f"actividad-{obj.pk}"
+    if isinstance(obj, Unidad):
+        return f"unidad-{obj.pk}"
+    if isinstance(obj, (Comision, Cursada)):
+        return f"cursada-{obj.pk if isinstance(obj, Cursada) else obj.cursada_id}"
+    return ""
+
+
+def _volver(catedra, ancla=""):
+    url = reverse("SCT:materia_detalle", args=[catedra.pk])
+    return f"{url}#{ancla}" if ancla else url
+
+
+def _padre_del_contexto(request, recurso, catedra, instancia):
+    """Devuelve el objeto padre fijado por el contexto, o None si hay que elegirlo."""
+    campo, modelo = CAMPO_PADRE[recurso]
+    if recurso == "cursadas":
+        return catedra
+    if instancia is not None:
+        return getattr(instancia, campo)
+    filtro = RESTRICCION_CAMPOS[(recurso, campo)]
+    candidatos = modelo.objects.filter(**{filtro: catedra})
+    pedido = request.GET.get(campo)
+    if pedido and pedido.isdigit():
+        elegido = candidatos.filter(pk=int(pedido)).first()
+        if elegido:
+            return elegido
+    if recurso in ("comisiones", "unidades") and candidatos.count() == 1:
+        return candidatos.first()
+    return None
+
+
+@login_required
+@never_cache
+@require_http_methods(["GET", "POST"])
+def materia_recurso(request, pk, recurso, obj_pk=None):
+    if recurso not in RECURSOS_MATERIA:
+        raise Http404
+    exigir_gestion(request.user, recurso)
+    catedra = get_object_or_404(catedras_visibles(request.user), pk=pk)
+    instancia = None
+    if obj_pk is not None:
+        instancia = get_object_or_404(
+            MODELOS[recurso], pk=obj_pk, **{FILTRO_MATERIA[recurso]: catedra},
+        )
+    singular, etiqueta_recurso = RECURSOS_MATERIA[recurso]
+    form = formulario(recurso)(request.POST or None, instance=instancia, user=request.user)
+    for (rec, campo), ruta in RESTRICCION_CAMPOS.items():
+        if rec == recurso and campo in form.fields:
+            valor = catedra.pk if ruta == "pk" else catedra
+            form.fields[campo].queryset = form.fields[campo].queryset.filter(**{ruta: valor})
+    # El padre ya está definido por la materia donde se trabaja: no se vuelve a elegir.
+    campo_padre, _ = CAMPO_PADRE[recurso]
+    padre = _padre_del_contexto(request, recurso, catedra, instancia)
+    contexto = [catedra.nombre]
+    if padre is not None and campo_padre in form.fields:
+        campo = form.fields[campo_padre]
+        campo.initial = padre.pk
+        campo.disabled = True
+        campo.widget = forms.HiddenInput()
+        if recurso != "cursadas":
+            contexto.append(
+                f"Cursada {padre.periodo}" if isinstance(padre, Cursada)
+                else f"Unidad {padre.numero}" if isinstance(padre, Unidad)
+                else f"{padre.nombre} · Unidad {padre.unidad.numero}"
+            )
+    ancla_padre = _ancla(padre) if padre is not None and recurso != "cursadas" else ""
+    if request.method == "POST" and form.is_valid():
+        try:
+            objeto = guardar(request.user, recurso, form)
+        except ValidationError as exc:
+            form.add_error(None, exc)
+        else:
+            messages.success(request, f"{etiqueta_recurso} guardada correctamente.")
+            return redirect(_volver(catedra, _ancla(objeto)))
+    return render(request, "academico/materia_form.html", {
+        "titulo": f"{'Editar' if instancia else 'Nuevo/a'} {singular}",
+        "subtitulo": " · ".join(contexto),
+        "formulario": form,
+        "editando": instancia is not None,
+        "url_cancelar": _volver(catedra, _ancla(instancia) if instancia else ancla_padre),
+    })
+
+
+@login_required
+@never_cache
+@require_http_methods(["GET", "POST"])
+def materia_actividad_eliminar(request, pk, obj_pk):
+    exigir_gestion(request.user, "actividades")
+    catedra = get_object_or_404(catedras_visibles(request.user), pk=pk)
+    actividad = get_object_or_404(
+        Actividad, pk=obj_pk, unidad__cursada__catedra=catedra,
+    )
+    error = None
+    if request.method == "POST":
+        try:
+            eliminar_actividad(request.user, actividad.pk)
+        except ValidationError as exc:
+            error = exc.messages[0]
+        else:
+            messages.success(request, f"Actividad «{actividad.nombre}» eliminada del cronograma.")
+            return redirect(_volver(catedra, f"unidad-{actividad.unidad_id}"))
+    return render(request, "academico/actividad_eliminar.html", {
+        "catedra": catedra,
+        "actividad": actividad,
+        "turnos": Turno.objects.filter(actividad=actividad).count(),
+        "url_volver": _volver(catedra, f"actividad-{actividad.pk}"),
+        "error": error,
     })

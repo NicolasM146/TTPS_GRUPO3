@@ -6,6 +6,7 @@ from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.serializers.json import DjangoJSONEncoder
 from django.db import transaction
 from django.db.models import Q
+from django.db.models.deletion import ProtectedError
 from django.utils import timezone
 import json
 
@@ -311,3 +312,49 @@ def cronograma_inscripciones(inscripciones, cursada_id=None):
             "estado": estado,
         })
     return unidades, resultado
+
+
+@transaction.atomic
+def guardar_catedra(user, form):
+    creando = form.instance.pk is None
+    if creando:
+        if not es_admin(user):
+            raise PermissionDenied("Solo administración puede crear materias.")
+        antes = None
+        operacion = "crear_catedra"
+    else:
+        exigir_gestion(user, "catedras")
+        if not catedras_visibles(user).filter(pk=form.instance.pk).exists():
+            raise PermissionDenied("No tenés permisos sobre esta materia.")
+        antes = instantanea(Catedra.objects.get(pk=form.instance.pk))
+        operacion = "editar_catedra"
+    catedra = form.save()
+    auditar(user, catedra, operacion, antes=antes, despues=instantanea(catedra))
+    return catedra
+
+
+@transaction.atomic
+def eliminar_catedra(user, catedra):
+    if not es_admin(user):
+        raise PermissionDenied("Solo administración puede eliminar materias.")
+    if Inscripcion.objects.filter(cursada__catedra=catedra, fecha_baja__isnull=True).exists():
+        raise ValidationError(
+            "No se puede eliminar la materia porque tiene alumnos inscriptos. Primero debés dar de baja a los alumnos."
+        )
+    antes = instantanea(catedra)
+    catedra_id = catedra.pk
+    try:
+        catedra.delete()
+    except ProtectedError:
+        raise ValidationError(
+            "No se puede eliminar la materia porque tiene cursadas, alumnos o registros académicos asociados."
+        )
+    p = perfil(user)
+    EventoAuditoria.objects.create(
+        actor=user,
+        rol_actor=p.rol,
+        operacion="eliminar_catedra",
+        entidad="catedra",
+        entidad_id=catedra_id,
+        antes=antes,
+    )

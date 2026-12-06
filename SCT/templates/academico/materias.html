@@ -1,0 +1,60 @@
+{% extends 'usuarios/base.html' %}
+
+{% block title %}Materias · SCT{% endblock %}
+
+{% block gestion %}
+<h1>Materias</h1>
+<div class="usuarios-herramientas">
+    <form method="get" class="usuarios-busqueda" role="search">
+        <label class="solo-lectores" for="id_buscar">Buscar materias</label>
+        <input id="id_buscar" type="search" name="buscar" value="{{ buscar }}"
+               placeholder="Nombre o código" maxlength="160">
+        <button class="boton boton--primario" type="submit">Buscar</button>
+        {% if buscar %}
+            <a class="boton boton--secundario" href="{% url 'SCT:materias' %}">Limpiar</a>
+        {% endif %}
+    </form>
+    {% if es_admin %}
+        <a class="boton boton--primario boton-crear-usuario" href="{% url 'SCT:crear_materia' %}">Crear materia</a>
+    {% endif %}
+</div>
+
+<div class="tabla-scroll" role="region" aria-label="Listado de materias" tabindex="0">
+    <table>
+        <caption>{{ pagina.paginator.count }} materia{{ pagina.paginator.count|pluralize }}</caption>
+        <thead>
+            <tr>
+                <th scope="col">Materia</th>
+                <th scope="col">Código</th>
+                <th scope="col">Alumnos activos</th>
+                <th scope="col">Anticipación (min)</th>
+                <th scope="col">Apertura (días)</th>
+                <th scope="col">Cupo SCT defecto</th>
+                <th scope="col">Acciones</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for catedra in pagina %}
+                <tr>
+                    <td>{{ catedra.nombre }}</td>
+                    <td>{{ catedra.codigo }}</td>
+                    <td>{{ catedra.alumnos_activos }}</td>
+                    <td>{{ catedra.anticipacion_minutos|default:"—" }}</td>
+                    <td>{{ catedra.dias_apertura|default:"—" }}</td>
+                    <td>{{ catedra.limite_sct_por_defecto|default:"—" }}</td>
+                    <td>
+                        <a class="boton boton--primario" href="{% url 'SCT:materia_detalle' catedra.pk %}">Ver</a>
+                        <a class="boton boton--secundario" href="{% url 'SCT:editar_materia' catedra.pk %}">Editar</a>
+                        {% if es_admin %}
+                            <a class="boton boton--peligro" href="{% url 'SCT:eliminar_materia' catedra.pk %}">Eliminar</a>
+                        {% endif %}
+                    </td>
+                </tr>
+            {% empty %}
+                <tr><td colspan="7">No se encontraron materias.</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% include 'usuarios/paginacion.html' %}
+{% endblock %}

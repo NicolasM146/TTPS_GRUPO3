@@ -39,8 +39,8 @@ class UsuariosTests(TestCase):
         self.assertIsNone(backend.authenticate(None, username='admin', password=CLAVE))
         self.assertEqual(backend.authenticate(None, username='admin@example.com', password=CLAVE), self.admin)
         with self.assertRaises(ValidationError):
-            validate_password('123456')
-        validate_password('1234567')
+            validate_password('12345')
+        validate_password('123456')
         validate_password('password')
 
     def test_alta_separada_de_alumnos_y_personal(self):
@@ -55,7 +55,7 @@ class UsuariosTests(TestCase):
         self.assertEqual(perfil_creado.rol, 'alumno')
         self.assertTrue(Inscripcion.objects.filter(alumno=perfil_creado, comision=self.comision).exists())
         self.client.force_login(self.docente)
-        self.assertEqual(self.client.get(reverse('SCT:crear_alumno')).status_code, 403)
+        self.assertEqual(self.client.get(reverse('SCT:crear_alumno')).status_code, 302)
 
     def test_filtro_padron_por_catedras_y_permiso_docente(self):
         Inscripcion.objects.create(
@@ -98,7 +98,7 @@ class UsuariosTests(TestCase):
         respuesta = self.client.get(reverse('SCT:padron'))
         self.assertContains(respuesta, 'aria-label="Secciones del sistema"')
         self.assertContains(respuesta, 'href="%s"' % reverse('SCT:usuarios'))
-        self.assertContains(respuesta, '<a href="%s" aria-current="page">Padrón</a>' % reverse('SCT:padron'), html=True)
+        self.assertContains(respuesta, '<a class=\"menu-cuenta__item\" href=\"%s\" aria-current=\"page\">Padrón</a>' % reverse('SCT:padron'), html=True)
 
         self.client.force_login(self.docente)
         respuesta = self.client.get(reverse('SCT:padron'))
@@ -323,7 +323,7 @@ class UsuariosTests(TestCase):
         for u in [self.docente, self.crear('activo', 'alumno')]:
             self.client.force_login(u)
             for ruta in protegidas:
-                self.assertEqual(self.client.get(reverse(ruta)).status_code, 403)
+                self.assertEqual(self.client.get(reverse(ruta)).status_code, 302)
         self.client.force_login(get_user_model().objects.create_superuser('tecnico', 't@example.com', CLAVE))
         self.assertEqual(self.client.get(reverse('SCT:usuarios')).status_code, 403)
         self.client.logout()

@@ -1,0 +1,117 @@
+{% extends 'usuarios/base.html' %}
+
+{% block title %}{{ catedra.nombre }} · SCT{% endblock %}
+
+{% block gestion %}
+<h1>{{ catedra.nombre }}</h1>
+<div class="formulario-acciones">
+    <a class="boton boton--secundario" href="{% url 'SCT:materias' %}">Volver a materias</a>
+    <a class="boton boton--primario" href="{% url 'SCT:editar_materia' catedra.pk %}">Editar datos</a>
+</div>
+
+<section aria-labelledby="datos-materia">
+    <h2 id="datos-materia">Datos de la materia</h2>
+    <dl>
+        <dt>Código</dt><dd>{{ catedra.codigo }}</dd>
+        <dt>Alumnos activos</dt><dd>{{ alumnos_activos }}</dd>
+        <dt>Anticipación mínima (min)</dt><dd>{{ catedra.anticipacion_minutos|default:"—" }}</dd>
+        <dt>Apertura (días antes de la unidad)</dt><dd>{{ catedra.dias_apertura|default:"—" }}</dd>
+        <dt>Cupo SCT por defecto</dt><dd>{{ catedra.limite_sct_por_defecto|default:"—" }}</dd>
+    </dl>
+</section>
+
+<section aria-labelledby="cronograma-materia">
+    <h2 id="cronograma-materia">Cronograma</h2>
+    {% if es_admin %}
+        <p><a class="boton boton--primario" href="{% url 'SCT:materia_recurso_nuevo' catedra.pk 'cursadas' %}">Nueva cursada</a></p>
+    {% endif %}
+
+    {% for cursada in estructura %}
+        <article id="cursada-{{ cursada.obj.pk }}">
+            <h3>Cursada {{ cursada.obj.periodo }}</h3>
+
+            <h4>Comisiones</h4>
+            {% if es_admin %}
+                <p><a class="boton boton--secundario" href="{% url 'SCT:materia_recurso_nuevo' catedra.pk 'comisiones' %}?cursada={{ cursada.obj.pk }}">Nueva comisión</a></p>
+            {% endif %}
+            <div class="tabla-scroll" role="region" aria-label="Comisiones de {{ cursada.obj.periodo }}" tabindex="0">
+                <table>
+                    <thead><tr><th scope="col">Comisión</th><th scope="col">Alumnos activos</th>{% if es_admin %}<th scope="col">Acciones</th>{% endif %}</tr></thead>
+                    <tbody>
+                        {% for c in cursada.comisiones %}
+                            <tr>
+                                <td>Comisión {{ c.obj.numero }}</td>
+                                <td>{{ c.alumnos }}</td>
+                                {% if es_admin %}<td><a class="boton boton--secundario" href="{% url 'SCT:materia_recurso_editar' catedra.pk 'comisiones' c.obj.pk %}">Editar</a></td>{% endif %}
+                            </tr>
+                        {% empty %}
+                            <tr><td colspan="3">Sin comisiones.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+
+            <h4>Unidades y actividades</h4>
+            <p><a class="boton boton--secundario" href="{% url 'SCT:materia_recurso_nuevo' catedra.pk 'unidades' %}?cursada={{ cursada.obj.pk }}">Nueva unidad</a></p>
+            {% for unidad in cursada.unidades %}
+                <h5 id="unidad-{{ unidad.obj.pk }}">
+                    Unidad {{ unidad.obj.numero }}
+                    <small>({{ unidad.obj.fecha_inicio|date:"d/m/Y" }} al {{ unidad.obj.fecha_fin|date:"d/m/Y" }})</small>
+                </h5>
+                <p>
+                    <a class="boton boton--secundario" href="{% url 'SCT:materia_recurso_editar' catedra.pk 'unidades' unidad.obj.pk %}">Editar unidad</a>
+                    <a class="boton boton--primario" href="{% url 'SCT:materia_recurso_nuevo' catedra.pk 'actividades' %}?unidad={{ unidad.obj.pk }}">Nueva actividad</a>
+                </p>
+                <div class="tabla-scroll" role="region" aria-label="Actividades de la unidad {{ unidad.obj.numero }}" tabindex="0">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th scope="col">Actividad</th>
+                                <th scope="col">Tipo</th>
+                                <th scope="col">Turnos</th>
+                                <th scope="col">Estado</th>
+                                <th scope="col">Acciones</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for a in unidad.actividades %}
+                                <tr id="actividad-{{ a.obj.pk }}">
+                                    <td>{{ a.obj.nombre }}</td>
+                                    <td>{{ a.obj.tipo.nombre }}</td>
+                                    <td>
+                                        {% for t in a.turnos %}
+                                            <div>
+                                                {{ t.obj.inicio|date:"d/m/Y H:i" }}–{{ t.obj.fin|date:"H:i" }} · {{ t.obj.aula }} ·
+                                                cupo {{ t.obj.capacidad }} · Com. {{ t.comisiones|join:", " }}
+                                                {% if t.obj.es_recuperacion %}· Recuperación{% endif %}
+                                                · {{ t.obj.get_estado_display }}
+                                                <a href="{% url 'SCT:materia_recurso_editar' catedra.pk 'turnos' t.obj.pk %}">Editar turno</a>
+                                            </div>
+                                        {% empty %}
+                                            Sin turnos
+                                        {% endfor %}
+                                    </td>
+                                    <td>{{ a.obj.get_estado_display }}</td>
+                                    <td>
+                                        <a class="boton boton--secundario" href="{% url 'SCT:materia_recurso_nuevo' catedra.pk 'turnos' %}?actividad={{ a.obj.pk }}">Nuevo turno</a>
+                                        <a class="boton boton--secundario" href="{% url 'SCT:materia_recurso_editar' catedra.pk 'actividades' a.obj.pk %}">Editar</a>
+                                        {% if a.obj.estado != 'cancelado' %}
+                                            <a class="boton boton--peligro" href="{% url 'SCT:materia_actividad_eliminar' catedra.pk a.obj.pk %}">Eliminar</a>
+                                        {% endif %}
+                                    </td>
+                                </tr>
+                            {% empty %}
+                                <tr><td colspan="5">Sin actividades en esta unidad.</td></tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            {% empty %}
+                <p>Todavía no hay unidades en esta cursada.</p>
+            {% endfor %}
+        </article>
+    {% empty %}
+        <p>Esta materia todavía no tiene cursadas.{% if not es_admin %} Pedile a administración que cree la cursada y sus comisiones.{% endif %}</p>
+    {% endfor %}
+</section>
+{% endblock %}

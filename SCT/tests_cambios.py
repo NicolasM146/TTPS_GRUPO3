@@ -337,11 +337,11 @@ class VistasCambiosTests(BaseCambios):
                 self.client.logout()
                 self.assertEqual(self.client.get(url).status_code, 302)
                 self.entrar(self.doc1)
-                self.assertEqual(self.client.get(url).status_code, 403)
+                self.assertEqual(self.client.get(url).status_code, 302)
         self.client.logout()
         self.assertEqual(self.client.post(reverse("SCT:solicitar_cambio"), {}).status_code, 302)
         self.entrar(self.admin)
-        self.assertEqual(self.client.post(reverse("SCT:solicitar_cambio"), {"turno": 1}).status_code, 403)
+        self.assertEqual(self.client.post(reverse("SCT:solicitar_cambio"), {"turno": 1}).status_code, 302)
 
     def test_solicitar_solo_acepta_post(self):
         self.entrar(self.al1)

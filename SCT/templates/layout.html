@@ -2,7 +2,7 @@
 {% load static %}
 
 {% block extra_css %}
-    <link rel="stylesheet" href="{% static 'SCT/css/layout.css' %}?v=3">
+    <link rel="stylesheet" href="{% static 'SCT/css/layout.css' %}?v=4">
     {% block estilos_seccion %}{% endblock %}
 {% endblock %}
 
@@ -47,15 +47,28 @@
                                {% if request.resolver_match.url_name == 'docente_cambios' or request.resolver_match.url_name == 'docente_cambio_cancelar' or request.resolver_match.url_name == 'docente_excepcional' %}aria-current="page"{% endif %}>
                                 Cambios
                             </a>
-                            <a href="{% url 'SCT:padron' %}"
-                               {% if request.resolver_match.url_name == 'padron' or request.resolver_match.url_name == 'baja_inscripcion' %}aria-current="page"{% endif %}>
-                                Padrón
-                            </a>
+                            {% with n=request.resolver_match.url_name %}
+                            <details class="menu-listados{% if n == 'padron' or n == 'baja_inscripcion' or n == 'crear_alumno' or n == 'materias' or n == 'crear_materia' or n == 'editar_materia' or n == 'eliminar_materia' or n == 'materia_detalle' or n == 'materia_recurso_nuevo' or n == 'materia_recurso_editar' or n == 'materia_actividad_eliminar' or n == 'usuarios' or n == 'crear_usuario' or n == 'editar_usuario' or n == 'desactivar_usuario' %} menu-listados--activo{% endif %}">
+                                <summary class="menu-listados__boton">Listados <span aria-hidden="true">▾</span></summary>
+                                <div class="menu-cuenta__panel menu-listados__panel">
+                                    <a class="menu-cuenta__item" href="{% url 'SCT:materias' %}"
+                                       {% if n == 'materias' or n == 'crear_materia' or n == 'editar_materia' or n == 'eliminar_materia' or n == 'materia_detalle' or n == 'materia_recurso_nuevo' or n == 'materia_recurso_editar' or n == 'materia_actividad_eliminar' %}aria-current="page"{% endif %}>
+                                        Materias
+                                    </a>
+                                    {% if user.perfilusuario.rol == 'administrador' %}
+                                        <a class="menu-cuenta__item" href="{% url 'SCT:usuarios' %}"
+                                           {% if n == 'usuarios' or n == 'crear_usuario' or n == 'editar_usuario' or n == 'desactivar_usuario' %}aria-current="page"{% endif %}>
+                                            Usuarios
+                                        </a>
+                                    {% endif %}
+                                    <a class="menu-cuenta__item" href="{% url 'SCT:padron' %}"
+                                       {% if n == 'padron' or n == 'baja_inscripcion' or n == 'crear_alumno' %}aria-current="page"{% endif %}>
+                                        Padrón
+                                    </a>
+                                </div>
+                            </details>
+                            {% endwith %}
                             {% if user.perfilusuario.rol == 'administrador' %}
-                                <a href="{% url 'SCT:usuarios' %}"
-                                   {% if request.resolver_match.url_name == 'usuarios' or request.resolver_match.url_name == 'crear_usuario' or request.resolver_match.url_name == 'editar_usuario' or request.resolver_match.url_name == 'desactivar_usuario' %}aria-current="page"{% endif %}>
-                                    Usuarios
-                                </a>
                                 <a href="{% url 'SCT:asignaciones' %}"
                                    {% if request.resolver_match.url_name == 'asignaciones' %}aria-current="page"{% endif %}>
                                     Asignaciones

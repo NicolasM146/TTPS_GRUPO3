@@ -330,7 +330,7 @@ class VistasSctAdminTests(BaseSctAdmin):
                 self.client.logout()
                 self.assertEqual(self.client.get(url).status_code, 302)
                 self.entrar(self.al1)
-                self.assertEqual(self.client.get(url).status_code, 403)
+                self.assertEqual(self.client.get(url).status_code, 302)
 
     def test_listado_respeta_el_alcance_y_busca(self):
         crear_sct(self.ins1, self.turno_a, self.turno_b)

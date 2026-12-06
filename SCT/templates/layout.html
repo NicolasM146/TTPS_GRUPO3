@@ -2,7 +2,7 @@
 {% load static %}
 
 {% block extra_css %}
-    <link rel="stylesheet" href="{% static 'SCT/css/layout.css' %}?v=4">
+    <link rel="stylesheet" href="{% static 'SCT/css/layout.css' %}?v=13">
     {% block estilos_seccion %}{% endblock %}
 {% endblock %}
 
@@ -21,11 +21,15 @@
                         alt="Facultad de Ciencias Médicas, Universidad Nacional de La Plata"
                         width="325" height="56"
                     >
-                    <img class="marca-sct__movil" src="{% static 'SCT/img/facultad.png' %}"
-                         alt="Facultad de Ciencias Médicas">
                 </div>
 
                 {% if user.is_authenticated or demo or mostrar_cierre_demo %}
+                    <div class="menu-navegacion">
+                        <input class="menu-navegacion__control" type="checkbox" id="menu-navegacion-control">
+                        <label class="menu-navegacion__boton" for="menu-navegacion-control">
+                            <span aria-hidden="true">☰</span> Menú
+                        </label>
+                        <div class="menu-navegacion__panel">
                     <div class="navegacion-principal__enlaces">
                         {% if user.perfilusuario.rol == 'alumno' or demo or mostrar_cierre_demo %}
                             <a href="{% url 'SCT:cronograma' %}"
@@ -93,6 +97,8 @@
                                 </a>
                             {% endif %}
                         {% endif %}
+                    </div>
+                        </div>
                     </div>
                 {% endif %}
 

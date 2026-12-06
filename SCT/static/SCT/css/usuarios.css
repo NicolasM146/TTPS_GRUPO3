@@ -193,3 +193,71 @@ td a { display: inline-block; margin: 0 12px 8px 0; }
 .campo-alerta--interruptor > label { grid-column: 2; grid-row: 1; margin-bottom: 0; }
 .campo-alerta--interruptor .helptext,
 .campo-alerta--interruptor .errorlist { grid-column: 1 / -1; }
+
+@media (max-width: 640px) {
+    .gestion .tabla-scroll--mis-cambios {
+        overflow: visible;
+        border: 0;
+    }
+
+    .gestion .tabla-mis-cambios,
+    .gestion .tabla-mis-cambios tbody {
+        display: block;
+        width: 100%;
+    }
+
+    .gestion .tabla-mis-cambios caption {
+        display: block;
+        margin-bottom: 10px;
+        border: 1px solid #dbe7e2;
+        border-radius: 8px;
+        text-align: left;
+    }
+
+    .gestion .tabla-mis-cambios thead {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip: rect(0, 0, 0, 0);
+        white-space: nowrap;
+        clip-path: inset(50%);
+    }
+
+    .gestion .tabla-mis-cambios tbody tr {
+        display: block;
+        margin: 0 0 14px;
+        overflow: hidden;
+        border: 1px solid #dbe7e2;
+        border-radius: 10px;
+        background: #fff;
+        box-shadow: 0 4px 14px rgb(22 67 58 / 5%);
+    }
+
+    .gestion .tabla-mis-cambios tbody td {
+        display: block;
+        padding: 12px 14px;
+        border-bottom: 1px solid #edf2ef;
+        text-align: left;
+        overflow-wrap: anywhere;
+    }
+
+    .gestion .tabla-mis-cambios tbody td:last-child {
+        border-bottom: 0;
+    }
+
+    .gestion .tabla-mis-cambios tbody td[data-label]::before {
+        display: block;
+        margin-bottom: 4px;
+        color: #5a6f68;
+        content: attr(data-label);
+        font-size: 12px;
+        font-weight: 700;
+        letter-spacing: .04em;
+        text-transform: uppercase;
+    }
+
+    .gestion .tabla-mis-cambios--activos td[data-label="Acciones"] .boton {
+        margin: 2px 6px 2px 0;
+    }
+}

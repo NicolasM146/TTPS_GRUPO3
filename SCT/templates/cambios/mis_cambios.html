@@ -6,8 +6,8 @@
 <h1>Mis cambios transitorios</h1>
 
 <h2>Cambios activos</h2>
-<div class="tabla-scroll" role="region" aria-label="Cambios activos" tabindex="0">
-    <table>
+<div class="tabla-scroll tabla-scroll--mis-cambios" role="region" aria-label="Cambios activos" tabindex="0">
+    <table class="tabla-mis-cambios tabla-mis-cambios--activos">
         <caption>{{ activos|length }} cambio{{ activos|length|pluralize }} activo{{ activos|length|pluralize }}</caption>
         <thead>
             <tr>
@@ -20,10 +20,10 @@
         <tbody>
             {% for c in activos %}
                 <tr>
-                    <td>{{ c.actividad.nombre }}<br><small>{{ c.actividad.unidad.cursada.catedra.nombre }} · Unidad {{ c.actividad.unidad.numero }}</small></td>
-                    <td>{{ c.turno_destino.inicio|date:"l d/m/Y, H:i" }} a {{ c.turno_destino.fin|date:"H:i" }}<br><small>{{ c.turno_destino.aula }}</small></td>
-                    <td>{{ c.numeros_destino|join:", "|default:"—" }}</td>
-                    <td>
+                    <td data-label="Actividad">{{ c.actividad.nombre }}<br><small>{{ c.actividad.unidad.cursada.catedra.nombre }} · Unidad {{ c.actividad.unidad.numero }}</small></td>
+                    <td data-label="Fecha y horario">{{ c.turno_destino.inicio|date:"l d/m/Y, H:i" }} a {{ c.turno_destino.fin|date:"H:i" }}<br><small>{{ c.turno_destino.aula }}</small></td>
+                    <td data-label="Comisión de destino">{{ c.numeros_destino|join:", "|default:"—" }}</td>
+                    <td data-label="Acciones">
                         <a class="boton boton--secundario" href="{% url 'SCT:comprobante_cambio' c.pk %}">Comprobante</a>
                         {% if c.cancelable %}<a class="boton boton--peligro" href="{% url 'SCT:cancelar_mi_cambio' c.pk %}">Cancelar</a>{% endif %}
                     </td>
@@ -41,8 +41,8 @@
     <button class="boton boton--primario" type="submit">Filtrar</button>
     <a class="boton boton--secundario" href="{% url 'SCT:mis_cambios' %}">Limpiar</a>
 </form>
-<div class="tabla-scroll" role="region" aria-label="Historial de cambios" tabindex="0">
-    <table>
+<div class="tabla-scroll tabla-scroll--mis-cambios" role="region" aria-label="Historial de cambios" tabindex="0">
+    <table class="tabla-mis-cambios tabla-mis-cambios--historial">
         <caption>{{ pagina.paginator.count }} solicitud{{ pagina.paginator.count|pluralize:",es" }}</caption>
         <thead>
             <tr>
@@ -55,10 +55,10 @@
         <tbody>
             {% for c in pagina %}
                 <tr>
-                    <td>{{ c.fecha_solicitud|date:"d/m/Y H:i" }}</td>
-                    <td>{{ c.actividad.nombre }}<br><small>{{ c.actividad.unidad.cursada.catedra.nombre }} · Unidad {{ c.actividad.unidad.numero }}</small></td>
-                    <td>{{ c.turno_destino.inicio|date:"d/m/Y H:i" }}{% if c.numeros_destino %} · Comisión {{ c.numeros_destino|join:", " }}{% endif %}</td>
-                    <td>{{ c.estado_final }}{% if c.reubicacion_pendiente %}<br><small>Pendiente de reubicación: la cátedra se va a comunicar con vos.</small>{% endif %}</td>
+                    <td data-label="Solicitud">{{ c.fecha_solicitud|date:"d/m/Y H:i" }}</td>
+                    <td data-label="Actividad">{{ c.actividad.nombre }}<br><small>{{ c.actividad.unidad.cursada.catedra.nombre }} · Unidad {{ c.actividad.unidad.numero }}</small></td>
+                    <td data-label="Turno de destino">{{ c.turno_destino.inicio|date:"d/m/Y H:i" }}{% if c.numeros_destino %} · Comisión {{ c.numeros_destino|join:", " }}{% endif %}</td>
+                    <td data-label="Estado final">{{ c.estado_final }}{% if c.reubicacion_pendiente %}<br><small>Pendiente de reubicación: la cátedra se va a comunicar con vos.</small>{% endif %}</td>
                 </tr>
             {% empty %}
                 <tr><td colspan="4">No hay solicitudes en el historial para estos filtros.</td></tr>

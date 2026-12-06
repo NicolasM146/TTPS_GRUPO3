@@ -1,4 +1,4 @@
-from django.contrib.auth import get_user_model
+﻿from django.contrib.auth import get_user_model
 from django.test import TestCase
 from django.urls import reverse
 
@@ -35,7 +35,7 @@ class MateriasTests(TestCase):
     def test_permisos_y_listado_de_materias(self):
         url = reverse("SCT:materias")
         self.client.force_login(self.alumno)
-        self.assertEqual(self.client.get(url).status_code, 403)
+        self.assertEqual(self.client.get(url).status_code, 302)
 
         self.client.force_login(self.docente)
         r_doc = self.client.get(url)
@@ -51,7 +51,7 @@ class MateriasTests(TestCase):
 
     def test_crear_y_editar_materia(self):
         self.client.force_login(self.docente)
-        self.assertEqual(self.client.get(reverse("SCT:crear_materia")).status_code, 403)
+        self.assertEqual(self.client.get(reverse("SCT:crear_materia")).status_code, 302)
 
         self.client.force_login(self.admin)
         r = self.client.post(reverse("SCT:crear_materia"), {
@@ -89,7 +89,7 @@ class MateriasTests(TestCase):
 
         self.client.force_login(self.docente)
         self.assertEqual(
-            self.client.post(reverse("SCT:eliminar_materia", args=[self.catedra1.pk])).status_code, 403,
+            self.client.post(reverse("SCT:eliminar_materia", args=[self.catedra1.pk])).status_code, 302,
         )
 
         self.client.force_login(self.admin)

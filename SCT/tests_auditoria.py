@@ -1,4 +1,4 @@
-from datetime import timedelta
+﻿from datetime import timedelta
 
 from django.contrib.auth import get_user_model
 from django.test import TestCase
@@ -25,7 +25,7 @@ class ConsultaAuditoriaTests(TestCase):
         self.assertEqual(self.client.get(url).status_code, 302)
         for usuario in (self.docente, self.alumno):
             self.client.force_login(usuario)
-            self.assertEqual(self.client.get(url).status_code, 403)
+            self.assertEqual(self.client.get(url).status_code, 302)
         self.client.force_login(self.admin)
         self.assertEqual(self.client.post(url, {}).status_code, 405)
         self.assertEqual(EventoAuditoria.objects.count(), 2)

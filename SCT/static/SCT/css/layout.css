@@ -11,6 +11,18 @@ body { margin: 0; }
 .barra-institucional .navegacion-principal a:hover { background: #20534d; color: #fff; }
 .barra-institucional .navegacion-principal a[aria-current="page"] { border-bottom-color: #96d7bd; color: #fff; background: #20534d; }
 .barra-institucional .sesion-demo { flex: none; margin: 0 0 0 auto; color: #d9ece6; font: 14px system-ui, sans-serif; }
+.barra-institucional .navegacion-principal__enlaces { overflow: visible; }
+.menu-listados { position: relative; display: flex; flex: none; align-self: stretch; }
+.menu-listados__boton { display: flex; align-items: center; gap: 6px; box-sizing: border-box; min-height: 60px; padding: 0 16px; border-bottom: 3px solid transparent; color: #d9ece6; font: 600 14px system-ui, sans-serif; white-space: nowrap; list-style: none; cursor: pointer; transition: background-color .2s, border-color .2s; }
+.menu-listados__boton::-webkit-details-marker { display: none; }
+.menu-listados__boton:hover, .menu-listados[open] .menu-listados__boton { background: #20534d; color: #fff; }
+.menu-listados--activo .menu-listados__boton { border-bottom-color: #96d7bd; color: #fff; background: #20534d; }
+.menu-listados__panel { right: auto; left: 0; top: 100%; margin-top: 0; }
+@media (max-width: 700px) {
+ .barra-institucional .navegacion-principal__enlaces { overflow-x: auto; }
+ .menu-listados { position: static; flex-direction: column; }
+ .menu-listados__panel { position: static; box-shadow: none; }
+}
 .menu-cuenta { position: relative; }
 .menu-cuenta__boton { list-style: none; display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
 .menu-cuenta__boton::-webkit-details-marker { display: none; }

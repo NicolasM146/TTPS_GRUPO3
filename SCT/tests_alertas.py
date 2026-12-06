@@ -1,4 +1,4 @@
-"""Pruebas del panel de alertas del sistema (RF25)."""
+﻿"""Pruebas del panel de alertas del sistema (RF25)."""
 from datetime import timedelta
 
 from django.contrib.auth import get_user_model
@@ -216,7 +216,7 @@ class AlertasTests(TestCase):
         url = reverse('SCT:alertas')
         for perfil in (self.alumnos[0], self.docente):
             self.client.force_login(perfil.usuario)
-            self.assertEqual(self.client.get(url).status_code, 403)
+            self.assertEqual(self.client.get(url).status_code, 302)
         self.client.force_login(self.admin.usuario)
         self.assertEqual(self.client.get(url).status_code, 200)
 

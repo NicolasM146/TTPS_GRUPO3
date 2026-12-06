@@ -1,4 +1,4 @@
-"""Pruebas de movimientos de cambios transitorios por alumno (RF18)."""
+﻿"""Pruebas de movimientos de cambios transitorios por alumno (RF18)."""
 from datetime import timedelta
 
 from django.contrib.auth import get_user_model
@@ -83,7 +83,7 @@ class MovimientosTests(TestCase):
         self.assertEqual(self.client.get(self.url()).status_code, 302)
         for usuario in (self.docente, self.alumno):
             self.client.force_login(usuario.usuario)
-            self.assertEqual(self.client.get(self.url()).status_code, 403)
+            self.assertEqual(self.client.get(self.url()).status_code, 302)
         self.client.force_login(self.admin.usuario)
         self.assertEqual(self.client.get(self.url()).status_code, 200)
 

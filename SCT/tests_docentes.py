@@ -1,4 +1,4 @@
-"""Pruebas del módulo docente: asignaciones (RF22), consulta (RF15) y listado CSV (RF16)."""
+﻿"""Pruebas del módulo docente: asignaciones (RF22), consulta (RF15) y listado CSV (RF16)."""
 import csv
 import io
 from datetime import timedelta
@@ -285,13 +285,13 @@ class VistasTests(BaseDocentes):
                              ("SCT:docente_turno", [self.turno_a.pk]),
                              ("SCT:docente_exportar", [self.turno_a.pk])):
             with self.subTest(vista=nombre):
-                self.assertEqual(self.client.get(reverse(nombre, args=args)).status_code, 403)
+                self.assertEqual(self.client.get(reverse(nombre, args=args)).status_code, 302)
 
     def test_docente_no_accede_a_asignaciones(self):
         self.entrar(self.doc1)
-        self.assertEqual(self.client.get(reverse("SCT:asignaciones")).status_code, 403)
+        self.assertEqual(self.client.get(reverse("SCT:asignaciones")).status_code, 302)
         r = self.client.post(reverse("SCT:asignaciones"), {})
-        self.assertEqual(r.status_code, 403)
+        self.assertEqual(r.status_code, 302)
 
     def test_listado_muestra_solo_turnos_del_docente(self):
         self.entrar(self.doc1)

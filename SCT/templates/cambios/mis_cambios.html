@@ -47,38 +47,65 @@
     {% endif %}
 </section>
 
-<section class="seccion-cambios" aria-labelledby="historial-cambios">
-    <h2 id="historial-cambios">Historial</h2>
-    <form method="get" class="filtros" aria-label="Filtrar historial">
-        {{ formulario.as_div }}
-        <button class="boton boton--primario" type="submit">Filtrar</button>
-        <a class="boton boton--secundario" href="{% url 'SCT:mis_cambios' %}">Limpiar</a>
-    </form>
-    <div class="tabla-scroll tabla-scroll--mis-cambios" role="region" aria-label="Historial de cambios" tabindex="0">
-        <table class="tabla-mis-cambios tabla-mis-cambios--historial">
-            <caption>{{ pagina.paginator.count }} solicitud{{ pagina.paginator.count|pluralize:",es" }}</caption>
-            <thead>
-                <tr>
-                    <th scope="col">Solicitud</th>
-                    <th scope="col">Actividad</th>
-                    <th scope="col">Turno de destino</th>
-                    <th scope="col">Estado final</th>
-                </tr>
-            </thead>
-            <tbody>
-                {% for c in pagina %}
-                    <tr>
-                        <td data-label="Solicitud">{{ c.fecha_solicitud|date:"d/m/Y H:i" }}</td>
-                        <td data-label="Actividad">{{ c.actividad.nombre }}<br><small>{{ c.actividad.unidad.cursada.catedra.nombre }} · Unidad {{ c.actividad.unidad.numero }}</small></td>
-                        <td data-label="Turno de destino">{{ c.turno_destino.inicio|date:"d/m/Y H:i" }}{% if c.numeros_destino %} · Comisión {{ c.numeros_destino|join:", " }}{% endif %}</td>
-                        <td data-label="Estado final"><span class="estado-cambio">{{ c.estado_final }}</span>{% if c.reubicacion_pendiente %}<br><small>Pendiente de reubicación: la cátedra se va a comunicar con vos.</small>{% endif %}</td>
-                    </tr>
-                {% empty %}
-                    <tr><td colspan="4">No hay solicitudes en el historial para estos filtros.</td></tr>
-                {% endfor %}
-            </tbody>
-        </table>
+<section class="seccion-cambios seccion-cambios--historial" aria-labelledby="historial-cambios">
+    <div class="encabezado-panel">
+        <div>
+            <h2 id="historial-cambios">Historial</h2>
+            <p class="seccion-cambios__ayuda">Solicitudes anteriores y su estado final. Podés filtrarlas por fecha.</p>
+        </div>
+        <span class="contador contador--neutro" aria-label="{{ pagina.paginator.count }} solicitudes">{{ pagina.paginator.count }}</span>
     </div>
+
+    <div class="historial-filtros">
+        <form method="get" class="filtros" aria-label="Filtrar historial">
+            {{ formulario.as_div }}
+            <button class="boton boton--primario" type="submit">Filtrar</button>
+            <a class="boton boton--secundario" href="{% url 'SCT:mis_cambios' %}">Limpiar</a>
+        </form>
+    </div>
+
+    {% if pagina %}
+        <div class="cambios-historial">
+            {% for c in pagina %}
+                <article class="cambio-historial cambio-historial--{{ c.estado_clave }}">
+                    <div class="cambio-activo__cabecera">
+                        <h3>{{ c.actividad.nombre }}</h3>
+                        <span class="estado-cambio estado-cambio--{{ c.estado_clave }}">{{ c.estado_final }}</span>
+                    </div>
+                    <p class="cambio-activo__meta">{{ c.actividad.unidad.cursada.catedra.nombre }} · Unidad {{ c.actividad.unidad.numero }}</p>
+                    <dl class="cambio-activo__datos">
+                        <div>
+                            <dt>Solicitud</dt>
+                            <dd>{{ c.fecha_solicitud|date:"d/m/Y H:i" }}</dd>
+                        </div>
+                        <div>
+                            <dt>Turno de destino</dt>
+                            <dd>{{ c.turno_destino.inicio|date:"d/m/Y H:i" }} a {{ c.turno_destino.fin|date:"H:i" }}</dd>
+                        </div>
+                        <div>
+                            <dt>Aula</dt>
+                            <dd>{{ c.turno_destino.aula }}</dd>
+                        </div>
+                        <div>
+                            <dt>Comisión de destino</dt>
+                            <dd>{% if c.numeros_destino %}Comisión {{ c.numeros_destino|join:", " }}{% else %}—{% endif %}</dd>
+                        </div>
+                        {% if c.fecha_cancelacion %}
+                            <div>
+                                <dt>Cancelado</dt>
+                                <dd>{{ c.fecha_cancelacion|date:"d/m/Y H:i" }}</dd>
+                            </div>
+                        {% endif %}
+                    </dl>
+                    {% if c.reubicacion_pendiente %}
+                        <p class="cambio-historial__aviso">Pendiente de reubicación: la cátedra se va a comunicar con vos.</p>
+                    {% endif %}
+                </article>
+            {% endfor %}
+        </div>
+    {% else %}
+        <p class="estado-vacio">No hay solicitudes en el historial para estos filtros.</p>
+    {% endif %}
     {% include 'usuarios/paginacion.html' %}
 </section>
 {% endblock %}

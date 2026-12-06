@@ -2,7 +2,7 @@
 {% load static %}
 
 {% block extra_css %}
-    <link rel="stylesheet" href="{% static 'SCT/css/layout.css' %}?v=15">
+    <link rel="stylesheet" href="{% static 'SCT/css/layout.css' %}?v=18">
     {% block estilos_seccion %}{% endblock %}
 {% endblock %}
 
@@ -20,6 +20,12 @@
                         src="{% static 'SCT/img/logo-facultad-ciencias-medicas-unlp.png' %}"
                         alt="Facultad de Ciencias Médicas, Universidad Nacional de La Plata"
                         width="325" height="56"
+                    >
+                    <img
+                        class="marca-sct__movil"
+                        src="{% static 'SCT/img/facultad.png' %}"
+                        alt="Facultad de Ciencias Médicas, Universidad Nacional de La Plata"
+                        width="179" height="56"
                     >
                 </div>
 
@@ -83,18 +89,25 @@
                                 Importar CSV
                             </a>
                             {% if user.perfilusuario.rol == 'administrador' %}
-                                <a href="{% url 'SCT:auditoria' %}"
-                                   {% if request.resolver_match.url_name == 'auditoria' %}aria-current="page"{% endif %}>
-                                    Auditoría
-                                </a>
-                                <a href="{% url 'SCT:estadisticas' %}"
-                                   {% if request.resolver_match.url_name == 'estadisticas' %}aria-current="page"{% endif %}>
-                                    Estadísticas
-                                </a>
-                                <a href="{% url 'SCT:alertas' %}"
-                                   {% if request.resolver_match.url_name == 'alertas' or request.resolver_match.url_name == 'alertas_configuracion' %}aria-current="page"{% endif %}>
-                                    Alertas
-                                </a>
+                                {% with n=request.resolver_match.url_name %}
+                                <details class="menu-listados{% if n == 'auditoria' or n == 'estadisticas' or n == 'alertas' or n == 'alertas_configuracion' %} menu-listados--activo{% endif %}">
+                                    <summary class="menu-listados__boton">Monitoreo <span aria-hidden="true">▾</span></summary>
+                                    <div class="menu-cuenta__panel menu-listados__panel">
+                                        <a class="menu-cuenta__item" href="{% url 'SCT:auditoria' %}"
+                                           {% if n == 'auditoria' %}aria-current="page"{% endif %}>
+                                            Auditoría
+                                        </a>
+                                        <a class="menu-cuenta__item" href="{% url 'SCT:estadisticas' %}"
+                                           {% if n == 'estadisticas' %}aria-current="page"{% endif %}>
+                                            Estadísticas
+                                        </a>
+                                        <a class="menu-cuenta__item" href="{% url 'SCT:alertas' %}"
+                                           {% if n == 'alertas' or n == 'alertas_configuracion' %}aria-current="page"{% endif %}>
+                                            Alertas
+                                        </a>
+                                    </div>
+                                </details>
+                                {% endwith %}
                             {% endif %}
                         {% endif %}
                     </div>

@@ -15,11 +15,11 @@
 
 .barra-materias {
     position: sticky;
-    top: 0;
+    top: var(--sct-alto-barra, 60px);
     display: flex;
     flex-direction: column;
     box-sizing: border-box;
-    min-height: calc(100dvh - 60px);
+    min-height: calc(100dvh - var(--sct-alto-barra, 60px));
     padding: 20px 12px;
     border-right: 1px solid #d4e3e3;
     background: #f8fbf9;
@@ -163,6 +163,7 @@
 
     .layout-materias[data-materias-abiertas] .barra-materias {
         position: sticky;
+        top: var(--sct-alto-barra, 60px);
         z-index: 2;
     }
 
@@ -170,18 +171,19 @@
         position: absolute;
         top: 100%;
         left: 0;
-        width: min(280px, 100%);
-        max-height: 65dvh;
+        width: min(320px, calc(100vw - 24px));
+        max-height: 60dvh;
         padding: 14px 12px;
         border: 1px solid #d4e3e3;
+        border-radius: 10px;
         background: #fff;
-        box-shadow: 0 8px 20px rgb(23 57 63 / 14%);
+        box-shadow: 0 12px 28px rgb(23 57 63 / 18%);
     }
 }
 
 /* La barra lateral acompaña la navegación superior en todas las páginas. */
 .listado-materias h2 { color: #476b63; font-size: 13px; letter-spacing: .06em; text-transform: uppercase; }
 .vista-cronograma { max-width: 1200px; padding-top: 40px; }
-.vista-cronograma h1 { color: #153f3a; font-size: clamp(28px, 3vw, 38px); letter-spacing: -.035em; }
+.vista-cronograma h1 { margin: 0 0 16px; color: #153f3a; font-size: clamp(28px, 3vw, 38px); letter-spacing: -.035em; }
 .vista-cronograma .tarjeta { border-color: #dbe7e2; box-shadow: 0 8px 24px rgb(22 67 58 / 4%); }
-@media (max-width: 620px) { .barra-materias { min-height: 0; padding: 8px 12px; } .vista-cronograma { padding-top: 24px; } }
+@media (max-width: 620px) { .barra-materias { min-height: 0; padding: 8px 12px; } .vista-cronograma { padding-top: 24px; padding-right: 16px; padding-left: 16px; } }

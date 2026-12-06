@@ -98,7 +98,7 @@ def mis_cambios(request):
     pagina = Paginator(historial, 10).get_page(request.GET.get("pagina"))
     for cambio in pagina:
         cambio.numeros_destino = _numeros(cambio.turno_destino)
-        cambio.estado_final = motor.estado_visible(cambio, ahora)[1]
+        cambio.estado_clave, cambio.estado_final = motor.estado_visible(cambio, ahora)
     consulta = request.GET.copy()
     consulta.pop("pagina", None)
     return render(request, "cambios/mis_cambios.html", {

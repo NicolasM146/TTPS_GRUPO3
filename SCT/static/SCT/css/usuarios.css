@@ -23,7 +23,7 @@ select[multiple] { min-height: 145px; }
 .helptext { display: block; font-size: 14px; margin-top: 6px; }
 .helptext ul { padding-left: 20px; }
 .errorlist { color: var(--gestion-error); padding-left: 20px; }
-.aviso { background: #e0eee9; padding: 16px; }
+.aviso { margin: 0 0 20px; padding: 14px 18px; border: 1px solid #bcd9cd; border-left: 4px solid #14766a; border-radius: 10px; background: #eaf5f0; color: #1f4b3f; }
 .enlaces-acceso { justify-content: center; margin-top: 24px; }
 .enlaces-acceso a, .volver-acceso a { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; color: #006c64; font-weight: 700; text-decoration-thickness: 2px; text-underline-offset: 4px; }
 .enlaces-acceso a:hover, .volver-acceso a:hover { color: #004e48; }
@@ -375,7 +375,37 @@ td a { display: inline-block; margin: 0 12px 8px 0; }
 .cambio-activo__datos dt { color: #5a6f68; font-size: 12px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
 .cambio-activo__datos dd { margin: 2px 0 0; color: #153f3a; }
 .cambio-activo__acciones { display: flex; flex-wrap: wrap; gap: 10px; }
-.estado-cambio { font-weight: 600; }
+.seccion-cambios--historial {
+    margin-top: 8px;
+    padding: clamp(18px, 2.5vw, 28px);
+    border: 1px solid #e1ebe7;
+    border-radius: 16px;
+    background: #f7faf9;
+}
+.encabezado-panel .seccion-cambios__ayuda { margin: 4px 0 0; color: #5a6f68; font-size: 14px; }
+.contador--neutro { background: #e9efed; color: #40564e; }
+.historial-filtros { margin: 0 0 20px; padding: 14px; border: 1px solid #e1ebe7; border-radius: 10px; background: #fff; }
+.historial-filtros .filtros { margin: 0; }
+.cambios-historial { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 16px; }
+.cambio-historial {
+    padding: 16px 18px;
+    border: 1px solid #dbe7e2;
+    border-left: 5px solid #9aa9a6;
+    border-radius: 10px;
+    background: #fff;
+    box-shadow: 0 8px 24px rgb(22 67 58 / 4%);
+}
+.cambio-historial--activo { border-left-color: #14766a; }
+.cambio-historial--efectivo { border-left-color: #2f6f9f; }
+.cambio-historial--cancelado_alumno { border-left-color: #c99a1f; }
+.cambio-historial--cancelado_admin { border-left-color: #b04a3a; }
+.cambio-historial .cambio-activo__datos { margin-bottom: 0; }
+.cambio-historial__aviso { margin: 12px 0 0; padding: 8px 10px; border-radius: 6px; background: #fdf3dc; color: #7a5a12; font-size: 13px; }
+.estado-cambio { display: inline-flex; align-items: center; padding: 3px 10px; border-radius: 999px; background: #eef1f0; color: #4b5f5b; font-size: 13px; font-weight: 700; white-space: nowrap; }
+.estado-cambio--activo { background: #e0f1e9; color: #23634f; }
+.estado-cambio--efectivo { background: #e4eef7; color: #245a80; }
+.estado-cambio--cancelado_alumno { background: #fdf3dc; color: #7a5a12; }
+.estado-cambio--cancelado_admin { background: #fbe7e7; color: #8c2b2b; }
 .comprobante { padding: 24px; border: 1px solid #dbe7e2; border-radius: 12px; background: #fff; box-shadow: 0 8px 24px rgb(22 67 58 / 4%); }
 .comprobante > p:first-child { margin-top: 0; font-size: 18px; }
 .comprobante dl { display: grid; grid-template-columns: max-content 1fr; gap: 10px 24px; margin: 18px 0; }
@@ -386,4 +416,59 @@ td a { display: inline-block; margin: 0 12px 8px 0; }
     .comprobante { padding: 18px; }
     .comprobante dl { grid-template-columns: minmax(0, 1fr); gap: 2px 0; }
     .comprobante dt { margin-top: 12px; }
+    .seccion-cambios--historial { padding: 16px; }
+    .historial-filtros { padding: 12px; }
+    .cambio-historial { padding: 14px 16px; }
+}
+
+/* ==========================================================================
+   Pulido transversal: contenedores, encabezados, tablas, filtros y móvil.
+   ========================================================================== */
+.gestion {
+    width: 100%;
+    max-width: 1240px;
+    margin: 0 auto;
+    padding: clamp(20px, 3vw, 40px) clamp(16px, 3vw, 24px) clamp(48px, 6vw, 72px);
+}
+.gestion > h1 { margin: 0 0 clamp(16px, 2.5vw, 24px); }
+.gestion > h2 { margin: 36px 0 14px; color: var(--gestion-tinta); }
+.gestion > h2:first-of-type { margin-top: 0; }
+.gestion > p { line-height: 1.6; }
+
+.gestion .tabla-scroll {
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: thin;
+}
+.gestion table { min-width: 100%; }
+.gestion th, .gestion td { vertical-align: top; }
+.gestion caption { font-size: 15px; color: #40564e; }
+.gestion small { color: var(--gestion-texto-suave, #5a6f68); }
+
+.filtros { align-items: flex-end; }
+.filtros label { font-size: 14px; }
+.filtros .boton { align-self: flex-end; }
+
+/* Barra de pestañas/enlaces secundaria opcional. */
+.enlaces-secundarios { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 20px; }
+
+@media (max-width: 760px) {
+    .gestion table { min-width: 560px; }
+    .gestion .tabla-mis-cambios { min-width: 0; }
+    .gestion th, .gestion td { padding: 11px 10px; }
+    .gestion .tabla-scroll { border-radius: 8px; }
+}
+
+@media (max-width: 640px) {
+    .gestion > h2 { margin-top: 28px; }
+    .filtros { gap: 10px; }
+    .filtros > div { flex: 1 1 100%; }
+    .filtros > .boton { flex: 1 1 100%; }
+    .formulario-acciones { gap: 10px; }
+    .formulario-acciones > * { flex: 1 1 100%; }
+    .formulario-acciones > .boton { min-width: 0; width: 100%; }
+}
+
+@media (max-width: 480px) {
+    .gestion th, .gestion td { padding: 10px 8px; }
+    .gestion caption { font-size: 14px; }
 }

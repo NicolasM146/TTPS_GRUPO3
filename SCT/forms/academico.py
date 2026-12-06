@@ -28,7 +28,6 @@ class FormularioAcademico(forms.ModelForm):
             "limite_sct_por_defecto": "Límite de ingresos SCT por defecto",
             "numero": "Número", "periodo": "Período académico", "cursada": "Cátedra",
             "apertura_sct": "Apertura SCT (opcional)", "cierre_sct": "Cierre SCT (opcional)",
-            "es_recuperacion": "Es un turno de recuperación",
             "limite_sct": "Límite de ingresos SCT (opcional)",
         }
         for nombre, texto in etiquetas.items():
@@ -74,7 +73,7 @@ class FormularioAcademico(forms.ModelForm):
         ).exclude(pk=obj.pk)
         if otros.filter(aula__iexact=datos.get("aula", "").strip()).exists():
             self.add_error("aula", "El aula ya está ocupada en ese horario.")
-        if not datos.get("es_recuperacion"):
+        if not obj.es_recuperacion:
             regulares = Inscripcion.objects.filter(
                 comision__in=comisiones, fecha_baja__isnull=True,
             ).count()
@@ -115,7 +114,7 @@ CAMPOS = {
     "unidades": ["cursada", "numero", "fecha_inicio", "fecha_fin", "apertura_sct", "cierre_sct"],
     "tipos": ["nombre", "descripcion"],
     "actividades": ["unidad", "tipo", "nombre"],
-    "turnos": ["actividad", "inicio", "fin", "aula", "capacidad", "limite_sct", "es_recuperacion", "comisiones"],
+    "turnos": ["actividad", "inicio", "fin", "aula", "capacidad", "limite_sct", "comisiones"],
 }
 
 

@@ -79,21 +79,34 @@
                                     <td>{{ a.obj.nombre }}</td>
                                     <td>{{ a.obj.tipo.nombre }}</td>
                                     <td>
-                                        {% for t in a.turnos %}
+                                        <strong>Turnos habituales</strong>
+                                        {% for t in a.turnos_habituales %}
                                             <div>
                                                 {{ t.obj.inicio|date:"d/m/Y H:i" }}–{{ t.obj.fin|date:"H:i" }} · {{ t.obj.aula }} ·
                                                 cupo {{ t.obj.capacidad }} · Com. {{ t.comisiones|join:", " }}
-                                                {% if t.obj.es_recuperacion %}· Recuperación{% endif %}
                                                 · {{ t.obj.get_estado_display }}
                                                 <a href="{% url 'SCT:materia_recurso_editar' catedra.pk 'turnos' t.obj.pk %}">Editar turno</a>
                                             </div>
                                         {% empty %}
-                                            Sin turnos
+                                            <div>Sin turnos habituales.</div>
+                                        {% endfor %}
+                                        <strong>Turnos de recuperación</strong>
+                                        {% for t in a.turnos_recuperacion %}
+                                            <div class="turno-recuperacion">
+                                                <span class="etiqueta">RECUPERACIÓN</span>
+                                                {{ t.obj.inicio|date:"d/m/Y H:i" }}–{{ t.obj.fin|date:"H:i" }} · {{ t.obj.aula }} ·
+                                                cupo {{ t.obj.capacidad }} · Comisiones habilitadas: {{ t.comisiones|join:", " }}
+                                                · {{ t.obj.get_estado_display }}
+                                                <a href="{% url 'SCT:materia_recurso_editar' catedra.pk 'turnos' t.obj.pk %}">Editar recuperación</a>
+                                            </div>
+                                        {% empty %}
+                                            <div>Sin turnos de recuperación.</div>
                                         {% endfor %}
                                     </td>
                                     <td>{{ a.obj.get_estado_display }}</td>
                                     <td>
                                         <a class="boton boton--secundario" href="{% url 'SCT:materia_recurso_nuevo' catedra.pk 'turnos' %}?actividad={{ a.obj.pk }}">Nuevo turno</a>
+                                        <a class="boton boton--primario" href="{% url 'SCT:materia_recuperacion_nuevo' catedra.pk %}?actividad={{ a.obj.pk }}">Nuevo turno de recuperación</a>
                                         <a class="boton boton--secundario" href="{% url 'SCT:materia_recurso_editar' catedra.pk 'actividades' a.obj.pk %}">Editar</a>
                                         {% if a.obj.estado != 'cancelado' %}
                                             <a class="boton boton--peligro" href="{% url 'SCT:materia_actividad_eliminar' catedra.pk a.obj.pk %}">Eliminar</a>

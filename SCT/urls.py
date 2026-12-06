@@ -33,6 +33,12 @@ urlpatterns = [
     path('materias/nueva/', academico.materia_form, name='crear_materia'),
     path('materias/<int:pk>/', academico.materia_detalle, name='materia_detalle'),
     path('materias/<int:pk>/editar/', academico.materia_form, name='editar_materia'),
+    path(
+        'materias/<int:pk>/turnos/recuperacion/nuevo/',
+        academico.materia_recurso,
+        {'recurso': 'turnos', 'recuperacion': True},
+        name='materia_recuperacion_nuevo',
+    ),
     path('materias/<int:pk>/<slug:recurso>/nuevo/', academico.materia_recurso, name='materia_recurso_nuevo'),
     path('materias/<int:pk>/<slug:recurso>/<int:obj_pk>/editar/', academico.materia_recurso, name='materia_recurso_editar'),
     path('materias/<int:pk>/actividades/<int:obj_pk>/eliminar/', academico.materia_actividad_eliminar, name='materia_actividad_eliminar'),

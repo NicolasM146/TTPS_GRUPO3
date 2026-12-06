@@ -224,7 +224,12 @@ def _estructura_materia(catedra):
                     }
                     for turno in Turno.objects.filter(actividad=actividad).order_by("inicio")
                 ]
-                actividades.append({"obj": actividad, "turnos": turnos})
+                actividades.append({
+                    "obj": actividad,
+                    "turnos": turnos,
+                    "turnos_habituales": [turno for turno in turnos if not turno["obj"].es_recuperacion],
+                    "turnos_recuperacion": [turno for turno in turnos if turno["obj"].es_recuperacion],
+                })
             unidades.append({"obj": unidad, "actividades": actividades})
         resultado.append({"obj": cursada, "comisiones": comisiones, "unidades": unidades})
     return resultado
@@ -279,7 +284,7 @@ def _padre_del_contexto(request, recurso, catedra, instancia):
     campo, modelo = CAMPO_PADRE[recurso]
     if recurso == "cursadas":
         return catedra
-    if instancia is not None:
+    if instancia is not None and instancia.pk:
         return getattr(instancia, campo)
     filtro = RESTRICCION_CAMPOS[(recurso, campo)]
     candidatos = modelo.objects.filter(**{filtro: catedra})
@@ -296,7 +301,7 @@ def _padre_del_contexto(request, recurso, catedra, instancia):
 @login_required
 @never_cache
 @require_http_methods(["GET", "POST"])
-def materia_recurso(request, pk, recurso, obj_pk=None):
+def materia_recurso(request, pk, recurso, obj_pk=None, recuperacion=False):
     if recurso not in RECURSOS_MATERIA:
         raise Http404
     exigir_gestion(request.user, recurso)
@@ -307,6 +312,12 @@ def materia_recurso(request, pk, recurso, obj_pk=None):
             MODELOS[recurso], pk=obj_pk, **{FILTRO_MATERIA[recurso]: catedra},
         )
     singular, etiqueta_recurso = RECURSOS_MATERIA[recurso]
+    if recurso == "turnos":
+        if instancia is None:
+            instancia = Turno(es_recuperacion=recuperacion)
+        if instancia.es_recuperacion:
+            singular = "turno de recuperación"
+            etiqueta_recurso = "Turno de recuperación"
     form = formulario(recurso)(request.POST or None, instance=instancia, user=request.user)
     for (rec, campo), ruta in RESTRICCION_CAMPOS.items():
         if rec == recurso and campo in form.fields:
@@ -318,6 +329,7 @@ def materia_recurso(request, pk, recurso, obj_pk=None):
     contexto = [catedra.nombre]
     if padre is not None and campo_padre in form.fields:
         campo = form.fields[campo_padre]
+        form.initial[campo_padre] = padre.pk
         campo.initial = padre.pk
         campo.disabled = True
         campo.widget = forms.HiddenInput()
@@ -336,12 +348,20 @@ def materia_recurso(request, pk, recurso, obj_pk=None):
         else:
             messages.success(request, f"{etiqueta_recurso} guardada correctamente.")
             return redirect(_volver(catedra, _ancla(objeto)))
+    titulo = (
+        f"{'Editar' if instancia and instancia.pk else 'Nuevo'} {singular}"
+        if recurso == "turnos"
+        else f"{'Editar' if instancia else 'Nuevo/a'} {singular}"
+    )
     return render(request, "academico/materia_form.html", {
-        "titulo": f"{'Editar' if instancia else 'Nuevo/a'} {singular}",
+        "titulo": titulo,
         "subtitulo": " · ".join(contexto),
         "formulario": form,
-        "editando": instancia is not None,
-        "url_cancelar": _volver(catedra, _ancla(instancia) if instancia else ancla_padre),
+        "editando": instancia is not None and instancia.pk is not None,
+        "url_cancelar": _volver(
+            catedra,
+            _ancla(instancia) if instancia is not None and instancia.pk else ancla_padre,
+        ),
     })
 
 

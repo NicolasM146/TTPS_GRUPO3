@@ -167,8 +167,11 @@ def guardar(user, recurso, form):
             )
             vinculo.full_clean()
             vinculo.save()
-    auditar(user, obj, "alta_academica" if nuevo else "edicion_academica",
-            antes, instantanea(obj))
+    if isinstance(obj, Turno) and obj.es_recuperacion:
+        operacion = "RF23"
+    else:
+        operacion = "alta_academica" if nuevo else "edicion_academica"
+    auditar(user, obj, operacion, antes, instantanea(obj))
     return obj
 
 

@@ -110,11 +110,84 @@ class AcademicoTests(TestCase):
         return datos
 
     def test_recuperacion_restringida_desde_formulario(self):
-        form = formulario("turnos")(self.datos_turno(es_recuperacion="on"), user=self.docente)
-        turno = guardar(self.docente, "turnos", form)
+        self.client.force_login(self.docente)
+        url = reverse(
+            "SCT:materia_recuperacion_nuevo",
+            args=[self.cursada.catedra.pk],
+        ) + f"?actividad={self.actividad.pk}"
+        respuesta = self.client.post(url, self.datos_turno())
+        self.assertEqual(
+            respuesta.status_code, 302,
+            respuesta.context["formulario"].errors if respuesta.context else "",
+        )
+        turno = Turno.objects.get(aula="Nueva aula")
         self.assertTrue(turno.es_recuperacion)
         self.assertEqual(turno.turnocomision_set.get().tipo_vinculo, "habilitada")
-        self.assertTrue(EventoAuditoria.objects.filter(entidad="turno", entidad_id=turno.pk).exists())
+        self.assertTrue(EventoAuditoria.objects.filter(
+            operacion="RF23", entidad="turno", entidad_id=turno.pk,
+        ).exists())
+
+    def test_alta_dedicada_no_muestra_casilla_y_separa_turnos(self):
+        recuperacion = Turno.objects.create(
+            actividad=self.actividad,
+            inicio=self.turnos[0].inicio + timedelta(days=5),
+            fin=self.turnos[0].fin + timedelta(days=5),
+            aula="Aula de recuperación",
+            capacidad=5,
+            es_recuperacion=True,
+        )
+        TurnoComision.objects.create(
+            turno=recuperacion,
+            comision=self.comision,
+            tipo_vinculo=TurnoComision.Vinculo.HABILITADA,
+        )
+
+        self.client.force_login(self.docente)
+        detalle = self.client.get(reverse(
+            "SCT:materia_detalle", args=[self.cursada.catedra.pk],
+        ))
+        self.assertContains(detalle, "Turnos habituales")
+        self.assertContains(detalle, "Turnos de recuperación")
+        self.assertContains(detalle, "RECUPERACIÓN")
+        self.assertContains(detalle, "Nuevo turno de recuperación")
+
+        alta = self.client.get(reverse(
+            "SCT:materia_recuperacion_nuevo",
+            args=[self.cursada.catedra.pk],
+        ), {"actividad": self.actividad.pk})
+        self.assertEqual(alta.status_code, 200)
+        self.assertNotIn("es_recuperacion", alta.context["formulario"].fields)
+
+        alta_comun = self.client.get(reverse(
+            "SCT:materia_recurso_nuevo",
+            args=[self.cursada.catedra.pk, "turnos"],
+        ), {"actividad": self.actividad.pk})
+        self.assertEqual(alta_comun.status_code, 200)
+        self.assertNotIn("es_recuperacion", alta_comun.context["formulario"].fields)
+
+    def test_formulario_comun_ignora_intento_de_marcar_recuperacion(self):
+        comision = Comision.objects.create(cursada=self.cursada, numero=99)
+        self.client.force_login(self.admin)
+        url = reverse(
+            "SCT:materia_recurso_nuevo",
+            args=[self.cursada.catedra.pk, "turnos"],
+        ) + f"?actividad={self.actividad.pk}"
+        datos = self.datos_turno(
+            aula="Aula ordinaria",
+            capacidad=50,
+            comisiones=[comision.pk],
+            es_recuperacion="on",
+        )
+
+        respuesta = self.client.post(url, datos)
+
+        self.assertEqual(
+            respuesta.status_code, 302,
+            respuesta.context["formulario"].errors if respuesta.context else "",
+        )
+        turno = Turno.objects.get(aula="Aula ordinaria")
+        self.assertFalse(turno.es_recuperacion)
+        self.assertEqual(turno.turnocomision_set.get().tipo_vinculo, "habitual")
 
     def test_turno_rechaza_comision_de_otra_cursada(self):
         comision = Comision.objects.create(cursada=self.otra_cursada, numero=3)
@@ -131,7 +204,7 @@ class AcademicoTests(TestCase):
         self.assertIn("cursada", form.errors)
 
     def test_rechaza_solapamiento_de_aula(self):
-        datos = self.datos_turno(es_recuperacion="on",
+        datos = self.datos_turno(
             inicio=timezone.localtime(self.turnos[0].inicio).strftime("%Y-%m-%dT%H:%M"),
             fin=timezone.localtime(self.turnos[0].fin).strftime("%Y-%m-%dT%H:%M"), aula="Aula 0")
         form = formulario("turnos")(datos, user=self.admin)

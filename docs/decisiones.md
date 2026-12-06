@@ -372,6 +372,95 @@ Las marcadas **Pendiente de confirmar** dependen de otro módulo o de la cátedr
   El ordenamiento en servidor es de costo bajo, pero ordenar sólo la página
   visible en el cliente daría resultados falsos si más adelante se pagina.
 
+## D25. Catálogo de auditoría para códigos de otros módulos (RF26, RF27)
+- **Problema:** los módulos 1 y 2 emiten códigos (`crear_catedra`,
+  `editar_catedra`, `eliminar_catedra`, `RF08.4_reactivacion`,
+  `reenvio_activacion`) que no estaban en `ACCIONES`; RF27 los mostraba como
+  código crudo.
+- **Decisión:** se agregan solo claves nuevas al diccionario, sin renombrar ni
+  reinterpretar las existentes (D10). No se modifica código de los módulos 1
+  ni 2: el cambio vive en `views/auditoria.py`.
+- **Efecto:** las filas nuevas muestran una descripción legible; las entidades
+  ya estaban cubiertas (`catedra`, `perfilusuario`). El catálogo deja de
+  depender de que cada módulo recuerde avisar su código.
+- **Pruebas:** `test_catalogo_cubre_codigos_de_otros_modulos`,
+  `test_acciones_nuevas_tienen_descripcion`.
+
+## D26. Activos vigentes y turnos ya realizados en RF24 (RF24, D17, D23)
+- **Problema:** el panel sumaba en `activos` todos los SCT no cancelados,
+  incluidos los de turnos ya pasados, y el aviso pedía "marcarlos como
+  efectivos", una acción que ningún módulo ejecuta.
+- **Decisión:** `activos` cuenta solo los vigentes
+  (`turno_destino__fin > ahora`). Se agregan dos señales separadas:
+  `con_turno_realizado` (estado `efectivo` persistido) y `activos_vencidos`
+  (no cancelados con destino terminado). Se retira del panel el aviso de
+  marcarlos como efectivos.
+- **Motivo:** alinear la métrica con D23 (efectivo derivado en consulta) y con
+  D17 (`efectivos = solicitados - cancelados`), sin inferir asistencia.
+- **Efecto:** un SCT vencido ya no infla "activos"; se informa aparte. No hay
+  migración ni cambio de modelo.
+- **Pruebas:** `test_panel_muestra_metricas_y_estado_derivado`,
+  `test_resumen_calcula_las_metricas_de_rf24`.
+
+## D27. Rango de fechas inválido en estadísticas (RF24)
+- **Problema:** un filtro inválido podía dejar la vista sin métricas
+  coherentes o mostrar totales en cero como si fueran reales.
+- **Decisión:** si el formulario no valida, la vista usa `resumen_vacio()` y
+  no consulta filas; el panel informa el error del formulario.
+- **Efecto:** nunca se muestran métricas de un rango imposible (por ejemplo,
+  `desde > hasta`). Sin cambios de modelo.
+- **Pruebas:** `test_rango_invalido_no_muestra_metricas`.
+
+## D28. Estado visible en los movimientos de RF18 (RF18, D23)
+- **Problema:** la consulta mostraba el estado persistido, así que un SCT
+  activo con turno pasado seguía apareciendo como "Activo".
+- **Decisión:** cada fila usa `estado_visible()` de `services/cambios.py` para
+  mostrar "Efectivo" cuando corresponde, sin escribir en la base.
+- **Motivo:** una sola definición de efectividad para RF14 y RF18 (D23).
+- **Efecto:** la página es de solo lectura; no toca el motor de cambios.
+- **Pruebas:** `test_activo_con_turno_pasado_se_muestra_efectivo`.
+
+## D29. Comisiones afectadas en la alerta de cupo (RF25)
+- **Problema:** la alerta de cupo nombraba el turno pero no decía qué
+  comisiones cursan en él, dato necesario para decidir a quién avisar.
+- **Decisión:** el panel muestra "Comisiones 1, 2…" con las comisiones del
+  turno, tomadas de la relación ya existente.
+- **Efecto:** solo presentación; no cambia el cálculo ni los umbrales.
+- **Pruebas:** `test_panel_de_cupo_muestra_comisiones_afectadas`.
+
+## D30. Detalle de eventos en la auditoría (RF26, RF27)
+- **Problema:** la tabla sólo mostraba el estado anterior/posterior como JSON
+  volcado, difícil de leer, y la columna de cátedra consumía ancho.
+- **Decisión:** la fila principal conserva ID, fecha y hora, usuario, rol,
+  acción y entidad; se agrega una columna "Ver detalle". Al abrirla aparece
+  una fila con `ID Entidad`, `Cátedra` (cuando existe), y dos bloques
+  **Estado anterior** / **Estado actual** con sólo los campos que cambiaron,
+  más la justificación. Sin diferencias se muestra "No hay cambios."
+- **Motivo:** leer un cambio puntual es más útil que inspeccionar JSON; la
+  cátedra no está en el SRS pero se conserva como dato de contexto; el ID
+  técnico de la entidad deja de ocupar la tabla.
+- **Cómo se implementa:** `_cambios()` en `views/auditoria.py` devuelve dos
+  listas de pares campo/valor; `detalle-auditoria.js` alterna la fila con
+  `aria-expanded` y `aria-controls`. El marcado base no depende de JavaScript.
+- **Efecto:** sin cambios de modelo ni migración. Los booleanos se muestran
+  como Sí/No y los valores ausentes como `—`.
+- **Pruebas:** `test_detalle_muestra_campos_cambiados_y_justificacion`,
+  `test_cambios_sin_diferencias_quedan_vacios`.
+
+## D31. Filtros nativos y paginación compartida (RF27, RF18, RF24, RF25)
+- **Decisión:** "Tipo de acción" usa un `<select>` nativo, igual que "Rol" y
+  "Entidad afectada"; se elimina el selector de radios y su JavaScript. La
+  paginación agrega **Primera** y **Última** además de Anterior/Siguiente.
+- **Motivo:** unificar la interacción del formulario y permitir saltar al
+  extremo sin recorrer página por página.
+- **Nota de revisión cruzada:** Primera/Última se implementó en
+  `templates/usuarios/paginacion.html`, que comparten los módulos 1 y 4. El
+  cambio es sólo presentación y no altera parámetros; esos módulos deberían
+  revisarlo antes del PR conjunto.
+- **Efecto:** todas las pantallas paginadas del sistema heredan los botones.
+- **Pruebas:** `test_filtro_de_accion_es_un_select`,
+  `test_paginacion_ofrece_primera_y_ultima`.
+
 # Decisiones del módulo 3 — Motor de SCT y portal del estudiante
 
 ## D21. Cupos, bloqueos y concurrencia (RF12, RF13)

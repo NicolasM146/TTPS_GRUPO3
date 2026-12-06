@@ -1,4 +1,5 @@
 {% extends 'usuarios/base.html' %}
+{% load static %}
 
 {% block title %}Auditoría · SCT{% endblock %}
 
@@ -7,25 +8,8 @@
 <form method="get" class="filtros auditoria-filtros" aria-label="Filtros de auditoría">
     {% for campo in formulario %}
         <div>
-            {% if campo.name == 'operacion' %}
-                <span id="etiqueta-accion" class="auditoria-etiqueta">{{ campo.label }}</span>
-                <div class="busqueda-padron__catedras">
-                    <details class="selector-multiple" data-selector-auditoria>
-                        <summary aria-labelledby="etiqueta-accion" data-resumen-accion>{% for opcion in campo %}{% if opcion.data.selected %}{{ opcion.choice_label }}{% endif %}{% endfor %}</summary>
-                        <div class="selector-multiple__opciones">
-                            {% for opcion in campo %}
-                                <label>
-                                    <input type="radio" name="{{ campo.html_name }}" value="{{ opcion.data.value|stringformat:'s' }}" {% if opcion.data.selected %}checked{% endif %}>
-                                    <span>{{ opcion.choice_label }}</span>
-                                </label>
-                            {% endfor %}
-                        </div>
-                    </details>
-                </div>
-            {% else %}
-                {{ campo.label_tag }}
-                {{ campo }}
-            {% endif %}
+            {{ campo.label_tag }}
+            {{ campo }}
             {{ campo.errors }}
         </div>
     {% endfor %}
@@ -44,7 +28,7 @@
                 <th scope="col">Rol</th>
                 <th scope="col">Acción</th>
                 <th scope="col">Entidad</th>
-                <th scope="col">Cátedra</th>
+                <th scope="col">Detalle</th>
             </tr>
         </thead>
         <tbody>
@@ -55,8 +39,51 @@
                     <td>{% if evento.actor %}{{ evento.actor.get_full_name|default:evento.actor.username }} ({{ evento.actor.username }}){% else %}Sistema{% endif %}</td>
                     <td>{{ evento.rol_actor|default:'—' }}</td>
                     <td>{{ evento.accion_descriptiva }}</td>
-                    <td>{{ evento.entidad_descriptiva }}{% if evento.entidad_id %} · {{ evento.entidad_id }}{% endif %}</td>
-                    <td>{{ evento.catedra.nombre|default:'—' }}</td>
+                    <td>{{ evento.entidad_descriptiva }}</td>
+                    <td>
+                        <button type="button" class="boton boton--secundario boton--detalle"
+                                data-detalle="detalle-{{ evento.pk }}"
+                                aria-expanded="false"
+                                aria-controls="detalle-{{ evento.pk }}">Ver detalle</button>
+                    </td>
+                </tr>
+                <tr id="detalle-{{ evento.pk }}" class="auditoria-detalle" hidden>
+                    <td colspan="7">
+                        <div class="detalle-evento__cuerpo">
+                            {% if evento.entidad_id %}
+                                <p><strong>ID Entidad:</strong> {{ evento.entidad_id }}</p>
+                            {% endif %}
+                            {% if evento.catedra %}
+                                <p><strong>Cátedra:</strong> {{ evento.catedra.nombre }}</p>
+                            {% endif %}
+                            {% if evento.cambios_antes %}
+                                <div class="detalle-evento__estados">
+                                    <div>
+                                        <h3>Estado anterior</h3>
+                                        <ul class="detalle-evento__cambios">
+                                            {% for cambio in evento.cambios_antes %}
+                                                <li><strong>{{ cambio.campo }}:</strong> {{ cambio.valor }}</li>
+                                            {% endfor %}
+                                        </ul>
+                                    </div>
+                                    <div>
+                                        <h3>Estado actual</h3>
+                                        <ul class="detalle-evento__cambios">
+                                            {% for cambio in evento.cambios_actual %}
+                                                <li><strong>{{ cambio.campo }}:</strong> {{ cambio.valor }}</li>
+                                            {% endfor %}
+                                        </ul>
+                                    </div>
+                                </div>
+                            {% else %}
+                                <p>No hay cambios.</p>
+                            {% endif %}
+                            {% if evento.justificacion %}
+                                <h3>Justificación</h3>
+                                <p>{{ evento.justificacion }}</p>
+                            {% endif %}
+                        </div>
+                    </td>
                 </tr>
             {% empty %}
                 <tr><td colspan="7">No hay eventos para los filtros seleccionados.</td></tr>
@@ -69,12 +96,5 @@
 
 {% block extra_js %}
     {{ block.super }}
-    <script>
-        const selectorAuditoria = document.querySelector('[data-selector-auditoria]');
-        selectorAuditoria.addEventListener('change', (evento) => {
-            selectorAuditoria.querySelector('[data-resumen-accion]').textContent =
-                evento.target.closest('label').textContent.trim();
-            selectorAuditoria.open = false;
-        });
-    </script>
+    <script defer src="{% static 'SCT/js/detalle-auditoria.js' %}?v=1"></script>
 {% endblock %}

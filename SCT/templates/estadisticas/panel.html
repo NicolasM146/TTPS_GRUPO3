@@ -31,7 +31,7 @@
         <span class="indicador__etiqueta">SCT solicitados</span>
         <ul class="indicador__detalle">
             <li>Activos: {{ totales.activos }}</li>
-            <li>Marcados como efectivos: {{ totales.efectivos_registrados }}</li>
+            <li>Con turno ya realizado: {{ totales.con_turno_realizado }}</li>
         </ul>
     </div>
     <div class="indicador">
@@ -48,14 +48,6 @@
         </ul>
     </div>
 </div>
-
-{% if totales.activos_vencidos %}
-    <p class="aviso" role="status">
-        Atención: {{ totales.activos_vencidos }} cambio{{ totales.activos_vencidos|pluralize }}
-        sigue{{ totales.activos_vencidos|pluralize:"n" }} activo{{ totales.activos_vencidos|pluralize }}
-        con el turno de destino ya realizado. Revisá si corresponde marcarlos como efectivos.
-    </p>
-{% endif %}
 
 <h2>Detalle por cátedra y período</h2>
 <div class="tabla-scroll" role="region" aria-label="Estadísticas por cátedra y período" tabindex="0">

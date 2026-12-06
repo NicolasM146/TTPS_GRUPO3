@@ -36,8 +36,10 @@ def panel(request):
         filas = servicio.por_cursada(datos['cursada'], datos['desde'], datos['hasta'])
         filtro_cursada = datos['cursada']
     else:
-        totales = servicio.resumen()
-        filas = servicio.por_cursada()
+        # Rango inválido u otro error de filtro: no mostrar métricas que no
+        # correspondan a lo pedido, igual que auditoría y movimientos (3.1).
+        totales = servicio.resumen_vacio()
+        filas = []
         filtro_cursada = None
     return render(request, 'estadisticas/panel.html', {
         'formulario': formulario,

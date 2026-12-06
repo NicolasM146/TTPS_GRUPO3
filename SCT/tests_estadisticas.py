@@ -104,13 +104,14 @@ class EstadisticasTests(TestCase):
     def test_resumen_calcula_las_metricas_de_rf24(self):
         totales = servicio.resumen()
         self.assertEqual(totales['solicitados'], 5)
-        self.assertEqual(totales['activos'], 2)
+        self.assertEqual(totales['activos'], 1)
         self.assertEqual(totales['efectivos_registrados'], 1)
         self.assertEqual(totales['cancelados_alumno'], 1)
         self.assertEqual(totales['cancelados_admin'], 1)
         self.assertEqual(totales['cancelados'], 2)
         self.assertEqual(totales['efectivos'], 3)
         self.assertEqual(totales['activos_vencidos'], 1)
+        self.assertEqual(totales['con_turno_realizado'], 2)
 
     def test_resumen_filtra_por_fecha_de_solicitud(self):
         desde = timezone.localdate() - timedelta(days=30)
@@ -140,12 +141,27 @@ class EstadisticasTests(TestCase):
         self.client.force_login(self.admin.usuario)
         self.assertEqual(self.client.get(url).status_code, 200)
 
-    def test_panel_muestra_metricas_y_alerta_de_activos_vencidos(self):
+    def test_panel_muestra_metricas_y_estado_derivado(self):
         self.client.force_login(self.admin.usuario)
         respuesta = self.client.get(reverse('SCT:estadisticas'))
         self.assertContains(respuesta, 'SCT efectivos')
         self.assertContains(respuesta, 'Detalle por cátedra y período')
-        self.assertContains(respuesta, 'turno de destino ya realizado')
+        self.assertContains(respuesta, 'Con turno ya realizado')
+        self.assertNotContains(respuesta, 'marcarlos como efectivos')
+
+    def test_rango_invalido_no_muestra_metricas(self):
+        """3.1: un rango desde > hasta no debe mostrar totales de todo el período."""
+        self.client.force_login(self.admin.usuario)
+        hoy = timezone.localdate()
+        respuesta = self.client.get(reverse('SCT:estadisticas'), {
+            'desde': hoy.isoformat(),
+            'hasta': (hoy - timedelta(days=1)).isoformat(),
+        })
+        self.assertTrue(respuesta.context['formulario'].errors)
+        self.assertEqual(respuesta.context['totales']['solicitados'], 0)
+        self.assertEqual(respuesta.context['totales']['efectivos'], 0)
+        self.assertEqual(respuesta.context['filas'], [])
+        self.assertContains(respuesta, 'No hay cambios transitorios para los filtros seleccionados.')
 
     def test_panel_usa_la_leyenda_de_tabla_del_modulo(self):
         self.client.force_login(self.admin.usuario)

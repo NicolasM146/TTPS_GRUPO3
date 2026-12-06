@@ -68,11 +68,11 @@ docker compose run --rm web python manage.py test SCT
 
 | RF | Descripción | Archivos | Estado | Pruebas |
 |---|---|---|---|---|
-| RF27 | Consultar auditoría con filtros por fecha, usuario, rol, acción y entidad | `views/auditoria.py`, `templates/auditoria/registro.html` | Hecho | `ConsultaAuditoriaTests` |
-| RF18 | Movimientos de un alumno con filtro de fechas | `services/movimientos.py`, `views/movimientos.py`, `templates/movimientos/alumno.html`, enlace en el padrón | Hecho con fixtures; los datos reales dependen del módulo 3 | `MovimientosTests` |
-| RF26 | Registro inmutable y cobertura de operaciones | `models/auditoria.py`, `migrations/0003_auditoria_inmutable.py`, catálogo `ACCIONES` | Infraestructura hecha; la configuración de alertas ya se audita (`RF25_configuracion`, D19); cobertura de RF10, RF12, RF13, RF19 y RF20 pendiente de los módulos 3 y 4 | `ConsultaAuditoriaTests` y pruebas de cada módulo |
-| RF24 | Estadísticas de uso por período | `services/estadisticas.py`, `views/estadisticas.py`, `templates/estadisticas/panel.html` | Hecho; el detalle agrupa por cátedra y período; los datos reales dependen del módulo 3 (estado "efectivo") | `EstadisticasTests` |
-| RF25 | Panel de alertas: cupo al límite, reubicación pendiente y solicitudes fallidas recurrentes | `models/alertas.py`, `migrations/0004_configuracionalertas_intentofallidosct.py`, `services/alertas.py`, `views/alertas.py`, `templates/alertas/panel.html`, `templates/alertas/configuracion.html` | Hecho; acordeón por bloque y configuración auditada (D19, D20); la alerta de intentos queda vacía hasta que el módulo 3 escriba `IntentoFallidoSCT` (D15) | `AlertasTests` |
+| RF27 | Consultar auditoría con filtros por fecha, usuario, rol, acción y entidad; detalle expandible por evento | `views/auditoria.py`, `templates/auditoria/registro.html`, `static/SCT/js/detalle-auditoria.js`, `templates/usuarios/paginacion.html` | Hecho: filtros nativos, "Ver detalle" con estado anterior/actual y justificación, paginación con Primera/Última (D30, D31) | `ConsultaAuditoriaTests` (9) |
+| RF18 | Movimientos de un alumno con filtro de fechas | `services/movimientos.py`, `views/movimientos.py`, `templates/movimientos/alumno.html`, enlace en el padrón | Hecho con fixtures; muestra el estado derivado (D23, D28) y los datos reales dependen del módulo 3 | `MovimientosTests` (9) |
+| RF26 | Registro inmutable y cobertura de operaciones | `models/auditoria.py`, `migrations/0003_auditoria_inmutable.py`, catálogo `ACCIONES` | Infraestructura hecha; catálogo ampliado con códigos de los módulos 1 y 2 (D25) y configuración de alertas auditada (D19); cobertura de RF10, RF12, RF13, RF19 y RF20 pendiente de los módulos 3 y 4 | `ConsultaAuditoriaTests` y pruebas de cada módulo |
+| RF24 | Estadísticas de uso por período | `services/estadisticas.py`, `views/estadisticas.py`, `templates/estadisticas/panel.html` | Hecho; `activos` sólo vigentes, señales `con_turno_realizado`/`activos_vencidos` (D26) y rango inválido sin métricas (D27); el detalle agrupa por cátedra y período | `EstadisticasTests` (8) |
+| RF25 | Panel de alertas: cupo al límite, reubicación pendiente y solicitudes fallidas recurrentes | `models/alertas.py`, `migrations/0004_configuracionalertas_intentofallidosct.py`, `services/alertas.py`, `views/alertas.py`, `templates/alertas/panel.html`, `templates/alertas/configuracion.html` | Hecho; acordeón por bloque, comisiones afectadas en la alerta de cupo (D29) y configuración auditada (D19, D20); la alerta de intentos queda vacía hasta que el módulo 3 escriba `IntentoFallidoSCT` (D15) | `AlertasTests` (17) |
 
 ## Dependencias abiertas del módulo 5
 
@@ -80,8 +80,20 @@ docker compose run --rm web python manage.py test SCT
 |---|---|---|
 | Módulo 3 | Escribir `IntentoFallidoSCT` en cada rechazo, fuera de la transacción que se revierte | D15 |
 | Módulo 3 | Activar `reubicacion_pendiente` solo cuando no hay lugar en el origen | D16 |
-| Módulo 3 | Asignar `efectivo` o confirmar que no se usará; el panel ya informa la señal de activos con turno realizado | D17 |
+| Módulo 3 | Asignar `efectivo` o confirmar que no se usará; el panel ya separa `activos` vigentes de `activos_vencidos` y de `con_turno_realizado` | D17, D26 |
 | Módulo 3/4 | Eventos RF10, RF12, RF13, RF19 y RF20 en `registrar()` | D9, D10 |
+| Módulos 1 y 4 | Revisar los botones Primera/Última en el template de paginación compartido | D31 |
+
+## Cómo verificar
+
+```sh
+docker compose run --rm web python manage.py test SCT.tests_movimientos SCT.tests_alertas SCT.tests_estadisticas SCT.tests_auditoria
+docker compose run --rm web python manage.py check
+docker compose run --rm web python manage.py makemigrations --check --dry-run
+```
+
+Resultado al cerrar esta etapa: **43/43 pruebas OK**, `check` sin observaciones y
+sin migraciones pendientes.
 
 # Trazabilidad — Módulo 3 (Motor de SCT y portal del estudiante)
 

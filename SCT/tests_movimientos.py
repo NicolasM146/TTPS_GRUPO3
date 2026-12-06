@@ -1,4 +1,4 @@
-﻿"""Pruebas de movimientos de cambios transitorios por alumno (RF18)."""
+"""Pruebas de movimientos de cambios transitorios por alumno (RF18)."""
 from datetime import timedelta
 
 from django.contrib.auth import get_user_model

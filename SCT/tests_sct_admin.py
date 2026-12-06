@@ -1,4 +1,4 @@
-﻿"""Pruebas de las operaciones administrativas sobre SCT: RF10, RF19 y RF20."""
+"""Pruebas de las operaciones administrativas sobre SCT: RF10, RF19 y RF20."""
 from datetime import timedelta
 
 from django.core.exceptions import PermissionDenied, ValidationError

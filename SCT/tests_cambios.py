@@ -1,4 +1,4 @@
-﻿"""Pruebas del motor de SCT del estudiante: RF12, RF13 y RF14."""
+"""Pruebas del motor de SCT del estudiante: RF12, RF13 y RF14."""
 from datetime import timedelta
 
 from django.contrib.messages import get_messages

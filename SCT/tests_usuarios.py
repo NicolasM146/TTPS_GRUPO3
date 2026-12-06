@@ -1,4 +1,4 @@
-﻿"""Casos de acceso, privacidad, importación, permisos y bajas del módulo 1."""
+"""Casos de acceso, privacidad, importación, permisos y bajas del módulo 1."""
 import hashlib
 import re
 from datetime import timedelta

@@ -1,4 +1,4 @@
-﻿"""Pruebas del panel de alertas del sistema (RF25)."""
+"""Pruebas del panel de alertas del sistema (RF25)."""
 from datetime import timedelta
 
 from django.contrib.auth import get_user_model

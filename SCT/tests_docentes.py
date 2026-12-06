@@ -1,4 +1,4 @@
-﻿"""Pruebas del módulo docente: asignaciones (RF22), consulta (RF15) y listado CSV (RF16)."""
+"""Pruebas del módulo docente: asignaciones (RF22), consulta (RF15) y listado CSV (RF16)."""
 import csv
 import io
 from datetime import timedelta

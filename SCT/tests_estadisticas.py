@@ -1,4 +1,4 @@
-﻿"""Pruebas del panel de estadísticas de uso del sistema (RF24)."""
+"""Pruebas del panel de estadísticas de uso del sistema (RF24)."""
 from datetime import timedelta
 
 from django.contrib.auth import get_user_model

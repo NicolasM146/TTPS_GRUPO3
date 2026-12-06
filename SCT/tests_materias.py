@@ -1,4 +1,4 @@
-﻿from django.contrib.auth import get_user_model
+from django.contrib.auth import get_user_model
 from django.test import TestCase
 from django.urls import reverse
 
@@ -105,3 +105,181 @@ class MateriasTests(TestCase):
         self.assertTrue(
             EventoAuditoria.objects.filter(operacion="eliminar_catedra", entidad_id=cat2_id).exists()
         )
+
+
+class DetalleMateriaTests(TestCase):
+    """RF09: detalle de materia y gestión de actividades."""
+
+    def setUp(self):
+        from datetime import date, timedelta
+        from django.utils import timezone
+        from SCT.models import TipoActividad
+
+        User = get_user_model()
+        self.admin = User.objects.create_user("adm9", "adm9@example.com", "Clave123!")
+        PerfilUsuario.objects.create(usuario=self.admin, rol=PerfilUsuario.Rol.ADMIN, correo="adm9@example.com")
+        self.doc = User.objects.create_user("doc9", "doc9@example.com", "Clave123!")
+        self.p_doc = PerfilUsuario.objects.create(usuario=self.doc, rol=PerfilUsuario.Rol.DOCENTE, correo="doc9@example.com")
+        self.otro_doc = User.objects.create_user("doc9b", "doc9b@example.com", "Clave123!")
+        self.p_otro = PerfilUsuario.objects.create(usuario=self.otro_doc, rol=PerfilUsuario.Rol.DOCENTE, correo="doc9b@example.com")
+        self.alu = User.objects.create_user("alu9", "alu9@example.com", "Clave123!")
+        PerfilUsuario.objects.create(usuario=self.alu, rol=PerfilUsuario.Rol.ALUMNO, correo="alu9@example.com", legajo="99009/1")
+
+        self.cat = Catedra.objects.create(
+            nombre="Fisiología", codigo="F9", anticipacion_minutos=60, dias_apertura=7, limite_sct_por_defecto=5,
+        )
+        self.cat_ajena = Catedra.objects.create(
+            nombre="Histología", codigo="H9", anticipacion_minutos=60, dias_apertura=7, limite_sct_por_defecto=5,
+        )
+        MembresiaDocente.objects.create(docente=self.p_doc, catedra=self.cat)
+        MembresiaDocente.objects.create(docente=self.p_otro, catedra=self.cat_ajena)
+        self.cursada = Cursada.objects.create(catedra=self.cat, periodo="2026")
+        self.comision = Comision.objects.create(cursada=self.cursada, numero=1)
+        hoy = date.today()
+        from SCT.models import Unidad
+        self.unidad = Unidad.objects.create(
+            cursada=self.cursada, numero=1, fecha_inicio=hoy, fecha_fin=hoy + timedelta(days=60),
+        )
+        self.tipo = TipoActividad.objects.create(nombre="TP9")
+        self.inicio = timezone.localtime(timezone.now() + timedelta(days=10)).replace(hour=10, minute=0, second=0, microsecond=0)
+
+    def test_detalle_permisos_y_alcance(self):
+        url = reverse("SCT:materia_detalle", args=[self.cat.pk])
+        self.client.force_login(self.alu)
+        self.assertEqual(self.client.get(url).status_code, 302)
+        self.client.force_login(self.otro_doc)
+        self.assertEqual(self.client.get(url).status_code, 404)
+        self.client.force_login(self.doc)
+        r = self.client.get(url)
+        self.assertEqual(r.status_code, 200)
+        self.assertContains(r, "Cursada 2026")
+        self.assertNotContains(r, "Nueva cursada")
+        self.client.force_login(self.admin)
+        self.assertContains(self.client.get(url), "Nueva cursada")
+
+    def test_rf91_registrar_actividad_y_turno_con_auditoria(self):
+        from SCT.models import Actividad, Turno
+        self.client.force_login(self.doc)
+        r = self.client.post(reverse("SCT:materia_recurso_nuevo", args=[self.cat.pk, "actividades"]), {
+            "unidad": self.unidad.pk, "tipo": self.tipo.pk, "nombre": "TP 1",
+        })
+        actividad = Actividad.objects.get(nombre="TP 1")
+        self.assertRedirects(r, reverse("SCT:materia_detalle", args=[self.cat.pk]) + f"#actividad-{actividad.pk}", fetch_redirect_response=False)
+        self.assertTrue(EventoAuditoria.objects.filter(operacion="alta_academica", entidad_id=actividad.pk, entidad="actividad").exists())
+
+        r = self.client.post(reverse("SCT:materia_recurso_nuevo", args=[self.cat.pk, "turnos"]), {
+            "actividad": actividad.pk,
+            "inicio": self.inicio.strftime("%Y-%m-%dT%H:%M"),
+            "fin": (self.inicio.replace(hour=12)).strftime("%Y-%m-%dT%H:%M"),
+            "aula": "Aula 1", "capacidad": 30, "comisiones": [self.comision.pk],
+        })
+        self.assertRedirects(r, reverse("SCT:materia_detalle", args=[self.cat.pk]) + f"#actividad-{actividad.pk}", fetch_redirect_response=False)
+        self.assertEqual(Turno.objects.filter(actividad=actividad).count(), 1)
+
+    def test_rf93_modificar_actividad(self):
+        from SCT.models import Actividad
+        actividad = Actividad.objects.create(unidad=self.unidad, tipo=self.tipo, nombre="TP viejo")
+        self.client.force_login(self.doc)
+        r = self.client.post(
+            reverse("SCT:materia_recurso_editar", args=[self.cat.pk, "actividades", actividad.pk]),
+            {"unidad": self.unidad.pk, "tipo": self.tipo.pk, "nombre": "TP nuevo"},
+        )
+        self.assertRedirects(r, reverse("SCT:materia_detalle", args=[self.cat.pk]) + f"#actividad-{actividad.pk}", fetch_redirect_response=False)
+        actividad.refresh_from_db()
+        self.assertEqual(actividad.nombre, "TP nuevo")
+        self.assertTrue(EventoAuditoria.objects.filter(operacion="edicion_academica", entidad_id=actividad.pk).exists())
+
+    def test_rf92_eliminar_actividad_baja_logica(self):
+        from SCT.models import Actividad
+        actividad = Actividad.objects.create(unidad=self.unidad, tipo=self.tipo, nombre="TP borrar")
+        url = reverse("SCT:materia_actividad_eliminar", args=[self.cat.pk, actividad.pk])
+        self.client.force_login(self.otro_doc)
+        self.assertEqual(self.client.post(url).status_code, 404)
+        self.client.force_login(self.doc)
+        self.assertRedirects(self.client.post(url), reverse("SCT:materia_detalle", args=[self.cat.pk]) + f"#unidad-{self.unidad.pk}", fetch_redirect_response=False)
+        actividad.refresh_from_db()
+        self.assertEqual(actividad.estado, "cancelado")
+        self.assertTrue(EventoAuditoria.objects.filter(operacion="baja_actividad", entidad_id=actividad.pk).exists())
+
+    def test_docente_no_gestiona_cursadas_ni_comisiones(self):
+        self.client.force_login(self.doc)
+        for recurso in ("cursadas", "comisiones"):
+            r = self.client.get(reverse("SCT:materia_recurso_nuevo", args=[self.cat.pk, recurso]))
+            self.assertEqual(r.status_code, 302)
+        self.client.force_login(self.admin)
+        r = self.client.post(reverse("SCT:materia_recurso_nuevo", args=[self.cat.pk, "comisiones"]), {
+            "cursada": self.cursada.pk, "numero": 2,
+        })
+        self.assertRedirects(r, reverse("SCT:materia_detalle", args=[self.cat.pk]) + f"#cursada-{self.cursada.pk}", fetch_redirect_response=False)
+        self.assertTrue(Comision.objects.filter(cursada=self.cursada, numero=2).exists())
+
+    def test_recurso_invalido_y_materia_ajena(self):
+        self.client.force_login(self.admin)
+        self.assertEqual(
+            self.client.get(reverse("SCT:materia_recurso_nuevo", args=[self.cat.pk, "usuarios"])).status_code, 404,
+        )
+        otra = Cursada.objects.create(catedra=self.cat_ajena, periodo="2026")
+        self.assertEqual(
+            self.client.get(reverse("SCT:materia_recurso_editar", args=[self.cat.pk, "cursadas", otra.pk])).status_code, 404,
+        )
+
+    def test_formularios_no_piden_elegir_la_materia_ni_el_padre(self):
+        from SCT.models import Actividad
+        actividad = Actividad.objects.create(unidad=self.unidad, tipo=self.tipo, nombre="TP ctx")
+        self.client.force_login(self.admin)
+
+        r = self.client.get(reverse("SCT:materia_recurso_nuevo", args=[self.cat.pk, "cursadas"]))
+        self.assertNotContains(r, '<select name="catedra"')
+        self.assertContains(r, 'name="catedra"')
+        self.assertContains(r, 'type="hidden"')
+
+        r = self.client.get(
+            reverse("SCT:materia_recurso_nuevo", args=[self.cat.pk, "turnos"]) + f"?actividad={actividad.pk}",
+        )
+        self.assertNotContains(r, '<select name="actividad"')
+        self.assertContains(r, "TP ctx")
+
+        # Con una sola cursada, comisiones y unidades la toman sola.
+        for recurso in ("comisiones", "unidades"):
+            r = self.client.get(reverse("SCT:materia_recurso_nuevo", args=[self.cat.pk, recurso]))
+            self.assertNotContains(r, '<select name="cursada"')
+
+        # Editar tampoco permite cambiar el padre.
+        r = self.client.get(
+            reverse("SCT:materia_recurso_editar", args=[self.cat.pk, "actividades", actividad.pk]),
+        )
+        self.assertNotContains(r, '<select name="unidad"')
+
+    def test_crear_cursada_en_la_materia_actual_sin_elegirla(self):
+        self.client.force_login(self.admin)
+        r = self.client.post(
+            reverse("SCT:materia_recurso_nuevo", args=[self.cat.pk, "cursadas"]), {"periodo": "2027"},
+        )
+        nueva = Cursada.objects.get(catedra=self.cat, periodo="2027")
+        self.assertRedirects(
+            r, reverse("SCT:materia_detalle", args=[self.cat.pk]) + f"#cursada-{nueva.pk}",
+            fetch_redirect_response=False,
+        )
+        # Aunque se intente forzar otra materia, el campo se ignora.
+        self.client.post(
+            reverse("SCT:materia_recurso_nuevo", args=[self.cat.pk, "cursadas"]),
+            {"periodo": "2028", "catedra": self.cat_ajena.pk},
+        )
+        self.assertTrue(Cursada.objects.filter(catedra=self.cat, periodo="2028").exists())
+        self.assertFalse(Cursada.objects.filter(catedra=self.cat_ajena, periodo="2028").exists())
+
+    def test_volver_conserva_la_posicion_con_ancla(self):
+        from SCT.models import Actividad
+        actividad = Actividad.objects.create(unidad=self.unidad, tipo=self.tipo, nombre="TP ancla")
+        detalle = reverse("SCT:materia_detalle", args=[self.cat.pk])
+        self.client.force_login(self.doc)
+        self.assertContains(self.client.get(detalle), f'id="actividad-{actividad.pk}"')
+        self.assertContains(self.client.get(detalle), f'id="unidad-{self.unidad.pk}"')
+
+        url_editar = reverse("SCT:materia_recurso_editar", args=[self.cat.pk, "actividades", actividad.pk])
+        self.assertContains(self.client.get(url_editar), f'href="{detalle}#actividad-{actividad.pk}"')
+        r = self.client.post(url_editar, {"unidad": self.unidad.pk, "tipo": self.tipo.pk, "nombre": "TP ancla 2"})
+        self.assertRedirects(r, f"{detalle}#actividad-{actividad.pk}", fetch_redirect_response=False)
+
+        url_nueva = reverse("SCT:materia_recurso_nuevo", args=[self.cat.pk, "actividades"]) + f"?unidad={self.unidad.pk}"
+        self.assertContains(self.client.get(url_nueva), f'href="{detalle}#unidad-{self.unidad.pk}"')

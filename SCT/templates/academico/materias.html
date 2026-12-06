@@ -43,6 +43,7 @@
                     <td>{{ catedra.dias_apertura|default:"—" }}</td>
                     <td>{{ catedra.limite_sct_por_defecto|default:"—" }}</td>
                     <td>
+                        <a class="boton boton--primario" href="{% url 'SCT:materia_detalle' catedra.pk %}">Ver</a>
                         <a class="boton boton--secundario" href="{% url 'SCT:editar_materia' catedra.pk %}">Editar</a>
                         {% if es_admin %}
                             <a class="boton boton--peligro" href="{% url 'SCT:eliminar_materia' catedra.pk %}">Eliminar</a>

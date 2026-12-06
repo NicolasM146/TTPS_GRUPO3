@@ -1,21 +1,30 @@
-<li>
-    {% if not fila.turno.es_recuperacion %}
-        <strong>
-            {% if fila.comisiones %}
+<li class="turno-alternativo{% if fila.turno.es_recuperacion %} turno-alternativo--recuperacion{% endif %}">
+    <div class="turno-alternativo__cabecera">
+        <strong class="turno-alternativo__grupo">
+            {% if fila.turno.es_recuperacion %}
+                Recuperación
+            {% elif fila.comisiones %}
                 {% if fila.comisiones|length == 1 %}Comisión{% else %}Comisiones{% endif %} {{ fila.comisiones|join:", " }}
             {% else %}
                 Turno alternativo
             {% endif %}
         </strong>
-    {% endif %}
+        <span class="turno-estado {% if fila.habilitado %}turno-estado--disponible{% elif fila.disponibles %}turno-estado--restringido{% else %}turno-estado--bloqueado{% endif %}">{{ fila.estado }}</span>
+    </div>
     {% include 'cronograma/horario_turno.html' with turno=fila.turno only %}
-    <p>{{ fila.estado }}{% if fila.disponibles %} · {{ fila.disponibles }} cupo{{ fila.disponibles|pluralize }} SCT{% endif %}</p>
-    {% if fila.habilitado and not demo %}
-        <form method="post" action="{% url 'SCT:solicitar_cambio' %}">
-            {% csrf_token %}
-            <input type="hidden" name="turno" value="{{ fila.turno.pk }}">
-            <input type="hidden" name="cursada" value="{{ cursada }}">
-            <button class="boton boton--primario" type="submit">Solicitar cambio</button>
-        </form>
-    {% endif %}
+    <div class="turno-alternativo__pie">
+        {% if fila.disponibles %}
+            <span class="turno-cupo">{{ fila.disponibles }} cupo{{ fila.disponibles|pluralize }} SCT disponible{{ fila.disponibles|pluralize }}</span>
+        {% else %}
+            <span class="turno-cupo turno-cupo--vacio">Sin cupos SCT</span>
+        {% endif %}
+        {% if fila.habilitado and not demo %}
+            <form method="post" action="{% url 'SCT:solicitar_cambio' %}">
+                {% csrf_token %}
+                <input type="hidden" name="turno" value="{{ fila.turno.pk }}">
+                <input type="hidden" name="cursada" value="{{ cursada }}">
+                <button class="boton boton--primario" type="submit">Solicitar cambio</button>
+            </form>
+        {% endif %}
+    </div>
 </li>

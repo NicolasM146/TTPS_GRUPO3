@@ -194,7 +194,105 @@ td a { display: inline-block; margin: 0 12px 8px 0; }
 .campo-alerta--interruptor .helptext,
 .campo-alerta--interruptor .errorlist { grid-column: 1 / -1; }
 
+.turnos-filtros-barra { display: flex; align-items: flex-end; justify-content: space-between; gap: 20px; margin: 0 0 24px; }
+.turnos-filtros-barra .usuarios-busqueda { flex: 1 1 auto; max-width: none; align-items: flex-end; flex-wrap: wrap; }
+.turnos-filtros-barra .usuarios-busqueda > div { margin-bottom: 0; }
+.turnos-filtros-barra .usuarios-busqueda > .boton { align-self: flex-end; }
+.turno-detalle-acciones { justify-content: flex-start; gap: 12px; margin-top: 0; }
+.turnos-crear-accion__boton { display: inline-flex; flex: 0 0 auto; min-width: 160px; min-height: 60px; padding: 14px 30px; font-size: 19px; }
+.turnos-crear-selector { align-items: end; }
+.turnos-crear-selector > div { flex: 1 1 260px; max-width: 320px; margin: 0; }
+.turnos-crear-selector select { box-sizing: border-box; width: 100%; }
+.turnos-opciones-creacion { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 12px; max-width: 900px; margin-top: 28px; }
+.turnos-opciones-creacion h2 { grid-column: 1 / -1; }
+.turnos-opciones-creacion .boton { justify-content: center; min-height: 52px; }
+#id_comisiones.selector-comisiones { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 4px 12px; max-height: 260px; overflow-y: auto; margin: 8px 0 0; padding: 10px; list-style: none; border: 1px solid #c1cfcc; border-radius: 6px; background: #fff; }
+#id_comisiones.selector-comisiones li { min-width: 0; }
+#id_comisiones.selector-comisiones label { display: flex; align-items: center; gap: 10px; min-height: 42px; margin: 0; padding: 6px 8px; border-radius: 4px; font-weight: 500; cursor: pointer; }
+#id_comisiones.selector-comisiones label:hover { background: #eef7f2; }
+#id_comisiones.selector-comisiones input[type="checkbox"] { flex: 0 0 20px; width: 20px; min-width: 20px; height: 20px; min-height: 20px; margin: 0; padding: 0; }
+.selector-asignacion { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 4px 12px; max-height: 260px; overflow-y: auto; margin: 8px 0 0; padding: 10px; list-style: none; border: 1px solid #c1cfcc; border-radius: 6px; background: #fff; }
+.selector-asignacion li { min-width: 0; }
+.selector-asignacion label { display: flex; align-items: center; gap: 10px; min-height: 42px; margin: 0; padding: 6px 8px; border-radius: 4px; font-weight: 500; cursor: pointer; }
+.selector-asignacion label:hover { background: #eef7f2; }
+.selector-asignacion input[type="checkbox"] { flex: 0 0 20px; width: 20px; min-width: 20px; height: 20px; min-height: 20px; margin: 0; padding: 0; }
+.turno-horario { margin: 0 0 20px; padding: 14px 16px 2px; border: 1px solid #c1cfcc; border-radius: 8px; }
+.turno-horario legend { padding: 0 6px; font-weight: 700; }
+.turno-horario__campos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.turno-horario__campos > div { min-width: 0; margin-bottom: 14px; }
+
+/* Detalle de materia: cronograma legible. */
+.materia-encabezado { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px 24px; margin: 0 0 24px; }
+.materia-encabezado__identidad { min-width: 0; }
+.materia-encabezado__codigo { display: inline-flex; align-items: center; min-height: 26px; padding: 2px 10px; border: 1px solid #c5d9d1; border-radius: 999px; background: #edf5f1; color: #24564c; font-size: 13px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
+.materia-encabezado h1 { margin: 8px 0 0; }
+.materia-encabezado__acciones { display: flex; flex-wrap: wrap; gap: 12px; }
+
+.materia-resumen { margin: 0 0 32px; }
+.materia-resumen .indicadores { margin: 0; }
+.materia-resumen .indicador { padding: 16px 18px; }
+.materia-resumen .indicador__valor { font-size: 26px; }
+
+.materia-seccion__cabecera { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px; margin: 0 0 16px; }
+.materia-seccion__cabecera h2 { margin: 0; }
+
+.cursada { margin: 0 0 28px; padding: 20px; border: 1px solid #dbe7e2; border-radius: 12px; background: #fff; box-shadow: 0 8px 24px rgb(22 67 58 / 4%); }
+.cursada:last-child { margin-bottom: 0; }
+.cursada__cabecera { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px; padding-bottom: 16px; border-bottom: 1px solid #e4ede9; }
+.cursada__cabecera h3 { margin: 0; color: #153f3a; font-size: 22px; }
+.cursada__acciones { display: flex; flex-wrap: wrap; gap: 8px; }
+.cursada__acciones .boton { min-height: 40px; padding: 8px 14px; }
+.cursada__comisiones, .cursada__unidades { margin-top: 20px; }
+.cursada__comisiones > h4, .cursada__unidades > h4 { margin: 0 0 12px; color: #40564e; font-size: 13px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+
+.lista-comisiones { display: flex; flex-wrap: wrap; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.comision-chip { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border: 1px solid #dbe7e2; border-radius: 8px; background: #f7fbf9; }
+.comision-chip__numero { color: #153f3a; font-weight: 700; }
+.comision-chip__alumnos { color: #5a6f68; font-size: 14px; }
+.comision-chip__editar { font-size: 14px; font-weight: 600; }
+
+.unidad { margin: 0 0 16px; padding: 16px; border: 1px solid #e4ede9; border-radius: 10px; background: #fbfdfc; }
+.unidad:last-child { margin-bottom: 0; }
+.unidad__cabecera { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 16px; margin: 0 0 12px; }
+.unidad__cabecera h5 { margin: 0; color: #153f3a; font-size: 17px; }
+.unidad__fechas { color: #5a6f68; font-size: 14px; }
+.unidad__editar { margin-left: auto; min-height: 36px; padding: 6px 12px; font-size: 14px; }
+
+.actividad { padding: 14px 0; border-top: 1px solid #e4ede9; }
+.unidad__cabecera + .actividad { border-top: 0; padding-top: 4px; }
+.actividad__cabecera { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin: 0 0 10px; }
+.actividad__identidad { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; min-width: 0; }
+.actividad__identidad h6 { margin: 0; color: #153f3a; font-size: 16px; }
+.etiqueta-tipo { display: inline-flex; align-items: center; min-height: 24px; padding: 2px 9px; border-radius: 999px; background: #e8f1f5; color: #31606e; font-size: 13px; font-weight: 600; }
+.actividad__acciones { display: flex; flex-wrap: wrap; gap: 8px; }
+.actividad__acciones .boton { min-height: 36px; padding: 6px 12px; font-size: 14px; }
+
+.nivel--ok { background: #e0f1e9; color: #23634f; }
+.lista-turnos-materia { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.turno-fila { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding: 8px 12px; border: 1px solid #e4ede9; border-radius: 8px; background: #fff; }
+.turno-fila--recuperacion { border-color: #f0e2c0; background: #fdf7ea; }
+.turno-fila__horario { color: #204b46; font-weight: 600; }
+.turno-fila__detalle { color: #5a6f68; font-size: 14px; }
+.turno-fila__editar { margin-left: auto; font-size: 14px; font-weight: 600; }
+.estado-vacio { margin: 0; padding: 10px 12px; color: #5a6f68; font-size: 14px; }
+
+@media (max-width: 700px) {
+    .materia-encabezado { align-items: flex-start; }
+    .materia-encabezado__acciones { width: 100%; }
+    .cursada { padding: 16px; }
+    .cursada__cabecera { align-items: flex-start; }
+    .cursada__acciones { width: 100%; }
+    .unidad__editar { margin-left: 0; }
+    .turno-fila__editar { margin-left: 0; }
+}
+
 @media (max-width: 640px) {
+    .turnos-filtros-barra { align-items: stretch; flex-wrap: wrap; }
+    .turnos-filtros-barra .usuarios-busqueda { flex-basis: 100%; }
+    .turnos-crear-accion__boton { align-self: flex-end; }
+    .turno-horario__campos { grid-template-columns: minmax(0, 1fr); gap: 0; }
+    .turnos-opciones-creacion { grid-template-columns: minmax(0, 1fr); }
+    .turnos-opciones-creacion h2 { grid-column: 1; }
     .gestion .tabla-scroll--mis-cambios {
         overflow: visible;
         border: 0;
@@ -260,4 +358,32 @@ td a { display: inline-block; margin: 0 12px 8px 0; }
     .gestion .tabla-mis-cambios--activos td[data-label="Acciones"] .boton {
         margin: 2px 6px 2px 0;
     }
+}
+
+/* Portal del estudiante: cambios y comprobante. */
+.estado-vacio { margin: 0; padding: 14px 16px; color: #5a6f68; font-size: 14px; }
+.seccion-cambios { margin: 0 0 36px; }
+.seccion-cambios .encabezado-panel { margin-bottom: 16px; }
+.contador { display: inline-flex; align-items: center; justify-content: center; min-width: 34px; min-height: 28px; padding: 2px 10px; border-radius: 999px; background: #e0f1e9; color: #23634f; font-weight: 700; }
+.cambios-activos { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 16px; }
+.cambio-activo { padding: 18px 20px; border: 1px solid #dbe7e2; border-left: 4px solid #14766a; border-radius: 10px; background: #fff; box-shadow: 0 8px 24px rgb(22 67 58 / 4%); }
+.cambio-activo__cabecera { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; }
+.cambio-activo__cabecera h3 { margin: 0; color: #153f3a; font-size: 18px; }
+.cambio-activo__meta { margin: 4px 0 14px; color: #5a6f68; font-size: 14px; }
+.cambio-activo__datos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 18px; margin: 0 0 16px; }
+.cambio-activo__datos > div { min-width: 0; }
+.cambio-activo__datos dt { color: #5a6f68; font-size: 12px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
+.cambio-activo__datos dd { margin: 2px 0 0; color: #153f3a; }
+.cambio-activo__acciones { display: flex; flex-wrap: wrap; gap: 10px; }
+.estado-cambio { font-weight: 600; }
+.comprobante { padding: 24px; border: 1px solid #dbe7e2; border-radius: 12px; background: #fff; box-shadow: 0 8px 24px rgb(22 67 58 / 4%); }
+.comprobante > p:first-child { margin-top: 0; font-size: 18px; }
+.comprobante dl { display: grid; grid-template-columns: max-content 1fr; gap: 10px 24px; margin: 18px 0; }
+.comprobante dt { color: #5a6f68; font-weight: 700; }
+.comprobante dd { margin: 0; color: #153f3a; }
+@media (max-width: 640px) {
+    .cambio-activo__datos { grid-template-columns: minmax(0, 1fr); }
+    .comprobante { padding: 18px; }
+    .comprobante dl { grid-template-columns: minmax(0, 1fr); gap: 2px 0; }
+    .comprobante dt { margin-top: 12px; }
 }

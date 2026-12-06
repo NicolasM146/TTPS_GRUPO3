@@ -3,128 +3,138 @@
 {% block title %}{{ catedra.nombre }} · SCT{% endblock %}
 
 {% block gestion %}
-<h1>{{ catedra.nombre }}</h1>
-<div class="formulario-acciones">
-    <a class="boton boton--secundario" href="{% url 'SCT:materias' %}">Volver a materias</a>
-    <a class="boton boton--primario" href="{% url 'SCT:editar_materia' catedra.pk %}">Editar datos</a>
-</div>
+<header class="materia-encabezado">
+    <div class="materia-encabezado__identidad">
+        <span class="materia-encabezado__codigo">{{ catedra.codigo }}</span>
+        <h1>{{ catedra.nombre }}</h1>
+    </div>
+    <div class="materia-encabezado__acciones">
+        <a class="boton boton--secundario" href="{% url 'SCT:materias' %}">Volver a cátedras</a>
+        <a class="boton boton--primario" href="{% url 'SCT:editar_materia' catedra.pk %}">Editar datos</a>
+    </div>
+</header>
 
-<section aria-labelledby="datos-materia">
-    <h2 id="datos-materia">Datos de la materia</h2>
-    <dl>
-        <dt>Código</dt><dd>{{ catedra.codigo }}</dd>
-        <dt>Alumnos activos</dt><dd>{{ alumnos_activos }}</dd>
-        <dt>Anticipación mínima (min)</dt><dd>{{ catedra.anticipacion_minutos|default:"—" }}</dd>
-        <dt>Apertura (días antes de la unidad)</dt><dd>{{ catedra.dias_apertura|default:"—" }}</dd>
-        <dt>Cupo SCT por defecto</dt><dd>{{ catedra.limite_sct_por_defecto|default:"—" }}</dd>
-    </dl>
+<section class="materia-resumen" aria-labelledby="datos-materia">
+    <h2 class="solo-lectores" id="datos-materia">Datos de la cátedra</h2>
+    <div class="indicadores">
+        <div class="indicador">
+            <span class="indicador__valor">{{ alumnos_activos }}</span>
+            <span class="indicador__etiqueta">Alumnos activos</span>
+        </div>
+        <div class="indicador">
+            <span class="indicador__valor">{{ catedra.anticipacion_minutos|default:"—" }}</span>
+            <span class="indicador__etiqueta">Minutos de anticipación mínima</span>
+        </div>
+        <div class="indicador">
+            <span class="indicador__valor">{{ catedra.dias_apertura|default:"—" }}</span>
+            <span class="indicador__etiqueta">Días de apertura antes de la unidad</span>
+        </div>
+        <div class="indicador">
+            <span class="indicador__valor">{{ catedra.limite_sct_por_defecto|default:"—" }}</span>
+            <span class="indicador__etiqueta">Cupo SCT por defecto</span>
+        </div>
+    </div>
 </section>
 
-<section aria-labelledby="cronograma-materia">
-    <h2 id="cronograma-materia">Cronograma</h2>
-    {% if es_admin %}
-        <p><a class="boton boton--primario" href="{% url 'SCT:materia_recurso_nuevo' catedra.pk 'cursadas' %}">Nueva cursada</a></p>
-    {% endif %}
+<section class="materia-cronograma" aria-labelledby="cronograma-materia">
+    <div class="materia-seccion__cabecera">
+        <h2 id="cronograma-materia">Cronograma</h2>
+        {% if es_admin %}
+            <a class="boton boton--primario" href="{% url 'SCT:materia_recurso_nuevo' catedra.pk 'cursadas' %}">Nueva cursada</a>
+        {% endif %}
+    </div>
 
     {% for cursada in estructura %}
-        <article id="cursada-{{ cursada.obj.pk }}">
-            <h3>Cursada {{ cursada.obj.periodo }}</h3>
-
-            <h4>Comisiones</h4>
-            {% if es_admin %}
-                <p><a class="boton boton--secundario" href="{% url 'SCT:materia_recurso_nuevo' catedra.pk 'comisiones' %}?cursada={{ cursada.obj.pk }}">Nueva comisión</a></p>
-            {% endif %}
-            <div class="tabla-scroll" role="region" aria-label="Comisiones de {{ cursada.obj.periodo }}" tabindex="0">
-                <table>
-                    <thead><tr><th scope="col">Comisión</th><th scope="col">Alumnos activos</th>{% if es_admin %}<th scope="col">Acciones</th>{% endif %}</tr></thead>
-                    <tbody>
-                        {% for c in cursada.comisiones %}
-                            <tr>
-                                <td>Comisión {{ c.obj.numero }}</td>
-                                <td>{{ c.alumnos }}</td>
-                                {% if es_admin %}<td><a class="boton boton--secundario" href="{% url 'SCT:materia_recurso_editar' catedra.pk 'comisiones' c.obj.pk %}">Editar</a></td>{% endif %}
-                            </tr>
-                        {% empty %}
-                            <tr><td colspan="3">Sin comisiones.</td></tr>
-                        {% endfor %}
-                    </tbody>
-                </table>
+        <article class="cursada" id="cursada-{{ cursada.obj.pk }}">
+            <div class="cursada__cabecera">
+                <h3>Cursada {{ cursada.obj.periodo }}</h3>
+                <div class="cursada__acciones">
+                    {% if es_admin %}
+                        <a class="boton boton--secundario" href="{% url 'SCT:materia_recurso_nuevo' catedra.pk 'comisiones' %}?cursada={{ cursada.obj.pk }}">Nueva comisión</a>
+                    {% endif %}
+                    <a class="boton boton--secundario" href="{% url 'SCT:materia_recurso_nuevo' catedra.pk 'unidades' %}?cursada={{ cursada.obj.pk }}">Nueva unidad</a>
+                </div>
             </div>
 
-            <h4>Unidades y actividades</h4>
-            <p><a class="boton boton--secundario" href="{% url 'SCT:materia_recurso_nuevo' catedra.pk 'unidades' %}?cursada={{ cursada.obj.pk }}">Nueva unidad</a></p>
-            {% for unidad in cursada.unidades %}
-                <h5 id="unidad-{{ unidad.obj.pk }}">
-                    Unidad {{ unidad.obj.numero }}
-                    <small>({{ unidad.obj.fecha_inicio|date:"d/m/Y" }} al {{ unidad.obj.fecha_fin|date:"d/m/Y" }})</small>
-                </h5>
-                <p>
-                    <a class="boton boton--secundario" href="{% url 'SCT:materia_recurso_editar' catedra.pk 'unidades' unidad.obj.pk %}">Editar unidad</a>
-                    <a class="boton boton--primario" href="{% url 'SCT:materia_recurso_nuevo' catedra.pk 'actividades' %}?unidad={{ unidad.obj.pk }}">Nueva actividad</a>
-                </p>
-                <div class="tabla-scroll" role="region" aria-label="Actividades de la unidad {{ unidad.obj.numero }}" tabindex="0">
-                    <table>
-                        <thead>
-                            <tr>
-                                <th scope="col">Actividad</th>
-                                <th scope="col">Tipo</th>
-                                <th scope="col">Turnos</th>
-                                <th scope="col">Estado</th>
-                                <th scope="col">Acciones</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {% for a in unidad.actividades %}
-                                <tr id="actividad-{{ a.obj.pk }}">
-                                    <td>{{ a.obj.nombre }}</td>
-                                    <td>{{ a.obj.tipo.nombre }}</td>
-                                    <td>
-                                        <strong>Turnos habituales</strong>
-                                        {% for t in a.turnos_habituales %}
-                                            <div>
-                                                {{ t.obj.inicio|date:"d/m/Y H:i" }}–{{ t.obj.fin|date:"H:i" }} · {{ t.obj.aula }} ·
-                                                cupo {{ t.obj.capacidad }} · Com. {{ t.comisiones|join:", " }}
-                                                · {{ t.obj.get_estado_display }}
-                                                <a href="{% url 'SCT:materia_recurso_editar' catedra.pk 'turnos' t.obj.pk %}">Editar turno</a>
-                                            </div>
-                                        {% empty %}
-                                            <div>Sin turnos habituales.</div>
-                                        {% endfor %}
-                                        <strong>Turnos de recuperación</strong>
-                                        {% for t in a.turnos_recuperacion %}
-                                            <div class="turno-recuperacion">
-                                                <span class="etiqueta">RECUPERACIÓN</span>
-                                                {{ t.obj.inicio|date:"d/m/Y H:i" }}–{{ t.obj.fin|date:"H:i" }} · {{ t.obj.aula }} ·
-                                                cupo {{ t.obj.capacidad }} · Comisiones habilitadas: {{ t.comisiones|join:", " }}
-                                                · {{ t.obj.get_estado_display }}
-                                                <a href="{% url 'SCT:materia_recurso_editar' catedra.pk 'turnos' t.obj.pk %}">Editar recuperación</a>
-                                            </div>
-                                        {% empty %}
-                                            <div>Sin turnos de recuperación.</div>
-                                        {% endfor %}
-                                    </td>
-                                    <td>{{ a.obj.get_estado_display }}</td>
-                                    <td>
-                                        <a class="boton boton--secundario" href="{% url 'SCT:materia_recurso_nuevo' catedra.pk 'turnos' %}?actividad={{ a.obj.pk }}">Nuevo turno</a>
-                                        <a class="boton boton--primario" href="{% url 'SCT:materia_recuperacion_nuevo' catedra.pk %}?actividad={{ a.obj.pk }}">Nuevo turno de recuperación</a>
+            <div class="cursada__comisiones">
+                <h4>Comisiones</h4>
+                {% if cursada.comisiones %}
+                    <ul class="lista-comisiones">
+                        {% for c in cursada.comisiones %}
+                            <li class="comision-chip">
+                                <span class="comision-chip__numero">Comisión {{ c.obj.numero }}</span>
+                                <span class="comision-chip__alumnos">{{ c.alumnos }} alumno{{ c.alumnos|pluralize }}</span>
+                                {% if es_admin %}
+                                    <a class="comision-chip__editar" href="{% url 'SCT:materia_recurso_editar' catedra.pk 'comisiones' c.obj.pk %}">Editar</a>
+                                {% endif %}
+                            </li>
+                        {% endfor %}
+                    </ul>
+                {% else %}
+                    <p class="estado-vacio">Sin comisiones.</p>
+                {% endif %}
+            </div>
+
+            <div class="cursada__unidades">
+                <h4>Unidades y actividades</h4>
+                {% for unidad in cursada.unidades %}
+                    <section class="unidad" id="unidad-{{ unidad.obj.pk }}" aria-labelledby="unidad-titulo-{{ unidad.obj.pk }}">
+                        <div class="unidad__cabecera">
+                            <h5 id="unidad-titulo-{{ unidad.obj.pk }}">Unidad {{ unidad.obj.numero }}</h5>
+                            <span class="unidad__fechas">{{ unidad.obj.fecha_inicio|date:"d/m/Y" }} – {{ unidad.obj.fecha_fin|date:"d/m/Y" }}</span>
+                            <a class="boton boton--secundario unidad__editar" href="{% url 'SCT:materia_recurso_editar' catedra.pk 'unidades' unidad.obj.pk %}">Editar unidad</a>
+                        </div>
+
+                        {% for a in unidad.actividades %}
+                            <div class="actividad" id="actividad-{{ a.obj.pk }}">
+                                <div class="actividad__cabecera">
+                                    <div class="actividad__identidad">
+                                        <h6>{{ a.obj.nombre }}</h6>
+                                        <span class="etiqueta-tipo">{{ a.obj.tipo.nombre }}</span>
+                                        <span class="nivel {% if a.obj.estado == 'habilitado' %}nivel--ok{% elif a.obj.estado == 'suspendido' %}nivel--advertencia{% else %}nivel--critica{% endif %}">{{ a.obj.get_estado_display }}</span>
+                                    </div>
+                                    <div class="actividad__acciones">
                                         <a class="boton boton--secundario" href="{% url 'SCT:materia_recurso_editar' catedra.pk 'actividades' a.obj.pk %}">Editar</a>
                                         {% if a.obj.estado != 'cancelado' %}
                                             <a class="boton boton--peligro" href="{% url 'SCT:materia_actividad_eliminar' catedra.pk a.obj.pk %}">Eliminar</a>
                                         {% endif %}
-                                    </td>
-                                </tr>
-                            {% empty %}
-                                <tr><td colspan="5">Sin actividades en esta unidad.</td></tr>
-                            {% endfor %}
-                        </tbody>
-                    </table>
-                </div>
-            {% empty %}
-                <p>Todavía no hay unidades en esta cursada.</p>
-            {% endfor %}
+                                    </div>
+                                </div>
+
+                                <ul class="lista-turnos-materia">
+                                    {% for t in a.turnos_habituales %}
+                                        <li class="turno-fila">
+                                            <span class="turno-fila__horario">{{ t.obj.inicio|date:"d/m/Y H:i" }}–{{ t.obj.fin|date:"H:i" }}</span>
+                                            <span class="turno-fila__detalle">{{ t.obj.aula }} · Cupo {{ t.obj.capacidad }} · Com. {{ t.comisiones|join:", " }}</span>
+                                            <span class="nivel {% if t.obj.estado == 'habilitado' %}nivel--ok{% elif t.obj.estado == 'suspendido' %}nivel--advertencia{% else %}nivel--critica{% endif %}">{{ t.obj.get_estado_display }}</span>
+                                            <a class="turno-fila__editar" href="{% url 'SCT:materia_recurso_editar' catedra.pk 'turnos' t.obj.pk %}">Editar turno</a>
+                                        </li>
+                                    {% endfor %}
+                                    {% for t in a.turnos_recuperacion %}
+                                        <li class="turno-fila turno-fila--recuperacion">
+                                            <span class="nivel nivel--advertencia">Recuperación</span>
+                                            <span class="turno-fila__horario">{{ t.obj.inicio|date:"d/m/Y H:i" }}–{{ t.obj.fin|date:"H:i" }}</span>
+                                            <span class="turno-fila__detalle">{{ t.obj.aula }} · Cupo {{ t.obj.capacidad }} · Comisiones habilitadas: {{ t.comisiones|join:", " }}</span>
+                                            <span class="nivel {% if t.obj.estado == 'habilitado' %}nivel--ok{% elif t.obj.estado == 'suspendido' %}nivel--advertencia{% else %}nivel--critica{% endif %}">{{ t.obj.get_estado_display }}</span>
+                                            <a class="turno-fila__editar" href="{% url 'SCT:materia_recurso_editar' catedra.pk 'turnos' t.obj.pk %}">Editar</a>
+                                        </li>
+                                    {% endfor %}
+                                    {% if not a.turnos_habituales and not a.turnos_recuperacion %}
+                                        <li class="estado-vacio">Sin turnos cargados.</li>
+                                    {% endif %}
+                                </ul>
+                            </div>
+                        {% empty %}
+                            <p class="estado-vacio">Sin actividades en esta unidad.</p>
+                        {% endfor %}
+                    </section>
+                {% empty %}
+                    <p class="estado-vacio">Todavía no hay unidades en esta cursada.</p>
+                {% endfor %}
+            </div>
         </article>
     {% empty %}
-        <p>Esta materia todavía no tiene cursadas.{% if not es_admin %} Pedile a administración que cree la cursada y sus comisiones.{% endif %}</p>
+        <p class="estado-vacio">Esta cátedra todavía no tiene cursadas.{% if not es_admin %} Pedile a administración que cree la cursada y sus comisiones.{% endif %}</p>
     {% endfor %}
 </section>
 {% endblock %}

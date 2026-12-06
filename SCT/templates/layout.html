@@ -2,7 +2,7 @@
 {% load static %}
 
 {% block extra_css %}
-    <link rel="stylesheet" href="{% static 'SCT/css/layout.css' %}?v=13">
+    <link rel="stylesheet" href="{% static 'SCT/css/layout.css' %}?v=15">
     {% block estilos_seccion %}{% endblock %}
 {% endblock %}
 
@@ -57,7 +57,7 @@
                                 <div class="menu-cuenta__panel menu-listados__panel">
                                     <a class="menu-cuenta__item" href="{% url 'SCT:materias' %}"
                                        {% if n == 'materias' or n == 'crear_materia' or n == 'editar_materia' or n == 'eliminar_materia' or n == 'materia_detalle' or n == 'materia_recurso_nuevo' or n == 'materia_recurso_editar' or n == 'materia_actividad_eliminar' %}aria-current="page"{% endif %}>
-                                        Materias
+                                        Cátedras
                                     </a>
                                     {% if user.perfilusuario.rol == 'administrador' %}
                                         <a class="menu-cuenta__item" href="{% url 'SCT:usuarios' %}"
@@ -163,5 +163,6 @@
             </div>
         </nav>
     </header>
+    <script src="{% static 'SCT/js/menu-navegacion.js' %}?v=1" defer></script>
     {% block contenido_layout %}{% endblock %}
 {% endblock %}

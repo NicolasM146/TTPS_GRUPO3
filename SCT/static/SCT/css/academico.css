@@ -74,3 +74,150 @@
 .grupo-turnos[open] summary {
     margin-bottom: 12px;
 }
+
+/* Portal del estudiante: cronograma más claro y accionable. */
+.cronograma-encabezado {
+    margin-bottom: 8px;
+}
+.cronograma-encabezado h1 {
+    margin: 0 0 6px;
+}
+.cronograma-encabezado .materia-cronograma {
+    margin: 0;
+}
+.cronograma-ayuda {
+    margin: 6px 0 20px;
+    color: #4b666b;
+}
+.unidad-cronograma__cabecera {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 8px 14px;
+}
+.unidad-cronograma__fechas {
+    color: #4b666b;
+    font-size: 14px;
+}
+.actividad-cronograma__comision {
+    margin: 8px 0 0;
+    color: #4b666b;
+}
+.actividad-cronograma__comision strong {
+    color: #17393f;
+}
+
+.grupo-turnos__ayuda {
+    margin: 0 0 10px;
+    color: #4b666b;
+    font-size: 14px;
+}
+.grupo-turnos--alternativos summary,
+.grupo-turnos--recuperaciones summary {
+    color: #145d62;
+}
+.grupo-turnos--recuperaciones {
+    border-color: #e6d7b3;
+    background: #fffdf8;
+}
+
+.horario-turno {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 12px;
+    margin: 6px 0;
+}
+.horario-turno__dia {
+    color: #17393f;
+    font-weight: 650;
+}
+.horario-turno__hora {
+    color: #17393f;
+    font-variant-numeric: tabular-nums;
+}
+.horario-turno__aula {
+    color: #4b666b;
+}
+
+.lista-turnos--tarjetas {
+    display: grid;
+    gap: 10px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+.lista-turnos--tarjetas > li + li {
+    margin-top: 0;
+    padding-top: 0;
+    border-top: 0;
+}
+.turno-alternativo {
+    padding: 14px;
+    border: 1px solid #d4e3e3;
+    border-radius: 10px;
+    background: #fff;
+}
+.turno-alternativo--recuperacion {
+    border-color: #e6d7b3;
+    background: #fffdf8;
+}
+.turno-alternativo__cabecera {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 12px;
+}
+.turno-alternativo__grupo {
+    color: #17675e;
+    font-size: 14px;
+}
+.turno-alternativo__pie {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-top: 10px;
+}
+.turno-alternativo__pie form {
+    margin: 0;
+}
+.turno-estado {
+    display: inline-flex;
+    align-items: center;
+    padding: 3px 10px;
+    border-radius: 999px;
+    background: #eef1f0;
+    color: #5a6f68;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: .02em;
+}
+.turno-estado--disponible {
+    background: #e0f1e9;
+    color: #23634f;
+}
+.turno-estado--restringido {
+    background: #fdf3dc;
+    color: #7a5a12;
+}
+.turno-estado--bloqueado {
+    background: #fbe7e7;
+    color: #8c2b2b;
+}
+.turno-cupo {
+    color: #23634f;
+    font-size: 14px;
+    font-weight: 600;
+}
+.turno-cupo--vacio {
+    color: #8c2b2b;
+}
+.estado-vacio {
+    margin: 0;
+    padding: 10px 12px;
+    color: #4b666b;
+    font-size: 14px;
+}

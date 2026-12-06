@@ -8,7 +8,28 @@
     {% if subtitulo %}<p>{{ subtitulo }}</p>{% endif %}
     <form method="post">
         {% csrf_token %}
-        {{ formulario.as_div }}
+        {% if volver_turnos %}
+            <input type="hidden" name="desde" value="turnos">
+            {% if catedra %}<input type="hidden" name="catedra" value="{{ catedra.pk }}">{% endif %}
+        {% endif %}
+        {% if formulario.dia %}
+            {{ formulario.actividad.as_field_group }}
+            {{ formulario.dia.as_field_group }}
+            <fieldset class="turno-horario">
+                <legend>Horario</legend>
+                <div class="turno-horario__campos">
+                    {{ formulario.hora_inicio.as_field_group }}
+                    {{ formulario.hora_fin.as_field_group }}
+                </div>
+            </fieldset>
+            {% for campo in formulario %}
+                {% if campo.name != 'actividad' and campo.name != 'dia' and campo.name != 'hora_inicio' and campo.name != 'hora_fin' %}
+                    {{ campo.as_field_group }}
+                {% endif %}
+            {% endfor %}
+        {% else %}
+            {{ formulario.as_div }}
+        {% endif %}
         <div class="formulario-acciones">
             {% url 'SCT:materias' as url_materias %}
             <a class="boton boton--secundario" href="{{ url_cancelar|default:url_materias }}">Cancelar</a>

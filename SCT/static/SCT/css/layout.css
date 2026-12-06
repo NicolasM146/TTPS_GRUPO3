@@ -19,9 +19,11 @@ body { margin: 0; }
 .menu-listados--activo .menu-listados__boton { border-bottom-color: #96d7bd; color: #fff; background: #20534d; }
 .menu-listados__panel { right: auto; left: 0; top: 100%; margin-top: 0; }
 @media (max-width: 700px) {
- .barra-institucional .navegacion-principal__enlaces { overflow-x: auto; }
- .menu-listados { position: static; flex-direction: column; }
- .menu-listados__panel { position: static; box-shadow: none; }
+ .barra-institucional .navegacion-principal__enlaces { overflow: visible; }
+ .menu-listados { position: relative; flex-direction: column; }
+ .menu-listados__panel { position: absolute; top: calc(100% - 1px); right: auto; left: 0; z-index: 45; box-sizing: border-box; width: 100%; min-width: 0; max-height: calc(100dvh - 150px); margin: 0; overflow-y: auto; box-shadow: 0 10px 24px rgb(0 0 0 / 24%); }
+ html.menu-navegacion-abierto,
+ html.menu-navegacion-abierto body { overflow: hidden; }
 }
 .menu-cuenta { position: relative; }
 .menu-cuenta__boton { list-style: none; display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
@@ -55,11 +57,11 @@ body { margin: 0; }
  .barra-institucional .menu-navegacion__boton { position: static; margin: 0; line-height: 1; }
  .barra-institucional .menu-navegacion__control { position: absolute; }
  .barra-institucional .menu-navegacion__boton { gap: 9px; border: 1px solid #6b8b84; border-radius: 6px; color: #fff; font: 600 14px system-ui, sans-serif; cursor: pointer; }
- .barra-institucional .menu-navegacion__panel { position: fixed; z-index: 40; top: 60px; bottom: 0; left: 0; box-sizing: border-box; width: min(320px, 85vw); overflow-y: auto; padding: 8px 12px 24px; background: #113f3b; box-shadow: 8px 0 24px rgb(0 0 0 / 24%); }
+ .barra-institucional .menu-navegacion__panel { position: fixed; z-index: 40; top: 60px; bottom: 0; left: 0; box-sizing: border-box; width: min(320px, 85vw); overflow-y: auto; overscroll-behavior: contain; padding: 8px 12px 24px; background: #113f3b; box-shadow: 8px 0 24px rgb(0 0 0 / 24%); }
  .barra-institucional .menu-navegacion__panel { display: none; }
  .menu-navegacion__control:checked ~ .menu-navegacion__panel { display: block; }
  .menu-navegacion__control:focus-visible + .menu-navegacion__boton { outline: 3px solid #96d7bd; outline-offset: 3px; }
- .barra-institucional .navegacion-principal__enlaces { display: flex; flex-direction: column; width: 100%; }
+ .barra-institucional .navegacion-principal__enlaces { display: flex; flex-direction: column; width: 100%; overflow: visible; }
  .barra-institucional .navegacion-principal__enlaces a { min-height: 48px; padding: 0 14px; border-bottom: 0; border-radius: 4px; }
 }
 

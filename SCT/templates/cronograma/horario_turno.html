@@ -1,9 +1,7 @@
-<p>
-    {{ turno.inicio|date:"l d/m/Y, H:i" }} a
-    {% if turno.inicio|date:"Ymd" != turno.fin|date:"Ymd" %}
-        {{ turno.fin|date:"d/m/Y, H:i" }}
-    {% else %}
-        {{ turno.fin|date:"H:i" }}
-    {% endif %}
-    · {{ turno.aula }}
-</p>
+<div class="horario-turno">
+    <span class="horario-turno__dia">{{ turno.inicio|date:"l"|capfirst }} {{ turno.inicio|date:"d/m/Y" }}</span>
+    <span class="horario-turno__hora">
+        {{ turno.inicio|date:"H:i" }}–{% if turno.inicio|date:"Ymd" != turno.fin|date:"Ymd" %}{{ turno.fin|date:"d/m/Y, H:i" }}{% else %}{{ turno.fin|date:"H:i" }}{% endif %}
+    </span>
+    <span class="horario-turno__aula">{{ turno.aula }}</span>
+</div>

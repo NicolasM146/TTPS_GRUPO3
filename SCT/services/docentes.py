@@ -23,70 +23,97 @@ def exigir_personal(actor):
 
 
 # ---------------------------------------------------------------- RF22
-@transaction.atomic
 def asignar_docente(actor, docente_id, comision_id, unidad_id, modalidad, turno_id=None):
-    """Asocia un docente a una comisión y unidad. Solo administrador."""
+    """Compatibilidad para registrar una asignación individual."""
+    return asignar_docentes(
+        actor, docente_id, [comision_id], [unidad_id], modalidad,
+        turno_id=turno_id,
+    )[0]
+
+
+@transaction.atomic
+def asignar_docentes(actor, docente_id, comision_ids, unidad_ids, modalidad, turno_id=None):
+    """Asigna en bloque todas las combinaciones comisión/unidad. Solo admin."""
     exigir_admin(actor)
     bloquear_catedras()
+
+    def ids_unicos(valores):
+        if isinstance(valores, (str, int)):
+            valores = [valores]
+        return list(dict.fromkeys(valores or []))
+
+    comision_ids = ids_unicos(comision_ids)
+    unidad_ids = ids_unicos(unidad_ids)
+    if not comision_ids or not unidad_ids:
+        raise ValidationError("Seleccioná al menos una comisión y una unidad.")
     try:
         docente = PerfilUsuario.objects.select_related("usuario").get(
             pk=docente_id, rol=PerfilUsuario.Rol.DOCENTE, desactivado_en__isnull=True,
         )
-        comision = Comision.objects.select_related("cursada__catedra").get(pk=comision_id)
-        unidad = Unidad.objects.get(pk=unidad_id)
-    except (PerfilUsuario.DoesNotExist, Comision.DoesNotExist, Unidad.DoesNotExist):
+        comisiones = list(Comision.objects.select_related("cursada__catedra").filter(pk__in=comision_ids))
+        unidades = list(Unidad.objects.select_related("cursada__catedra").filter(pk__in=unidad_ids))
+    except (PerfilUsuario.DoesNotExist, ValueError, TypeError):
+        raise ValidationError("Docente, comisión o unidad inexistente.")
+    if len(comisiones) != len(comision_ids) or len(unidades) != len(unidad_ids):
         raise ValidationError("Docente, comisión o unidad inexistente.")
     turno = None
     if turno_id:
         try:
             turno = Turno.objects.get(pk=turno_id)
-        except Turno.DoesNotExist:
+        except (Turno.DoesNotExist, ValueError, TypeError):
             raise ValidationError("El turno no existe.")
     if modalidad not in AsignacionDocente.Modalidad.values:
         raise ValidationError("Modalidad inválida.")
     if modalidad == AsignacionDocente.Modalidad.ROTATIVA and turno is None:
         raise ValidationError("Una asignación rotativa requiere indicar el turno.")
+    if modalidad == AsignacionDocente.Modalidad.ROTATIVA and len(unidades) != 1:
+        raise ValidationError("Una asignación rotativa corresponde a una sola unidad.")
     if modalidad == AsignacionDocente.Modalidad.FIJA and turno is not None:
         raise ValidationError("Una asignación fija abarca toda la unidad: no lleva turno.")
-    catedra = comision.cursada.catedra
-    if not MembresiaDocente.objects.filter(docente=docente, catedra=catedra).exists():
-        raise ValidationError("El docente no pertenece a la cátedra de la comisión.")
-    if AsignacionDocente.objects.filter(
-        docente=docente, comision=comision, unidad=unidad, turno=turno,
+    catedras = {comision.cursada.catedra_id for comision in comisiones}
+    catedras.update(unidad.cursada.catedra_id for unidad in unidades)
+    if len(catedras) != 1:
+        raise ValidationError("Las comisiones y unidades deben pertenecer a una misma cátedra.")
+    catedra_id = next(iter(catedras))
+    catedra = comisiones[0].cursada.catedra
+    if catedra.pk != catedra_id or not MembresiaDocente.objects.filter(
+        docente=docente, catedra_id=catedra_id,
     ).exists():
-        raise ValidationError("Esa asignación ya existe.")
-    asignacion = AsignacionDocente(
-        docente=docente, comision=comision, unidad=unidad, turno=turno, modalidad=modalidad,
-    )
-    asignacion.full_clean()
-    asignacion.save()
-    registrar(actor, asignacion, "RF22", None, {
-        "docente": docente.pk, "comision": comision.pk, "unidad": unidad.pk,
-        "turno": turno.pk if turno else None, "modalidad": modalidad,
-    }, catedra=catedra)
-    return asignacion
+        raise ValidationError("El docente no pertenece a la cátedra de la asignación.")
+    if turno:
+        unidad = unidades[0]
+        if turno.actividad.unidad_id != unidad.pk:
+            raise ValidationError("El turno debe corresponder a la unidad seleccionada.")
+        ids_comisiones_turno = set(turno.comisiones.values_list("pk", flat=True))
+        if any(comision.pk not in ids_comisiones_turno for comision in comisiones):
+            raise ValidationError("Las comisiones deben estar habilitadas para el turno elegido.")
+
+    asignaciones = []
+    for unidad in unidades:
+        for comision in comisiones:
+            if AsignacionDocente.objects.filter(
+                docente=docente, comision=comision, unidad=unidad, turno=turno,
+            ).exists():
+                raise ValidationError("Una o más asignaciones ya existen.")
+            asignacion = AsignacionDocente(
+                docente=docente, comision=comision, unidad=unidad, turno=turno,
+                modalidad=modalidad,
+            )
+            asignacion.full_clean()
+            asignacion.save()
+            registrar(actor, asignacion, "RF22", None, {
+                "docente": docente.pk, "comision": comision.pk, "unidad": unidad.pk,
+                "turno": turno.pk if turno else None, "modalidad": modalidad,
+            }, catedra=catedra)
+            asignaciones.append(asignacion)
+    return asignaciones
 
 
 # ---------------------------------------------------------------- RF15
 def turnos_del_docente(actor):
-    """Turnos sobre los que el usuario puede consultar y exportar.
-
-    Administrador: toda su cobertura. Docente: solo lo asignado (RF15 dice "asignados").
-    """
+    """Turnos de las cátedras asignadas al docente o todas para administración."""
     exigir_personal(actor)
-    p = perfil(actor)
-    if p.rol == PerfilUsuario.Rol.ADMIN:
-        return alcance(actor, Turno)
-    filtro = Q(pk__in=[])
-    for a in AsignacionDocente.objects.filter(docente=p):
-        if a.turno_id:
-            filtro |= Q(pk=a.turno_id)
-        else:
-            filtro |= Q(
-                actividad__unidad=a.unidad_id, turnocomision__comision=a.comision_id,
-                turnocomision__tipo_vinculo=TurnoComision.Vinculo.HABITUAL,
-            )
-    return Turno.objects.filter(filtro).distinct()
+    return alcance(actor, Turno)
 
 
 def turno_autorizado(actor, turno_id):

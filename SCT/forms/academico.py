@@ -1,3 +1,5 @@
+from datetime import datetime
+
 from django import forms
 from django.core.exceptions import ValidationError
 from django.db.models import Q
@@ -37,10 +39,22 @@ class FormularioAcademico(forms.ModelForm):
             for nombre in ("anticipacion_minutos", "dias_apertura", "limite_sct_por_defecto"):
                 self.fields[nombre].required = True
         if isinstance(self.instance, Turno):
+            self.fields["comisiones"].label = "Comisiones"
             self.fields["comisiones"].required = True
-            self.fields["comisiones"].help_text = "Seleccioná una o más comisiones de la misma cátedra. En recuperaciones son las únicas autorizadas."
+            self.fields["comisiones"].help_text = (
+                "Marcá una o más comisiones de esta cátedra. "
+                "En recuperaciones, solo esas comisiones podrán elegir el turno."
+            )
+            self.fields["comisiones"].widget = forms.CheckboxSelectMultiple(
+                attrs={"class": "selector-comisiones"},
+            )
             if self.instance.pk and not self.is_bound:
                 self.initial["comisiones"] = self.instance.comisiones.all()
+                inicio = timezone.localtime(self.instance.inicio)
+                fin = timezone.localtime(self.instance.fin)
+                self.initial.update({
+                    "dia": inicio.date(), "hora_inicio": inicio.time(), "hora_fin": fin.time(),
+                })
 
     def clean(self):
         datos = super().clean()
@@ -55,16 +69,28 @@ class FormularioAcademico(forms.ModelForm):
                 raise ValidationError("Las fechas dejarían turnos existentes fuera de la unidad.")
         if not isinstance(obj, Turno):
             return datos
-        inicio, fin = datos.get("inicio"), datos.get("fin")
+        dia = datos.get("dia")
+        hora_inicio, hora_fin = datos.get("hora_inicio"), datos.get("hora_fin")
+        if dia and hora_inicio and hora_fin:
+            inicio = timezone.make_aware(
+                datetime.combine(dia, hora_inicio), timezone.get_current_timezone(),
+            )
+            fin = timezone.make_aware(
+                datetime.combine(dia, hora_fin), timezone.get_current_timezone(),
+            )
+            datos["inicio"], datos["fin"] = inicio, fin
+            obj.inicio, obj.fin = inicio, fin
+        else:
+            inicio = fin = None
         actividad = datos.get("actividad")
         comisiones = datos.get("comisiones")
         if not (inicio and fin and actividad and comisiones):
             return datos
         if fin <= inicio:
-            self.add_error("fin", "El horario de fin debe ser posterior al inicio.")
+            self.add_error("hora_fin", "El horario de fin debe ser posterior al inicio.")
         unidad = actividad.unidad
         if timezone.localdate(inicio) < unidad.fecha_inicio or timezone.localdate(fin) > unidad.fecha_fin:
-            self.add_error("inicio", "El turno debe estar dentro de las fechas de la unidad.")
+            self.add_error("dia", "El turno debe estar dentro de las fechas de la unidad.")
         if comisiones.exclude(cursada=unidad.cursada).exists():
             self.add_error("comisiones", "Todas las comisiones deben ser de la cátedra de la actividad.")
         otros = Turno.objects.filter(
@@ -87,8 +113,24 @@ class FormularioAcademico(forms.ModelForm):
             if otros.filter(
                 es_recuperacion=False, comisiones__in=comisiones,
             ).exists():
-                self.add_error("inicio", "El horario se superpone con otro turno de estas comisiones.")
+                self.add_error("hora_inicio", "El horario se superpone con otro turno de estas comisiones.")
         return datos
+
+
+class FormularioTurno(FormularioAcademico):
+    dia = forms.DateField(
+        label="Día de cursada",
+        help_text="Elegí la fecha concreta del turno.",
+        widget=forms.DateInput(format="%Y-%m-%d", attrs={"type": "date"}),
+    )
+    hora_inicio = forms.TimeField(
+        label="Desde",
+        widget=forms.TimeInput(format="%H:%M", attrs={"type": "time", "step": "60"}),
+    )
+    hora_fin = forms.TimeField(
+        label="Hasta",
+        widget=forms.TimeInput(format="%H:%M", attrs={"type": "time", "step": "60"}),
+    )
 
 
 def etiqueta(obj):
@@ -114,11 +156,12 @@ CAMPOS = {
     "unidades": ["cursada", "numero", "fecha_inicio", "fecha_fin", "apertura_sct", "cierre_sct"],
     "tipos": ["nombre", "descripcion"],
     "actividades": ["unidad", "tipo", "nombre"],
-    "turnos": ["actividad", "inicio", "fin", "aula", "capacidad", "limite_sct", "comisiones"],
+    "turnos": ["actividad", "dia", "hora_inicio", "hora_fin", "aula", "capacidad", "limite_sct", "comisiones"],
 }
 
 
 def formulario(recurso):
+    clase_formulario = FormularioTurno if recurso == "turnos" else FormularioAcademico
     return forms.modelform_factory(
-        MODELOS[recurso], form=FormularioAcademico, fields=CAMPOS[recurso],
+        MODELOS[recurso], form=clase_formulario, fields=CAMPOS[recurso],
     )

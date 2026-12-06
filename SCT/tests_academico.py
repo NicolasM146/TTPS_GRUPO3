@@ -13,7 +13,8 @@ from django.utils import timezone
 from SCT.forms.academico import formulario
 from SCT.models import (
     Actividad, AsignacionDocente, CambioTransitorio, Catedra, Comision,
-    Cursada, EventoAuditoria, Inscripcion, PerfilUsuario, Turno, TurnoComision, Unidad,
+    Cursada, EventoAuditoria, Inscripcion, MembresiaDocente, PerfilUsuario,
+    Turno, TurnoComision, Unidad,
 )
 from SCT.services.academico import (
     alcance, cronograma_alumno, cupos, eliminar_actividad, exigir_gestion, guardar,
@@ -30,6 +31,9 @@ class AcademicoTests(TestCase):
         cls.alumno.usuario.is_active = True
         cls.alumno.usuario.save()
         cls.ajena = Catedra.objects.create(nombre="Cátedra ajena", codigo="AJENA")
+        MembresiaDocente.objects.create(
+            docente=cls.docente.perfilusuario, catedra=cls.cursada.catedra,
+        )
         AsignacionDocente.objects.create(
             docente=cls.docente.perfilusuario, comision=cls.comision,
             unidad=cls.actividad.unidad, modalidad="fija",
@@ -103,8 +107,9 @@ class AcademicoTests(TestCase):
 
     def datos_turno(self, **cambios):
         inicio = self.turnos[0].inicio + timedelta(days=4)
-        datos = dict(actividad=self.actividad.pk, inicio=inicio.strftime("%Y-%m-%dT%H:%M"),
-                     fin=(inicio + timedelta(hours=2)).strftime("%Y-%m-%dT%H:%M"),
+        datos = dict(actividad=self.actividad.pk, dia=inicio.strftime("%Y-%m-%d"),
+                     hora_inicio=inicio.strftime("%H:%M"),
+                     hora_fin=(inicio + timedelta(hours=2)).strftime("%H:%M"),
                      aula="Nueva aula", capacidad=5, comisiones=[self.comision.pk])
         datos.update(cambios)
         return datos
@@ -146,10 +151,13 @@ class AcademicoTests(TestCase):
         detalle = self.client.get(reverse(
             "SCT:materia_detalle", args=[self.cursada.catedra.pk],
         ))
-        self.assertContains(detalle, "Turnos habituales")
-        self.assertContains(detalle, "Turnos de recuperación")
-        self.assertContains(detalle, "RECUPERACIÓN")
-        self.assertContains(detalle, "Nuevo turno de recuperación")
+        self.assertContains(detalle, "Aula 0")
+        self.assertContains(detalle, "Aula de recuperación")
+        self.assertContains(detalle, "turno-fila--recuperacion")
+        self.assertContains(detalle, "Recuperación")
+        self.assertNotContains(detalle, "Nuevo turno de recuperación")
+        self.assertNotContains(detalle, "Nueva actividad")
+        self.assertNotContains(detalle, "Nuevo turno")
 
         alta = self.client.get(reverse(
             "SCT:materia_recuperacion_nuevo",
@@ -204,18 +212,20 @@ class AcademicoTests(TestCase):
         self.assertIn("cursada", form.errors)
 
     def test_rechaza_solapamiento_de_aula(self):
+        inicio = timezone.localtime(self.turnos[0].inicio)
+        fin = timezone.localtime(self.turnos[0].fin)
         datos = self.datos_turno(
-            inicio=timezone.localtime(self.turnos[0].inicio).strftime("%Y-%m-%dT%H:%M"),
-            fin=timezone.localtime(self.turnos[0].fin).strftime("%Y-%m-%dT%H:%M"), aula="Aula 0")
+            dia=inicio.strftime("%Y-%m-%d"), hora_inicio=inicio.strftime("%H:%M"),
+            hora_fin=fin.strftime("%H:%M"), aula="Aula 0")
         form = formulario("turnos")(datos, user=self.admin)
         self.assertFalse(form.is_valid())
         self.assertIn("aula", form.errors)
 
     def test_rechaza_horario_invertido_y_capacidad_insuficiente(self):
-        datos = self.datos_turno(fin="2020-01-01T09:00", capacidad=0)
+        datos = self.datos_turno(hora_fin="08:00", capacidad=0)
         form = formulario("turnos")(datos, user=self.admin)
         self.assertFalse(form.is_valid())
-        self.assertIn("fin", form.errors)
+        self.assertIn("hora_fin", form.errors)
         self.assertIn("capacidad", form.errors)
 
     def test_solo_alumno_autorizado_ve_recuperacion(self):

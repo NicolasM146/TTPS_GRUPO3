@@ -13,11 +13,13 @@ from django.utils import timezone
 from django.views.decorators.http import require_http_methods, require_safe
 
 from SCT.forms.docentes import (
-    AsignacionForm, ExcepcionalForm, FiltroTurnosForm, MotivoForm, SuspensionForm,
+    AsignacionForm, ExcepcionalForm, FiltroTurnosForm, MotivoForm, SelectorCatedraForm,
+    SuspensionForm,
 )
 from SCT.models import Actividad, AsignacionDocente, CambioTransitorio, Turno
 from SCT.services import docentes as doc
 from SCT.services import sct_admin as adm
+from SCT.services.academico import es_admin
 from SCT.views.usuarios import restringida
 
 
@@ -41,14 +43,21 @@ def _hora(valor):
 @restringida()
 @require_safe
 def turnos(request):
-    form = FiltroTurnosForm(request.GET or None)
-    desde, hasta = timezone.localdate(), None
+    form = FiltroTurnosForm(request.GET or None, user=request.user)
+    desde, hasta = None, None
     if form.is_valid():
-        desde = form.cleaned_data["desde"] or desde
+        desde = form.cleaned_data["desde"]
         hasta = form.cleaned_data["hasta"]
+        catedra = form.cleaned_data["catedra"]
+    else:
+        catedra = None
     qs = doc.turnos_del_docente(request.user).select_related(
         "actividad__tipo", "actividad__unidad__cursada__catedra",
-    ).prefetch_related("turnocomision_set__comision").filter(inicio__date__gte=desde)
+    ).prefetch_related("turnocomision_set__comision")
+    if desde:
+        qs = qs.filter(inicio__date__gte=desde)
+    if catedra is not None:
+        qs = qs.filter(actividad__unidad__cursada__catedra=catedra)
     if hasta:
         qs = qs.filter(inicio__date__lte=hasta)
     pagina = Paginator(qs.order_by("inicio", "pk"), 12).get_page(request.GET.get("pagina"))
@@ -58,6 +67,21 @@ def turnos(request):
     consulta.pop("pagina", None)
     return render(request, "docentes/turnos.html", {
         "formulario": form, "pagina": pagina, "consulta": consulta.urlencode(), "desde": desde,
+        "es_admin": es_admin(request.user),
+        "catedras_disponibles": form.fields["catedra"].queryset.exists(),
+    })
+
+
+@restringida()
+@require_safe
+def crear_turno_recurso(request):
+    form = SelectorCatedraForm(request.GET or None, user=request.user)
+    catedra = form.cleaned_data.get("catedra") if form.is_valid() else None
+    return render(request, "docentes/turnos_crear.html", {
+        "formulario": form,
+        "catedra": catedra,
+        "catedras_disponibles": form.fields["catedra"].queryset.exists(),
+        "es_admin": es_admin(request.user),
     })
 
 
@@ -93,8 +117,10 @@ def asignaciones(request):
     if request.method == "POST" and form.is_valid():
         d = form.cleaned_data
         try:
-            doc.asignar_docente(
-                request.user, d["docente"].pk, d["comision"].pk, d["unidad"].pk,
+            doc.asignar_docentes(
+                request.user, d["docente"].pk,
+                d["comisiones"].values_list("pk", flat=True),
+                d["unidades"].values_list("pk", flat=True),
                 d["modalidad"], d["turno"].pk if d["turno"] else None,
             )
         except ValidationError as exc:

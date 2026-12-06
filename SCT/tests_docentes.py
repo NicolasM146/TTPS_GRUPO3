@@ -89,6 +89,19 @@ class BaseDocentes(TestCase):
         texto = doc.exportar_csv(actor.usuario, turno.pk)
         return list(csv.reader(io.StringIO(texto), delimiter=";"))
 
+    def crear_turno_fuera_de_alcance(self):
+        catedra = Catedra.objects.create(nombre="Otra materia", codigo="T-OTRA")
+        cursada = Cursada.objects.create(catedra=catedra, periodo="2026")
+        comision = Comision.objects.create(cursada=cursada, numero=1)
+        unidad = Unidad.objects.create(
+            cursada=cursada, numero=1, fecha_inicio=timezone.localdate(),
+            fecha_fin=timezone.localdate() + timedelta(days=30),
+        )
+        actividad = Actividad.objects.create(
+            unidad=unidad, tipo=TipoActividad.objects.get(nombre="TP"), nombre="TP ajeno",
+        )
+        return crear_turno(actividad, self.inicio, "Aula ajena", [comision])
+
 
 # ---------------------------------------------------------------- RF22
 class AsignacionTests(BaseDocentes):
@@ -110,6 +123,37 @@ class AsignacionTests(BaseDocentes):
     def test_asignacion_rotativa_con_turno(self):
         a = self.asignar(modalidad="rotativa", turno=self.turno_b)
         self.assertEqual(a.turno, self.turno_b)
+
+    def test_asignacion_multiple_crea_todas_las_combinaciones_y_audita(self):
+        unidad_dos = Unidad.objects.create(
+            cursada=self.cursada, numero=2, fecha_inicio=timezone.localdate(),
+            fecha_fin=timezone.localdate() + timedelta(days=30),
+        )
+        asignaciones = doc.asignar_docentes(
+            self.admin.usuario, self.doc2.pk, [self.com1.pk, self.com2.pk],
+            [self.unidad.pk, unidad_dos.pk], AsignacionDocente.Modalidad.FIJA,
+        )
+        self.assertEqual(len(asignaciones), 4)
+        self.assertEqual(
+            {(a.comision_id, a.unidad_id) for a in asignaciones},
+            {
+                (self.com1.pk, self.unidad.pk), (self.com2.pk, self.unidad.pk),
+                (self.com1.pk, unidad_dos.pk), (self.com2.pk, unidad_dos.pk),
+            },
+        )
+        self.assertEqual(EventoAuditoria.objects.filter(operacion="RF22").count(), 4)
+
+    def test_asignacion_multiple_rechaza_duplicado_sin_guardar_parcialmente(self):
+        self.asignar(docente=self.doc2, comision=self.com2)
+        with self.assertRaisesMessage(ValidationError, "ya existen"):
+            doc.asignar_docentes(
+                self.admin.usuario, self.doc2.pk, [self.com1.pk, self.com2.pk],
+                [self.unidad.pk], AsignacionDocente.Modalidad.FIJA,
+            )
+        self.assertFalse(AsignacionDocente.objects.filter(
+            docente=self.doc2, comision=self.com1, unidad=self.unidad,
+        ).exists())
+        self.assertEqual(EventoAuditoria.objects.filter(operacion="RF22").count(), 1)
 
     def test_asignacion_duplicada(self):
         self.asignar()
@@ -153,18 +197,18 @@ class AsignacionTests(BaseDocentes):
 
 # ---------------------------------------------------------------- RF15
 class AlcanceTests(BaseDocentes):
-    def test_docente_con_asignacion_fija_ve_solo_su_comision(self):
-        self.assertEqual(set(doc.turnos_del_docente(self.doc1.usuario)), {self.turno_a})
+    def test_docente_con_membresia_ve_todos_los_turnos_de_su_catedra(self):
+        self.assertEqual(set(doc.turnos_del_docente(self.doc1.usuario)), {self.turno_a, self.turno_b})
 
-    def test_docente_sin_asignaciones_no_ve_nada(self):
-        self.assertEqual(doc.turnos_del_docente(self.doc2.usuario).count(), 0)
+    def test_docente_sin_asignaciones_ve_turnos_de_su_catedra(self):
+        self.assertEqual(set(doc.turnos_del_docente(self.doc2.usuario)), {self.turno_a, self.turno_b})
 
-    def test_asignacion_rotativa_limita_al_turno(self):
+    def test_asignacion_puntual_no_reduce_el_alcance_de_la_catedra(self):
         AsignacionDocente.objects.create(
             docente=self.doc2, comision=self.com2, unidad=self.unidad,
             turno=self.turno_b, modalidad="rotativa",
         )
-        self.assertEqual(set(doc.turnos_del_docente(self.doc2.usuario)), {self.turno_b})
+        self.assertEqual(set(doc.turnos_del_docente(self.doc2.usuario)), {self.turno_a, self.turno_b})
 
     def test_admin_ve_todos(self):
         self.assertEqual(
@@ -176,8 +220,9 @@ class AlcanceTests(BaseDocentes):
             doc.turnos_del_docente(self.al1.usuario)
 
     def test_turno_autorizado_rechaza_turno_ajeno(self):
+        turno_ajeno = self.crear_turno_fuera_de_alcance()
         with self.assertRaises(Turno.DoesNotExist):
-            doc.turno_autorizado(self.doc1.usuario, self.turno_b.pk)
+            doc.turno_autorizado(self.doc1.usuario, turno_ajeno.pk)
 
     def test_detalle_cuenta_regulares_y_externos(self):
         crear_sct(self.ins3, self.turno_b, self.turno_a)
@@ -259,8 +304,7 @@ class EsperadosCsvTests(BaseDocentes):
 
     def test_csv_docente_solo_de_su_alcance(self):
         self.assertEqual(len(self.leer_csv(self.doc1, self.turno_a)), 3)
-        with self.assertRaises(Turno.DoesNotExist):
-            doc.exportar_csv(self.doc1.usuario, self.turno_b.pk)
+        self.assertEqual(len(self.leer_csv(self.doc1, self.turno_b)), 2)
 
     def test_csv_estudiante_denegado(self):
         with self.assertRaises(PermissionDenied):
@@ -293,22 +337,25 @@ class VistasTests(BaseDocentes):
         r = self.client.post(reverse("SCT:asignaciones"), {})
         self.assertEqual(r.status_code, 302)
 
-    def test_listado_muestra_solo_turnos_del_docente(self):
+    def test_listado_muestra_todos_los_turnos_de_sus_catedras(self):
         self.entrar(self.doc1)
         r = self.client.get(reverse("SCT:docente_turnos"))
         self.assertEqual(r.status_code, 200)
-        self.assertEqual([t.pk for t in r.context["pagina"]], [self.turno_a.pk])
+        self.assertEqual({t.pk for t in r.context["pagina"]}, {self.turno_a.pk, self.turno_b.pk})
 
-    def test_docente_sin_asignaciones_ve_lista_vacia(self):
+    def test_docente_sin_asignaciones_ve_todos_los_turnos_de_su_catedra(self):
         self.entrar(self.doc2)
         r = self.client.get(reverse("SCT:docente_turnos"))
         self.assertEqual(r.status_code, 200)
-        self.assertEqual(r.context["pagina"].paginator.count, 0)
+        self.assertEqual(r.context["pagina"].paginator.count, 2)
 
     def test_admin_ve_ambos_turnos(self):
         self.entrar(self.admin)
         r = self.client.get(reverse("SCT:docente_turnos"))
         self.assertEqual(r.context["pagina"].paginator.count, 2)
+        self.assertContains(r, "Crear")
+        self.assertContains(r, reverse("SCT:docente_turnos_crear"))
+        self.assertNotContains(r, "Crear actividad")
 
     def test_filtro_de_fechas(self):
         self.entrar(self.admin)
@@ -319,14 +366,163 @@ class VistasTests(BaseDocentes):
         self.assertEqual(r.status_code, 200)
         self.assertContains(r, "anterior o igual")
 
+    def test_filtro_de_catedra_y_creacion_requieren_catedra_concreta(self):
+        self.entrar(self.doc1)
+        url = reverse("SCT:docente_turnos")
+        r = self.client.get(url, {"catedra": self.catedra.pk})
+        self.assertEqual(r.context["pagina"].paginator.count, 2)
+        crear_url = reverse("SCT:docente_turnos_crear")
+        r = self.client.get(crear_url)
+        self.assertEqual(r.status_code, 200)
+        self.assertContains(r, "Cátedra")
+        self.assertNotContains(r, "Crear actividad")
+        r = self.client.get(crear_url, {"catedra": self.catedra.pk})
+        self.assertContains(r, "Crear actividad")
+        self.assertContains(r, "Crear turno")
+        self.assertContains(r, "Crear recuperación")
+        self.assertContains(r, "Crear unidad")
+        self.assertNotContains(r, "Crear tipo de actividad")
+        self.assertContains(
+            r, reverse("SCT:materia_recurso_nuevo", args=[self.catedra.pk, "unidades"]) + "?desde=turnos",
+        )
+
+    def test_docente_crea_actividad_y_turno_desde_turnos(self):
+        self.entrar(self.doc1)
+        inicio = self.inicio + timedelta(days=1)
+        fin = inicio + timedelta(hours=2)
+        crear_actividad = reverse("SCT:docente_turnos_crear") + f"?catedra={self.catedra.pk}"
+        r = self.client.get(crear_actividad)
+        self.assertEqual(r.status_code, 200)
+        actividad_url = reverse(
+            "SCT:materia_recurso_nuevo", args=[self.catedra.pk, "actividades"],
+        ) + "?desde=turnos"
+        self.assertContains(r, actividad_url)
+        r = self.client.get(actividad_url)
+        self.assertContains(r, 'name="desde" value="turnos"')
+        r = self.client.post(actividad_url, {
+            "desde": "turnos", "unidad": self.unidad.pk, "tipo": self.actividad.tipo_id,
+            "nombre": "Nueva actividad desde Turnos",
+        })
+        actividad = Actividad.objects.get(nombre="Nueva actividad desde Turnos")
+        self.assertRedirects(
+            r, f"{reverse('SCT:docente_turnos')}?catedra={self.catedra.pk}",
+            fetch_redirect_response=False,
+        )
+
+        r = self.client.get(crear_actividad)
+        turno_url = reverse("SCT:materia_recurso_nuevo", args=[self.catedra.pk, "turnos"]) + "?desde=turnos"
+        self.assertContains(r, turno_url)
+        r = self.client.post(turno_url, {
+            "desde": "turnos", "actividad": actividad.pk,
+            "dia": inicio.strftime("%Y-%m-%d"),
+            "hora_inicio": inicio.strftime("%H:%M"),
+            "hora_fin": fin.strftime("%H:%M"), "aula": "Aula nueva",
+            "capacidad": 30, "comisiones": [self.com1.pk],
+        })
+        self.assertEqual(r.status_code, 302)
+        self.assertTrue(Turno.objects.filter(actividad=actividad, aula="Aula nueva").exists())
+
+    def test_admin_puede_crear_tipo_de_actividad_desde_turnos(self):
+        self.entrar(self.admin)
+        url_crear = reverse("SCT:docente_turnos_crear")
+        r = self.client.get(url_crear, {"catedra": self.catedra.pk})
+        self.assertContains(r, "Crear tipo de actividad")
+        url_tipo = reverse("SCT:docente_tipo_actividad_nuevo") + f"?catedra={self.catedra.pk}"
+        self.assertContains(r, url_tipo)
+        r = self.client.get(url_tipo)
+        self.assertEqual(r.status_code, 200)
+        r = self.client.post(url_tipo, {
+            "desde": "turnos", "catedra": self.catedra.pk,
+            "nombre": "Seminario", "descripcion": "Actividad especial",
+        })
+        self.assertRedirects(
+            r, f"{url_crear}?catedra={self.catedra.pk}", fetch_redirect_response=False,
+        )
+        self.assertTrue(TipoActividad.objects.filter(nombre="Seminario").exists())
+
+    def test_docente_no_puede_crear_tipo_de_actividad_global(self):
+        self.entrar(self.doc1)
+        url = reverse("SCT:docente_tipo_actividad_nuevo")
+        respuesta = self.client.get(url)
+        self.assertIn(respuesta.status_code, (302, 403))
+        self.assertNotEqual(respuesta.status_code, 200)
+
+    def test_docente_no_lista_ni_crea_en_catedra_ajena(self):
+        turno_ajeno = self.crear_turno_fuera_de_alcance()
+        self.entrar(self.doc1)
+        r = self.client.get(reverse("SCT:docente_turnos"))
+        self.assertEqual(r.context["pagina"].paginator.count, 2)
+        self.assertNotContains(r, "TP ajeno")
+        self.assertEqual(
+            self.client.get(reverse("SCT:docente_turno", args=[turno_ajeno.pk])).status_code,
+            404,
+        )
+        catedra_ajena = turno_ajeno.actividad.unidad.cursada.catedra_id
+        for recurso in ("actividades", "turnos"):
+            with self.subTest(recurso=recurso):
+                self.assertEqual(
+                    self.client.get(
+                        reverse("SCT:materia_recurso_nuevo", args=[catedra_ajena, recurso]),
+                    ).status_code,
+                    404,
+                )
+
+    def test_listados_y_selectores_docentes_se_limitan_a_sus_catedras(self):
+        turno_ajeno = self.crear_turno_fuera_de_alcance()
+        comision_ajena = turno_ajeno.comisiones.get()
+        alumno_ajeno = crear_perfil("alumno_ajeno", "alumno", "Eva", "Ajena", "90004/1")
+        inscripcion_ajena = Inscripcion.objects.create(
+            alumno=alumno_ajeno, cursada=comision_ajena.cursada, comision=comision_ajena,
+        )
+        destino_ajeno = crear_turno(
+            turno_ajeno.actividad, self.inicio + timedelta(days=1),
+            "Otra aula ajena", [comision_ajena],
+        )
+        crear_sct(inscripcion_ajena, turno_ajeno, destino_ajeno)
+        self.entrar(self.doc1)
+
+        materias = self.client.get(reverse("SCT:materias"))
+        self.assertContains(materias, self.catedra.nombre)
+        self.assertNotContains(materias, "Otra materia")
+
+        padron = self.client.get(reverse("SCT:padron"))
+        self.assertContains(padron, "Alfa")
+        self.assertNotContains(padron, "Ajena")
+        self.assertEqual(
+            set(padron.context["formulario"].fields["catedras"].queryset.values_list("pk", flat=True)),
+            {self.catedra.pk},
+        )
+
+        turnos = self.client.get(reverse("SCT:docente_turnos"))
+        self.assertEqual(
+            {turno.pk for turno in turnos.context["pagina"]},
+            {self.turno_a.pk, self.turno_b.pk},
+        )
+        self.assertEqual(
+            set(turnos.context["formulario"].fields["catedra"].queryset.values_list("pk", flat=True)),
+            {self.catedra.pk},
+        )
+
+        selector_creacion = self.client.get(reverse("SCT:docente_turnos_crear"))
+        self.assertContains(selector_creacion, self.catedra.nombre)
+        self.assertNotContains(selector_creacion, "Otra materia")
+        cambios = self.client.get(reverse("SCT:docente_cambios"))
+        self.assertNotContains(cambios, "Ajena")
+        excepcional = self.client.get(reverse("SCT:docente_excepcional"))
+        self.assertNotContains(excepcional, "Otra materia")
+        self.assertTrue(all(
+            turno.actividad.unidad.cursada.catedra_id == self.catedra.pk
+            for turno in excepcional.context["formulario"].fields["turno"].queryset
+        ))
+
     def test_detalle_propio_y_ajeno(self):
         self.entrar(self.doc1)
         r = self.client.get(reverse("SCT:docente_turno", args=[self.turno_a.pk]))
         self.assertEqual(r.status_code, 200)
         self.assertContains(r, "Alfa")
-        self.assertNotContains(r, "Gamma")
         r = self.client.get(reverse("SCT:docente_turno", args=[self.turno_b.pk]))
-        self.assertEqual(r.status_code, 404)
+        self.assertEqual(r.status_code, 200)
+        self.assertContains(r, "Gamma")
 
     def test_detalle_inexistente_da_404(self):
         self.entrar(self.admin)
@@ -342,7 +538,8 @@ class VistasTests(BaseDocentes):
 
     def test_exportar_turno_ajeno_da_404(self):
         self.entrar(self.doc1)
-        r = self.client.get(reverse("SCT:docente_exportar", args=[self.turno_b.pk]))
+        turno_ajeno = self.crear_turno_fuera_de_alcance()
+        r = self.client.get(reverse("SCT:docente_exportar", args=[turno_ajeno.pk]))
         self.assertEqual(r.status_code, 404)
 
     def test_exportar_solo_acepta_get(self):
@@ -355,7 +552,7 @@ class VistasTests(BaseDocentes):
         url = reverse("SCT:asignaciones")
         self.assertEqual(self.client.get(url).status_code, 200)
         r = self.client.post(url, {
-            "docente": self.doc2.pk, "comision": self.com2.pk, "unidad": self.unidad.pk,
+            "docente": self.doc2.pk, "comisiones": [self.com2.pk], "unidades": [self.unidad.pk],
             "modalidad": "fija", "turno": "",
         })
         self.assertRedirects(r, url, fetch_redirect_response=False)
@@ -364,9 +561,24 @@ class VistasTests(BaseDocentes):
     def test_asignacion_duplicada_muestra_el_error(self):
         self.entrar(self.admin)
         r = self.client.post(reverse("SCT:asignaciones"), {
-            "docente": self.doc1.pk, "comision": self.com1.pk, "unidad": self.unidad.pk,
+            "docente": self.doc1.pk, "comisiones": [self.com1.pk], "unidades": [self.unidad.pk],
             "modalidad": "fija", "turno": "",
         })
         self.assertEqual(r.status_code, 200)
         self.assertContains(r, "ya existe")
         self.assertEqual(AsignacionDocente.objects.filter(docente=self.doc1).count(), 1)
+
+    def test_formulario_asigna_varias_comisiones_y_unidades(self):
+        self.entrar(self.admin)
+        unidad_dos = Unidad.objects.create(
+            cursada=self.cursada, numero=2, fecha_inicio=timezone.localdate(),
+            fecha_fin=timezone.localdate() + timedelta(days=30),
+        )
+        respuesta = self.client.post(reverse("SCT:asignaciones"), {
+            "docente": self.doc2.pk,
+            "comisiones": [self.com1.pk, self.com2.pk],
+            "unidades": [self.unidad.pk, unidad_dos.pk],
+            "modalidad": "fija", "turno": "",
+        })
+        self.assertRedirects(respuesta, reverse("SCT:asignaciones"))
+        self.assertEqual(AsignacionDocente.objects.filter(docente=self.doc2).count(), 4)

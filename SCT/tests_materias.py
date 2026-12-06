@@ -169,8 +169,9 @@ class DetalleMateriaTests(TestCase):
 
         r = self.client.post(reverse("SCT:materia_recurso_nuevo", args=[self.cat.pk, "turnos"]), {
             "actividad": actividad.pk,
-            "inicio": self.inicio.strftime("%Y-%m-%dT%H:%M"),
-            "fin": (self.inicio.replace(hour=12)).strftime("%Y-%m-%dT%H:%M"),
+            "dia": self.inicio.strftime("%Y-%m-%d"),
+            "hora_inicio": self.inicio.strftime("%H:%M"),
+            "hora_fin": self.inicio.replace(hour=12).strftime("%H:%M"),
             "aula": "Aula 1", "capacidad": 30, "comisiones": [self.comision.pk],
         })
         self.assertRedirects(r, reverse("SCT:materia_detalle", args=[self.cat.pk]) + f"#actividad-{actividad.pk}", fetch_redirect_response=False)

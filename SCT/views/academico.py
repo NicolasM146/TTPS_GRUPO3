@@ -20,6 +20,7 @@ from SCT.services.academico import (
     MODELOS, catedras_visibles, cronograma_inscripciones, eliminar_actividad, eliminar_catedra,
     es_admin, exigir_gestion, guardar, guardar_catedra, inscripciones_alumno, inscripciones_demo, perfil,
 )
+from SCT.views.usuarios import restringida
 
 
 @require_safe
@@ -122,19 +123,19 @@ def materia_form(request, pk=None):
     exigir_gestion(request.user, "catedras")
     if pk is None:
         if not es_admin(request.user):
-            raise PermissionDenied("Solo administración puede crear materias.")
+            raise PermissionDenied("Solo administración puede crear cátedras.")
         catedra = None
-        titulo = "Crear materia"
+        titulo = "Crear cátedra"
     else:
         catedra = get_object_or_404(catedras_visibles(request.user), pk=pk)
-        titulo = f"Editar materia · {catedra.nombre}"
+        titulo = f"Editar cátedra · {catedra.nombre}"
     form_cls = formulario("catedras")
     form = form_cls(request.POST or None, instance=catedra, user=request.user)
     if request.method == "POST" and form.is_valid():
         guardar_catedra(request.user, form)
         messages.success(
             request,
-            "Materia creada correctamente." if pk is None else "Materia actualizada correctamente.",
+            "Cátedra creada correctamente." if pk is None else "Cátedra actualizada correctamente.",
         )
         return redirect("SCT:materias")
     return render(request, "academico/materia_form.html", {
@@ -149,7 +150,7 @@ def materia_form(request, pk=None):
 @require_http_methods(["GET", "POST"])
 def eliminar_materia(request, pk):
     if not es_admin(request.user):
-        raise PermissionDenied("Solo administración puede eliminar materias.")
+        raise PermissionDenied("Solo administración puede eliminar cátedras.")
     catedra = get_object_or_404(Catedra, pk=pk)
     alumnos_activos = Inscripcion.objects.filter(
         cursada__catedra=catedra, fecha_baja__isnull=True,
@@ -158,7 +159,7 @@ def eliminar_materia(request, pk):
     if request.method == "POST":
         try:
             eliminar_catedra(request.user, catedra)
-            messages.success(request, f"Materia «{catedra.nombre}» eliminada.")
+            messages.success(request, f"Cátedra «{catedra.nombre}» eliminada.")
             return redirect("SCT:materias")
         except ValidationError as exc:
             error = exc.messages[0]
@@ -176,7 +177,7 @@ RECURSOS_MATERIA = {
     "actividades": ("actividad", "Actividad"),
     "turnos": ("turno", "Turno"),
 }
-# Filtro de pertenencia a la materia por recurso.
+# Filtro de pertenencia a la cátedra por recurso.
 FILTRO_MATERIA = {
     "cursadas": "catedra",
     "comisiones": "cursada__catedra",
@@ -184,7 +185,7 @@ FILTRO_MATERIA = {
     "actividades": "unidad__cursada__catedra",
     "turnos": "actividad__unidad__cursada__catedra",
 }
-# Campos relacionales que deben limitarse a la materia.
+# Campos relacionales que deben limitarse a la cátedra.
 RESTRICCION_CAMPOS = {
     ("cursadas", "catedra"): "pk",
     ("comisiones", "cursada"): "catedra",
@@ -196,7 +197,7 @@ RESTRICCION_CAMPOS = {
 
 
 def _estructura_materia(catedra):
-    """Cursadas → comisiones y unidades → actividades → turnos de una materia."""
+    """Cursadas → comisiones y unidades → actividades → turnos de una cátedra."""
     cursadas = Cursada.objects.filter(catedra=catedra).order_by("-periodo")
     resultado = []
     for cursada in cursadas:
@@ -251,7 +252,7 @@ def materia_detalle(request, pk):
     })
 
 
-# Campo "padre" que ya está definido por el contexto de la materia.
+# Campo "padre" que ya está definido por el contexto de la cátedra.
 CAMPO_PADRE = {
     "cursadas": ("catedra", Catedra),
     "comisiones": ("cursada", Cursada),
@@ -306,6 +307,10 @@ def materia_recurso(request, pk, recurso, obj_pk=None, recuperacion=False):
         raise Http404
     exigir_gestion(request.user, recurso)
     catedra = get_object_or_404(catedras_visibles(request.user), pk=pk)
+    volver_turnos = (
+        recurso in ("unidades", "actividades", "turnos")
+        and (request.GET.get("desde") == "turnos" or request.POST.get("desde") == "turnos")
+    )
     instancia = None
     if obj_pk is not None:
         instancia = get_object_or_404(
@@ -323,7 +328,7 @@ def materia_recurso(request, pk, recurso, obj_pk=None, recuperacion=False):
         if rec == recurso and campo in form.fields:
             valor = catedra.pk if ruta == "pk" else catedra
             form.fields[campo].queryset = form.fields[campo].queryset.filter(**{ruta: valor})
-    # El padre ya está definido por la materia donde se trabaja: no se vuelve a elegir.
+    # El padre ya está definido por la cátedra donde se trabaja: no se vuelve a elegir.
     campo_padre, _ = CAMPO_PADRE[recurso]
     padre = _padre_del_contexto(request, recurso, catedra, instancia)
     contexto = [catedra.nombre]
@@ -347,6 +352,8 @@ def materia_recurso(request, pk, recurso, obj_pk=None, recuperacion=False):
             form.add_error(None, exc)
         else:
             messages.success(request, f"{etiqueta_recurso} guardada correctamente.")
+            if volver_turnos:
+                return redirect(f"{reverse('SCT:docente_turnos')}?catedra={catedra.pk}")
             return redirect(_volver(catedra, _ancla(objeto)))
     titulo = (
         f"{'Editar' if instancia and instancia.pk else 'Nuevo'} {singular}"
@@ -358,10 +365,41 @@ def materia_recurso(request, pk, recurso, obj_pk=None, recuperacion=False):
         "subtitulo": " · ".join(contexto),
         "formulario": form,
         "editando": instancia is not None and instancia.pk is not None,
+        "volver_turnos": volver_turnos,
         "url_cancelar": _volver(
             catedra,
             _ancla(instancia) if instancia is not None and instancia.pk else ancla_padre,
-        ),
+        ) if not volver_turnos else f"{reverse('SCT:docente_turnos')}?catedra={catedra.pk}",
+    })
+
+
+@restringida(admin=True)
+@never_cache
+@require_http_methods(["GET", "POST"])
+def tipo_actividad_nuevo(request):
+    exigir_gestion(request.user, "tipos")
+    catedra_id = request.GET.get("catedra") or request.POST.get("catedra")
+    catedra = catedras_visibles(request.user).filter(pk=catedra_id).first() if catedra_id else None
+    formulario_tipo = formulario("tipos")(request.POST or None, user=request.user)
+    url_volver = reverse("SCT:docente_turnos_crear")
+    if catedra:
+        url_volver = f"{url_volver}?catedra={catedra.pk}"
+    if request.method == "POST" and formulario_tipo.is_valid():
+        try:
+            guardar(request.user, "tipos", formulario_tipo)
+        except ValidationError as exc:
+            formulario_tipo.add_error(None, exc)
+        else:
+            messages.success(request, "Tipo de actividad creado correctamente.")
+            return redirect(url_volver)
+    return render(request, "academico/materia_form.html", {
+        "titulo": "Nuevo tipo de actividad",
+        "subtitulo": "Catálogo compartido de tipos de actividad.",
+        "formulario": formulario_tipo,
+        "editando": False,
+        "volver_turnos": True,
+        "catedra": catedra,
+        "url_cancelar": url_volver,
     })
 
 

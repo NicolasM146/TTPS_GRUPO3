@@ -3,15 +3,23 @@ from django.core.exceptions import ValidationError
 from django.utils import timezone
 
 from SCT.forms.academico import etiqueta
-from SCT.models import AsignacionDocente, Comision, PerfilUsuario, Turno, Unidad
-from SCT.services.academico import alcance
+from SCT.models import AsignacionDocente, Catedra, Comision, PerfilUsuario, Turno, Unidad
+from SCT.services.academico import alcance, catedras_visibles
 
 
 class FiltroTurnosForm(forms.Form):
+    catedra = forms.ModelChoiceField(
+        label="Cátedra", queryset=Catedra.objects.none(), required=False,
+        empty_label="Todas las cátedras",
+    )
     desde = forms.DateField(label="Desde", required=False,
                             widget=forms.DateInput(format="%Y-%m-%d", attrs={"type": "date"}))
     hasta = forms.DateField(label="Hasta", required=False,
                             widget=forms.DateInput(format="%Y-%m-%d", attrs={"type": "date"}))
+
+    def __init__(self, *args, user, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["catedra"].queryset = catedras_visibles(user).order_by("nombre", "pk")
 
     def clean(self):
         datos = super().clean()
@@ -20,14 +28,31 @@ class FiltroTurnosForm(forms.Form):
         return datos
 
 
+class SelectorCatedraForm(forms.Form):
+    catedra = forms.ModelChoiceField(
+        label="Cátedra", queryset=Catedra.objects.none(),
+        empty_label="Seleccioná una cátedra",
+    )
+
+    def __init__(self, *args, user, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["catedra"].queryset = catedras_visibles(user).order_by("nombre", "pk")
+
+
 class AsignacionForm(forms.Form):
     """RF22. Las reglas de negocio las valida el servicio; acá solo se eligen los datos."""
     docente = forms.ModelChoiceField(label="Docente", queryset=PerfilUsuario.objects.none(),
                                      empty_label="Seleccioná un docente")
-    comision = forms.ModelChoiceField(label="Comisión", queryset=Comision.objects.none(),
-                                      empty_label="Seleccioná una comisión")
-    unidad = forms.ModelChoiceField(label="Unidad temática", queryset=Unidad.objects.none(),
-                                    empty_label="Seleccioná una unidad")
+    comisiones = forms.ModelMultipleChoiceField(
+        label="Comisiones", queryset=Comision.objects.none(),
+        help_text="Podés marcar varias comisiones. Se asignará cada una a todas las unidades seleccionadas.",
+        widget=forms.CheckboxSelectMultiple(attrs={"class": "selector-asignacion"}),
+    )
+    unidades = forms.ModelMultipleChoiceField(
+        label="Unidades temáticas", queryset=Unidad.objects.none(),
+        help_text="Podés marcar varias unidades. Se creará una asignación por cada combinación.",
+        widget=forms.CheckboxSelectMultiple(attrs={"class": "selector-asignacion"}),
+    )
     modalidad = forms.ChoiceField(label="Modalidad", choices=AsignacionDocente.Modalidad.choices)
     turno = forms.ModelChoiceField(
         label="Turno (solo rotativa)", queryset=Turno.objects.none(), required=False,
@@ -43,18 +68,37 @@ class AsignacionForm(forms.Form):
         self.fields["docente"].label_from_instance = lambda p: (
             f"{p.usuario.last_name}, {p.usuario.first_name} · {p.correo}"
         )
-        self.fields["comision"].queryset = Comision.objects.select_related(
+        self.fields["comisiones"].queryset = Comision.objects.select_related(
             "cursada__catedra",
         ).order_by("cursada__catedra__nombre", "numero")
-        self.fields["comision"].label_from_instance = etiqueta
-        self.fields["unidad"].queryset = Unidad.objects.select_related(
+        self.fields["comisiones"].label_from_instance = etiqueta
+        self.fields["unidades"].queryset = Unidad.objects.select_related(
             "cursada__catedra",
         ).order_by("cursada__catedra__nombre", "numero")
-        self.fields["unidad"].label_from_instance = etiqueta
+        self.fields["unidades"].label_from_instance = etiqueta
         self.fields["turno"].queryset = Turno.objects.select_related(
             "actividad__unidad__cursada__catedra",
         ).order_by("-inicio")
         self.fields["turno"].label_from_instance = etiqueta
+
+    def clean(self):
+        datos = super().clean()
+        comisiones = datos.get("comisiones")
+        unidades = datos.get("unidades")
+        if comisiones and unidades:
+            catedras = {comision.cursada.catedra_id for comision in comisiones}
+            catedras.update(unidad.cursada.catedra_id for unidad in unidades)
+            if len(catedras) != 1:
+                raise ValidationError("Elegí comisiones y unidades de una sola cátedra.")
+        if datos.get("modalidad") == AsignacionDocente.Modalidad.ROTATIVA:
+            if unidades and unidades.count() != 1:
+                self.add_error("unidades", "Una asignación rotativa corresponde a una sola unidad.")
+            turno = datos.get("turno")
+            if turno and comisiones and any(
+                not turno.comisiones.filter(pk=comision.pk).exists() for comision in comisiones
+            ):
+                self.add_error("comisiones", "Las comisiones deben estar habilitadas para el turno elegido.")
+        return datos
 
 
 class MotivoForm(forms.Form):

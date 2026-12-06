@@ -158,12 +158,12 @@ def padron(request):
             "inscripciones": [],
             "bajas": [],
         })
-        alumno["catedras"].add(inscripcion.cursada.catedra.nombre)
         alumno["inscripciones"].append(
             f"{inscripcion.cursada.catedra.nombre}: {inscripcion.fecha_alta:%d/%m/%Y}"
             + (f" · Baja {inscripcion.fecha_baja:%d/%m/%Y}" if inscripcion.fecha_baja else " · Vigente")
         )
         if not inscripcion.fecha_baja:
+            alumno["catedras"].add(inscripcion.cursada.catedra.nombre)
             alumno["bajas"].append(inscripcion.pk)
     query = request.GET.copy()
     query.pop("pagina", None)
@@ -244,6 +244,8 @@ def cuenta(request, pk=None, crear_alumno=False):
         inicial["comisiones"] = p.inscripcion_set.filter(fecha_baja__isnull=True).values_list("comision_id", flat=True)
         inicial["catedras"] = MembresiaDocente.objects.filter(docente=p).values_list("catedra_id", flat=True)
     form = CuentaForm(request.POST or None, initial=inicial)
+    if not p or p.rol != PerfilUsuario.Rol.ALUMNO:
+        form.fields.pop("motivo_baja", None)
     if crear_alumno:
         form.fields['rol'].choices = [(PerfilUsuario.Rol.ALUMNO, 'Alumno')]
         form.fields['rol'].initial = PerfilUsuario.Rol.ALUMNO

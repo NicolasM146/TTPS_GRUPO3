@@ -75,8 +75,10 @@ def guardar_cuenta(actor, datos, cuenta_id=None):
     comisiones = list(datos.get("comisiones", []))
     catedras = list(datos.get("catedras", []))
     rol = datos["rol"]
-    if rol == PerfilUsuario.Rol.ALUMNO and (not datos.get("legajo") or not comisiones):
-        raise ValidationError("El estudiante requiere legajo y al menos una comisión.")
+    if rol == PerfilUsuario.Rol.ALUMNO and (
+        not datos.get("legajo") or (nueva and not comisiones)
+    ):
+        raise ValidationError("El estudiante requiere legajo y, al crearlo, al menos una comisión.")
     if rol == PerfilUsuario.Rol.DOCENTE and not catedras:
         raise ValidationError("El docente requiere al menos una cátedra.")
     cursadas = [c.cursada_id for c in comisiones]
@@ -85,11 +87,24 @@ def guardar_cuenta(actor, datos, cuenta_id=None):
     if nueva:
         p = crear_perfil(**{k: datos.get(k, "") for k in ("nombre", "apellido", "correo", "rol", "legajo", "dni")})
         antes = None
+        inscripciones_a_dar_de_baja = []
     else:
         p = PerfilUsuario.objects.select_for_update().select_related("usuario").get(pk=cuenta_id)
         antes = datos_publicables(p)
         if p.rol != rol:
             raise ValidationError("Para conservar el historial, esta pantalla no permite cambiar el rol de una cuenta existente.")
+        inscripciones_a_dar_de_baja = []
+        if rol == PerfilUsuario.Rol.ALUMNO:
+            seleccionadas = {comision.pk for comision in comisiones}
+            inscripciones_actuales = Inscripcion.objects.select_for_update().filter(
+                alumno=p, fecha_baja__isnull=True,
+            ).order_by("pk")
+            inscripciones_a_dar_de_baja = [
+                inscripcion for inscripcion in inscripciones_actuales
+                if inscripcion.comision_id not in seleccionadas
+            ]
+            if inscripciones_a_dar_de_baja and not datos.get("motivo_baja", "").strip():
+                raise ValidationError("Indicá el motivo para registrar la baja de inscripción.")
         if p.email_confirmado_en and p.correo.lower() != datos["correo"].lower():
             raise ValidationError("El correo de una cuenta activada requiere un proceso de revisión de identidad.")
         p.usuario.first_name = datos["nombre"]
@@ -100,10 +115,14 @@ def guardar_cuenta(actor, datos, cuenta_id=None):
         if "dni" in datos:
             p.dni = datos["dni"]
         p.full_clean()
-        p.usuario.full_clean()
+        # El username de alumnos puede ser su legajo (p. ej. "10001/1"); no se
+        # modifica en esta pantalla y su formato no coincide con el validador Django.
+        p.usuario.full_clean(exclude=["username"])
         p.usuario.save()
         p.save()
     if rol == PerfilUsuario.Rol.ALUMNO:
+        for inscripcion in inscripciones_a_dar_de_baja:
+            _baja_inscripcion(actor, inscripcion, datos["motivo_baja"].strip())
         for comision in comisiones:
             inscribir(p, comision)
     if rol == PerfilUsuario.Rol.DOCENTE:

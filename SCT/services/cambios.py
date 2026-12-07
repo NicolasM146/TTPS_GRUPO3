@@ -60,10 +60,15 @@ def turno_origen(inscripcion, actividad):
     return turnos[0]
 
 
+def origen_operativo(origen):
+    """¿El turno de origen y su actividad siguen habilitados (la clase se dicta)?"""
+    return (origen.estado == EstadoCronograma.HABILITADO
+            and origen.actividad.estado == EstadoCronograma.HABILITADO)
+
+
 def origen_con_lugar(origen):
     """¿Puede el estudiante volver a su turno de origen? Se evalúa con su SCT todavía activo."""
-    if (origen.estado != EstadoCronograma.HABILITADO
-            or origen.actividad.estado != EstadoCronograma.HABILITADO):
+    if not origen_operativo(origen):
         return False
     plazas, _ = cupos(origen)
     return plazas >= 1
@@ -196,8 +201,7 @@ def cancelar_sct_propio(user, sct_id):
     if ahora >= limite:
         raise ValidationError("Ya no se puede cancelar: pasó el plazo mínimo de anticipación.")
     origen = cambio.turno_origen
-    if (origen.estado != EstadoCronograma.HABILITADO
-            or origen.actividad.estado != EstadoCronograma.HABILITADO):
+    if not origen_operativo(origen):
         raise ValidationError(
             "No podés cancelar el cambio: tu turno original está suspendido o cancelado."
         )

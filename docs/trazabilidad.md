@@ -8,16 +8,16 @@
 | RF08.1–RF08.4 | Usuarios | Listado, alta con invitación, edición segura, desactivación y reactivación lógica; pills visuales de rol y estado | UsuariosTests cubre alta, edición, permisos, desactivación y auditoría. Reactivación: pendiente de prueba automatizada; compilación frontend verificada con `npm run build` |
 | RF17 | Padrón | Filtros por legajo, DNI, nombre y fecha de inscripción con alcance docente | UsuariosTests: búsqueda y privacidad entre cátedras |
 | RF21 | Inscripciones | Baja individual o global, plazas derivadas y cancelación de SCT futuros | UsuariosTests: baja con SCT, otra cátedra vigente, idempotencia e historial |
-| RF02 | Académico | Validación y guardado de políticas con alcance por cátedra y auditoría. Pantalla pendiente | AcademicoTests.test_politica_se_guarda_y_audita |
-| RF09.1–RF09.3 | Académico | Servicios de alta/edición y baja lógica de actividad sin SCT vinculados. Pantallas pendientes | Validación de horarios, capacidad, relaciones y baja |
+| RF02 | Académico | Políticas y ventanas por cátedra con alcance; la auditoría distingue `RF02` de `editar_catedra` (D32) | `test_politica_se_guarda_y_audita`, `test_editar_solo_identidad_no_emite_rf02`, `test_editar_identidad_y_politica_emite_dos_eventos` |
+| RF09.1–RF09.3 | Académico | Alta (`RF09.1`), edición (`RF09.3`) y baja lógica (`RF09.2`) de actividad; turnos y recuperaciones conservan su código (D32) | `test_rf91_registrar_actividad_y_turno_con_auditoria`, `test_rf93_modificar_actividad`, `test_rf92_eliminar_actividad_baja_logica` |
 | RF11 | Cronograma | Consulta por inscripción, apertura de la unidad siguiente el día de cierre, filtro de comisión de destino, cupos y exclusión de recuperaciones ajenas | Límite de fecha, visibilidad de unidades y turnos reprogramados, filtro, permisos y cupos |
 | RF23 | Académico | Alta separada de turnos habituales y recuperaciones desde el detalle de materia; la recuperación se determina por su ruta, sin casilla en el formulario. Restricción por comisiones habilitadas, separación visual y auditoría RF23 | `test_recuperacion_restringida_desde_formulario`, `test_alta_dedicada_no_muestra_casilla_y_separa_turnos`, `test_formulario_comun_ignora_intento_de_marcar_recuperacion` |
-| RF10, RF22 | Operaciones docentes | Asignaciones existentes definen alcance; gestión y suspensión pendientes del módulo 4 | Sin implementación nueva de esos flujos |
+| RF10, RF22 | Operaciones docentes | Asignación docente y suspensión/cancelación de turnos o actividades con cancelación de los SCT afectados | Tests del módulo 4 (`AsignacionTests`, `SuspensionTests`) |
 | RF18 | Cambios | Consulta de movimientos por alumno con filtro de fechas, página propia y enlace desde el padrón. Los datos reales dependen del módulo 3 | MovimientosTests: permisos, aislamiento por alumno, orden, fechas, cancelación y 404 |
 | RF12–RF14 | Cambios | Motor de solicitud, cancelación propia, comprobante e historial del estudiante | `tests_cambios`: `SolicitudTests`, `CancelacionPropiaTests`, `ConsultaTests`, `VistasCambiosTests` |
 | RF15–RF16 | Operaciones docentes | Turnos asignados y exportación CSV del día | Tests del módulo 4 |
 | RF24–RF25 | Estadísticas y alertas | Panel de métricas y panel de alertas con configuración de umbrales | EstadisticasTests, AlertasTests |
-| RF26–RF27 | Auditoría | Registro inmutable; consulta exclusiva de administradores con filtros por fecha, usuario, rol, acción y entidad. RF12/RF13 auditados; cobertura RF10/RF19/RF20 en módulo 4 | ConsultaAuditoriaTests, `tests_cambios` |
+| RF26–RF27 | Auditoría | Registro inmutable; consulta exclusiva de administradores con filtros por fecha, usuario, rol, acción y entidad. Cobertura de RF02, RF09.x, RF10, RF12, RF13, RF19 y RF20 | ConsultaAuditoriaTests y pruebas de los módulos 2, 3 y 4 |
 
 
 
@@ -32,9 +32,9 @@ Estados: **Hecho** (implementado y con pruebas escritas), **Pendiente** (falta i
 | RF15 | Consultar turnos y actividades asignados | `services/docentes.py` (`turnos_del_docente`, `turno_autorizado`, `detalle_turno`), `views/docentes.py` (`turnos`, `turno_detalle`), `templates/docentes/turnos.html`, `turno_detalle.html` | Hecho | `AlcanceTests`, `VistasTests` |
 | RF16 | Exportar listado del día (CSV) | `services/docentes.py` (`esperados`, `exportar_csv`), `views/docentes.py` (`exportar`) | Hecho | `EsperadosCsvTests`, `VistasTests` |
 | RF22 | Asignar docentes (fija o rotativa) | `services/docentes.py` (`asignar_docente`), `forms/docentes.py`, `views/docentes.py` (`asignaciones`), `templates/docentes/asignaciones.html` | Hecho | `AsignacionTests`, `VistasTests` |
-| RF10 | Suspender o cancelar turnos y actividades | — | Bloqueado: servicio del módulo 3 | — |
-| RF19 | Cancelar el SCT de un estudiante | — | Bloqueado: servicio del módulo 3 | — |
-| RF20 | Crear SCT excepcional (sobrecupo) | — | Bloqueado: servicio del módulo 3 | — |
+| RF10 | Suspender o cancelar turnos y actividades | `services/sct_admin.py` (`suspender_turno_y_cancelar_sct`, `suspender_actividad_y_cancelar_sct`) | Hecho; cancela los SCT hacia el turno o actividad y deja pendientes solo si el origen sigue operativo (D16) | `SuspensionTests` |
+| RF19 | Cancelar el SCT de un estudiante | `services/sct_admin.py` (`cancelar_sct_administrativo`), `views/docentes.py` | Hecho | `CancelacionTests` |
+| RF20 | Crear SCT excepcional (sobrecupo) | `services/sct_admin.py` (`crear_sct_excepcional`) | Hecho | `ExcepcionalTests` |
 
 ## Requisitos transversales
 
@@ -49,11 +49,15 @@ Estados: **Hecho** (implementado y con pruebas escritas), **Pendiente** (falta i
 
 | Con quién | Qué falta | Ver |
 |---|---|---|
-| Módulo 3 | Servicios `cancelar_sct_administrativo`, `crear_sct_excepcional`, `suspender_turno_y_cancelar_sct`; definir "efectivo" y `reubicacion_pendiente` | D3, D4, D7 |
 | Módulo 2 | Restricciones de `AsignacionDocente` en una migración | D6 |
 
-Resuelto por el módulo 5: `ACCIONES` ya incluye `RF22`, `RF10`, `RF19` y `RF20`,
-y el código nuevo de auditoría usa `registrar()` (D8, D9).
+Resuelto: los servicios `cancelar_sct_administrativo`, `crear_sct_excepcional` y
+`suspender_turno_y_cancelar_sct` viven en `services/sct_admin.py`; `efectivo` se
+deriva en consulta (D23) y `reubicacion_pendiente` se define en D16.
+
+Resuelto por el módulo 5: `ACCIONES` ya incluye `RF02`, `RF09.1`–`RF09.3`,
+`RF22`, `RF10`, `RF19` y `RF20`, y el código nuevo de auditoría usa
+`registrar()` (D8, D9).
 
 ## Cómo verificar
 
@@ -70,18 +74,14 @@ docker compose run --rm web python manage.py test SCT
 |---|---|---|---|---|
 | RF27 | Consultar auditoría con filtros por fecha, usuario, rol, acción y entidad; detalle expandible por evento | `views/auditoria.py`, `templates/auditoria/registro.html`, `static/SCT/js/detalle-auditoria.js`, `templates/usuarios/paginacion.html` | Hecho: filtros nativos, "Ver detalle" con estado anterior/actual y justificación, paginación con Primera/Última (D30, D31) | `ConsultaAuditoriaTests` (9) |
 | RF18 | Movimientos de un alumno con filtro de fechas | `services/movimientos.py`, `views/movimientos.py`, `templates/movimientos/alumno.html`, enlace en el padrón | Hecho con fixtures; muestra el estado derivado (D23, D28) y los datos reales dependen del módulo 3 | `MovimientosTests` (9) |
-| RF26 | Registro inmutable y cobertura de operaciones | `models/auditoria.py`, `migrations/0003_auditoria_inmutable.py`, catálogo `ACCIONES` | Infraestructura hecha; catálogo ampliado con códigos de los módulos 1 y 2 (D25) y configuración de alertas auditada (D19); cobertura de RF10, RF12, RF13, RF19 y RF20 pendiente de los módulos 3 y 4 | `ConsultaAuditoriaTests` y pruebas de cada módulo |
+| RF26 | Registro inmutable y cobertura de operaciones | `models/auditoria.py`, `migrations/0003_auditoria_inmutable.py`, catálogo `ACCIONES` | Infraestructura hecha; catálogo ampliado (D25), configuración de alertas auditada (D19) y emisión de RF02/RF09.x por el módulo 2 (D32) más RF10, RF12, RF13, RF19 y RF20 | `ConsultaAuditoriaTests` y pruebas de cada módulo |
 | RF24 | Estadísticas de uso por período | `services/estadisticas.py`, `views/estadisticas.py`, `templates/estadisticas/panel.html` | Hecho; `activos` sólo vigentes, señales `con_turno_realizado`/`activos_vencidos` (D26) y rango inválido sin métricas (D27); el detalle agrupa por cátedra y período | `EstadisticasTests` (8) |
-| RF25 | Panel de alertas: cupo al límite, reubicación pendiente y solicitudes fallidas recurrentes | `models/alertas.py`, `migrations/0004_configuracionalertas_intentofallidosct.py`, `services/alertas.py`, `views/alertas.py`, `templates/alertas/panel.html`, `templates/alertas/configuracion.html` | Hecho; acordeón por bloque, comisiones afectadas en la alerta de cupo (D29) y configuración auditada (D19, D20); la alerta de intentos queda vacía hasta que el módulo 3 escriba `IntentoFallidoSCT` (D15) | `AlertasTests` (17) |
+| RF25 | Panel de alertas: cupo al límite, reubicación pendiente y solicitudes fallidas recurrentes | `models/alertas.py`, `migrations/0004_configuracionalertas_intentofallidosct.py`, `services/alertas.py`, `views/alertas.py`, `templates/alertas/panel.html`, `templates/alertas/configuracion.html` | Hecho; acordeón por bloque, comisiones afectadas en la alerta de cupo (D29), configuración auditada (D19, D20) y reubicación pendiente solo con origen operativo (D16); los intentos fallidos los escribe el módulo 3 (D22) | `AlertasTests` (17) |
 
 ## Dependencias abiertas del módulo 5
 
 | Con quién | Qué falta | Ver |
 |---|---|---|
-| Módulo 3 | Escribir `IntentoFallidoSCT` en cada rechazo, fuera de la transacción que se revierte | D15 |
-| Módulo 3 | Activar `reubicacion_pendiente` solo cuando no hay lugar en el origen | D16 |
-| Módulo 3 | Asignar `efectivo` o confirmar que no se usará; el panel ya separa `activos` vigentes de `activos_vencidos` y de `con_turno_realizado` | D17, D26 |
-| Módulo 3/4 | Eventos RF10, RF12, RF13, RF19 y RF20 en `registrar()` | D9, D10 |
 | Módulos 1 y 4 | Revisar los botones Primera/Última en el template de paginación compartido | D31 |
 
 ## Cómo verificar

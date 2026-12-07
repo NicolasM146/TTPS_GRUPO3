@@ -165,7 +165,7 @@ class DetalleMateriaTests(TestCase):
         })
         actividad = Actividad.objects.get(nombre="TP 1")
         self.assertRedirects(r, reverse("SCT:materia_detalle", args=[self.cat.pk]) + f"#actividad-{actividad.pk}", fetch_redirect_response=False)
-        self.assertTrue(EventoAuditoria.objects.filter(operacion="alta_academica", entidad_id=actividad.pk, entidad="actividad").exists())
+        self.assertTrue(EventoAuditoria.objects.filter(operacion="RF09.1", entidad_id=actividad.pk, entidad="actividad").exists())
 
         r = self.client.post(reverse("SCT:materia_recurso_nuevo", args=[self.cat.pk, "turnos"]), {
             "actividad": actividad.pk,
@@ -187,7 +187,7 @@ class DetalleMateriaTests(TestCase):
         self.assertRedirects(r, reverse("SCT:materia_detalle", args=[self.cat.pk]) + f"#actividad-{actividad.pk}", fetch_redirect_response=False)
         actividad.refresh_from_db()
         self.assertEqual(actividad.nombre, "TP nuevo")
-        self.assertTrue(EventoAuditoria.objects.filter(operacion="edicion_academica", entidad_id=actividad.pk).exists())
+        self.assertTrue(EventoAuditoria.objects.filter(operacion="RF09.3", entidad_id=actividad.pk).exists())
 
     def test_rf92_eliminar_actividad_baja_logica(self):
         from SCT.models import Actividad
@@ -199,7 +199,7 @@ class DetalleMateriaTests(TestCase):
         self.assertRedirects(self.client.post(url), reverse("SCT:materia_detalle", args=[self.cat.pk]) + f"#unidad-{self.unidad.pk}", fetch_redirect_response=False)
         actividad.refresh_from_db()
         self.assertEqual(actividad.estado, "cancelado")
-        self.assertTrue(EventoAuditoria.objects.filter(operacion="baja_actividad", entidad_id=actividad.pk).exists())
+        self.assertTrue(EventoAuditoria.objects.filter(operacion="RF09.2", entidad_id=actividad.pk).exists())
 
     def test_docente_no_gestiona_cursadas_ni_comisiones(self):
         self.client.force_login(self.doc)

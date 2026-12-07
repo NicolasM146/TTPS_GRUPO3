@@ -17,6 +17,7 @@ from SCT.models import (
 )
 from SCT.services.academico import (
     alcance, cronograma_alumno, cupos, eliminar_actividad, exigir_gestion, guardar,
+    guardar_catedra,
 )
 from SCT.tests import RestriccionesSCTTests
 
@@ -94,12 +95,57 @@ class AcademicoTests(TestCase):
             "nombre": catedra.nombre, "codigo": catedra.codigo,
             "anticipacion_minutos": 90, "dias_apertura": 8, "limite_sct_por_defecto": 3,
         }, instance=catedra, user=self.docente)
-        guardar(self.docente, "catedras", form)
+        guardar_catedra(self.docente, form)
         catedra.refresh_from_db()
         self.assertEqual(catedra.anticipacion_minutos, 90)
-        evento = EventoAuditoria.objects.get(operacion="edicion_academica")
+        evento = EventoAuditoria.objects.get(operacion="RF02")
         self.assertEqual(evento.actor, self.docente)
         self.assertEqual(evento.despues["anticipacion_minutos"], 90)
+        self.assertFalse(EventoAuditoria.objects.filter(operacion="editar_catedra").exists())
+
+    def test_editar_solo_identidad_no_emite_rf02(self):
+        catedra = self.cursada.catedra
+        form = formulario("catedras")({
+            "nombre": "Cátedra renombrada", "codigo": catedra.codigo,
+            "anticipacion_minutos": catedra.anticipacion_minutos,
+            "dias_apertura": catedra.dias_apertura,
+            "limite_sct_por_defecto": catedra.limite_sct_por_defecto,
+        }, instance=catedra, user=self.docente)
+        guardar_catedra(self.docente, form)
+        eventos = EventoAuditoria.objects.filter(entidad="catedra", entidad_id=catedra.pk)
+        self.assertTrue(eventos.filter(operacion="editar_catedra").exists())
+        self.assertFalse(eventos.filter(operacion="RF02").exists())
+
+    def test_editar_identidad_y_politica_emite_dos_eventos(self):
+        catedra = self.cursada.catedra
+        form = formulario("catedras")({
+            "nombre": "Cátedra renombrada", "codigo": "NUEVO",
+            "anticipacion_minutos": 120, "dias_apertura": 9, "limite_sct_por_defecto": 2,
+        }, instance=catedra, user=self.docente)
+        guardar_catedra(self.docente, form)
+        eventos = EventoAuditoria.objects.filter(entidad="catedra", entidad_id=catedra.pk)
+        self.assertTrue(eventos.filter(operacion="editar_catedra").exists())
+        self.assertTrue(eventos.filter(operacion="RF02").exists())
+
+    def test_crear_catedra_no_emite_rf02(self):
+        form = formulario("catedras")({
+            "nombre": "Nueva cátedra", "codigo": "NUEVA",
+            "anticipacion_minutos": 30, "dias_apertura": 5, "limite_sct_por_defecto": 2,
+        }, user=self.admin)
+        catedra = guardar_catedra(self.admin, form)
+        eventos = EventoAuditoria.objects.filter(entidad="catedra", entidad_id=catedra.pk)
+        self.assertTrue(eventos.filter(operacion="crear_catedra").exists())
+        self.assertFalse(eventos.filter(operacion="RF02").exists())
+
+    def test_turno_habitual_conserva_codigo_generico(self):
+        comision = Comision.objects.create(cursada=self.cursada, numero=99)
+        form = formulario("turnos")(
+            self.datos_turno(capacidad=30, comisiones=[comision.pk]), user=self.docente,
+        )
+        turno = guardar(self.docente, "turnos", form)
+        self.assertTrue(EventoAuditoria.objects.filter(
+            operacion="alta_academica", entidad="turno", entidad_id=turno.pk,
+        ).exists())
 
     def datos_turno(self, **cambios):
         inicio = self.turnos[0].inicio + timedelta(days=4)
@@ -347,7 +393,7 @@ class AcademicoTests(TestCase):
         eliminar_actividad(self.admin, self.actividad.pk)
         self.actividad.refresh_from_db()
         self.assertEqual(self.actividad.estado, "cancelado")
-        self.assertTrue(EventoAuditoria.objects.filter(operacion="baja_actividad").exists())
+        self.assertTrue(EventoAuditoria.objects.filter(operacion="RF09.2").exists())
 
     def test_actividad_con_sct_no_se_elimina(self):
         CambioTransitorio.objects.create(

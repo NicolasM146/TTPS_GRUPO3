@@ -71,12 +71,16 @@ class CancelacionTests(BaseSctAdmin):
         todos = {i.alumno.legajo for i in regulares_a + regulares_b + externos_b}
         self.assertNotIn("90001/1", todos)
 
-    def test_origen_suspendido_queda_pendiente(self):
-        Turno.objects.filter(pk=self.turno_a.pk).update(estado="suspendido")
-        cambio = crear_sct(self.ins1, self.turno_a, self.turno_b)
-        self.cancelar(cambio)
-        cambio.refresh_from_db()
-        self.assertTrue(cambio.reubicacion_pendiente)
+    def test_origen_no_operativo_no_queda_pendiente(self):
+        for estado in ("suspendido", "cancelado"):
+            with self.subTest(estado=estado):
+                Turno.objects.filter(pk=self.turno_a.pk).update(estado=estado)
+                cambio = crear_sct(self.ins1, self.turno_a, self.turno_b)
+                self.cancelar(cambio)
+                cambio.refresh_from_db()
+                # Si la clase de origen no se dicta, no hay plaza a la que volver:
+                # el caso se resuelve con una recuperación, no con reubicación.
+                self.assertFalse(cambio.reubicacion_pendiente)
 
     def test_motivo_obligatorio_y_sin_cambios_si_falla(self):
         cambio = crear_sct(self.ins1, self.turno_a, self.turno_b)
@@ -197,16 +201,18 @@ class SuspensionTests(BaseSctAdmin):
         with self.assertRaises(Turno.DoesNotExist):
             self.suspender(self.turno_b, actor=self.doc4)
 
-    def test_suspender_actividad_cancela_todo_y_deja_pendientes(self):
+    def test_suspender_actividad_cancela_todo_sin_pendientes(self):
         cambio = crear_sct(self.ins1, self.turno_a, self.turno_b)
         resultado = adm.suspender_actividad_y_cancelar_sct(
             self.doc1.usuario, self.actividad.pk, "suspendido", "Problema edilicio",
         )
-        self.assertEqual(resultado, {"cancelados": 1, "pendientes": 1})
+        # El origen pertenece a la misma actividad suspendida: no hay turno al que
+        # reubicar, así que no se marca pendiente (D16).
+        self.assertEqual(resultado, {"cancelados": 1, "pendientes": 0})
         self.actividad.refresh_from_db()
         cambio.refresh_from_db()
         self.assertEqual(self.actividad.estado, "suspendido")
-        self.assertTrue(cambio.reubicacion_pendiente)
+        self.assertFalse(cambio.reubicacion_pendiente)
         self.assertEqual(EventoAuditoria.objects.filter(operacion="RF10").count(), 1)
 
     def test_suspender_actividad_de_otra_catedra(self):

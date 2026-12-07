@@ -163,6 +163,7 @@ Las marcadas **Pendiente de confirmar** dependen de otro módulo o de la cátedr
 - **Problema:** `cupos()` cuenta ese SCT como salida del origen y no como entrada al destino.
 - **Decisión:** el listado usa la misma lógica. El alumno no aparece en ningún turno hasta que se resuelva la reubicación.
 - **Pendiente de confirmar:** con el módulo 3, que define cuándo se activa ese estado.
+  Resuelto por D16: solo con origen operativo y sin vacante.
 - **Pruebas:** `test_reubicacion_pendiente_no_aparece_en_ningun_listado`.
 
 ## D4. Estado "Efectivo"
@@ -188,8 +189,10 @@ Las marcadas **Pendiente de confirmar** dependen de otro módulo o de la cátedr
 - **Pendiente de confirmar:** las firmas con el módulo 3.
 
 ## D8. Auditoría
-- **Decisión:** se usa `registrar()` de `services/usuarios.py` con los códigos `RF22` (implementado) y `RF10`, `RF19`, `RF20` (a implementar).
-- **Pendiente de confirmar:** que el módulo 5 los agregue al diccionario `ACCIONES` de `views/auditoria.py`, para mostrar nombres descriptivos en lugar del código.
+- **Decisión:** se usa `registrar()` de `services/usuarios.py` con los códigos
+  `RF22`, `RF10`, `RF19` y `RF20`, ya implementados por los módulos 3 y 4.
+- **Efecto:** el módulo 5 los incluye en `ACCIONES` (D25), así que la consulta
+  los muestra con nombre descriptivo en lugar del código.
 
 # Decisiones del módulo 5 — Auditoría, movimientos y panel
 
@@ -207,9 +210,10 @@ Las marcadas **Pendiente de confirmar** dependen de otro módulo o de la cátedr
 
 ## D10. Códigos de auditoría y eventos históricos (RF26, RF27)
 - **Decisión:** los códigos nuevos se guardan con la numeración del SRS
-  (`RF12`, `RF13`, `RF10`, `RF19`, `RF20`). Los eventos históricos con códigos
-  genéricos (`alta_academica`, `edicion_academica`, `baja_actividad`) no se
-  reescriben ni se reinterpretan: conservan su descripción actual.
+  (`RF02`, `RF09.1`–`RF09.3`, `RF10`, `RF12`, `RF13`, `RF19`, `RF20`). Los
+  eventos históricos con códigos genéricos (`alta_academica`,
+  `edicion_academica`, `baja_actividad`) no se reescriben ni se reinterpretan:
+  conservan su descripción actual.
 - **Motivo:** la bitácora es inmutable y no se actualizan filas existentes;
   además, las descripciones existentes fueron definidas por otros módulos.
 - **Efecto:** `ACCIONES` solo recibe claves nuevas, sin modificar las
@@ -227,11 +231,11 @@ Las marcadas **Pendiente de confirmar** dependen de otro módulo o de la cátedr
   bundle y actualización del parámetro de caché en `usuarios/base.html`.
 
 ## D12. Alcance de RF26 en esta etapa
-- **Estado:** la infraestructura está completa (modelo, inmutabilidad,
-  consulta, catálogo). La cobertura de RF10, RF12, RF13, RF19 y RF20 queda
-  pendiente de los módulos 3 y 4.
-- **Efecto:** RF27 puede cerrarse; RF26 no se declara completo hasta que
-  existan esos servicios.
+- **Estado:** la infraestructura está completa (modelo, inmutabilidad, consulta,
+  catálogo). Los módulos 3 y 4 cubren RF10, RF12, RF13, RF19 y RF20; el módulo 2
+  emite RF02 y RF09.1–RF09.3 (D32).
+- **Efecto:** RF26 queda cubierto para las operaciones del catálogo que hoy
+  existen y RF27 puede cerrarse.
 
 ## D13. Leyenda de las tablas (RF18, RF25, RF27)
 - **Problema:** el `<caption>` se mostraba como texto suelto ("630 eventos"),
@@ -277,10 +281,8 @@ Las marcadas **Pendiente de confirmar** dependen de otro módulo o de la cátedr
   para no duplicar la fórmula del módulo 2. Con 54 turnos en el horizonte son
   unas 165 consultas: aceptable para una pantalla de administración. Si el
   volumen crece, se optimiza con una consulta agregada que replique `cupos()`.
-- **Pendiente de confirmar:** RF26 no incluye los cambios de esta configuración
-  en su catálogo (solo referencia RF02). Hoy no se audita; si el equipo quiere
-  trazabilidad, se agrega un código nuevo en `ACCIONES` y una llamada a
-  `registrar()` en la vista de configuración.
+- **Pendiente de confirmar:** la auditoría de los cambios de esta configuración
+  se resolvió después con D19 (`RF25_configuracion`).
 
 ## D15. Solicitudes fallidas recurrentes (RF25)
 - **Problema:** "solicitudes fallidas recurrentes" no tiene definición en el
@@ -296,16 +298,18 @@ Las marcadas **Pendiente de confirmar** dependen de otro módulo o de la cátedr
 - **Trampa importante:** el registro debe escribirse **fuera** del
   `transaction.atomic()` que se revierte. Si se crea dentro del bloque que
   termina en error, el rollback lo borra y la alerta nunca aparece.
-- **Efecto:** el panel muestra los casos recurrentes; el modelo queda vacío
-  hasta que el módulo 3 escriba en él.
+- **Efecto:** el panel muestra los casos recurrentes. El módulo 3 ya escribe en
+  el modelo (`services/cambios.py`) fuera de la transacción revertida (D22).
 
 ## D16. Reubicación pendiente en las alertas (RF25, RF10, RF19)
 - **Decisión:** la alerta se calcula con `CambioTransitorio.reubicacion_pendiente
   = True`; no requiere columnas ni tablas nuevas.
-- **Contrato con el módulo 3:** el flag se activa **solo** cuando la cancelación
-  administrativa o la suspensión no encuentran lugar en el turno de origen. Si
-  se activa en toda cancelación administrativa, la alerta sobre-reporta y deja
-  de ser útil.
+- **Contrato con los módulos 3 y 4:** el flag se activa **solo** cuando el turno
+  de origen sigue operativo (turno y actividad habilitados) pero no tiene lugar
+  para recibir al estudiante. Si el origen está suspendido o cancelado no hay
+  plaza a la que volver: el caso se resuelve con una recuperación (RF23) y no se
+  marca pendiente. Si se activa en toda cancelación administrativa, la alerta
+  sobre-reporta y deja de ser útil.
 - **Efecto:** la vista agrupa los casos de suspensión de turno (RF10) y de
   cancelación administrativa sin vacante (RF19), con una fila por estudiante
   afectado. Muestra estudiante, actividad, turno de origen, turno de destino,
@@ -486,7 +490,35 @@ Las marcadas **Pendiente de confirmar** dependen de otro módulo o de la cátedr
   requerir un job que mute filas históricas (alineado con D17 y `estadisticas.py`).
 
 ## D24. Convivencia con `services/sct_admin.py` (módulo 4)
-- **Decisión:** en esta rama se preservan intactos los servicios provisorios de
-  `services/sct_admin.py` para no introducir conflictos con el módulo 4; las
-  utilidades equivalentes (`bloquear_turnos`, `turno_origen`, `origen_con_lugar`)
-  quedan disponibles en `services/cambios.py` para una unificación posterior.
+- **Decisión:** los servicios del módulo 4 conservan sus firmas, pero reutilizan
+  las utilidades del módulo 3 en lugar de duplicarlas: `bloquear_turnos`,
+  `turno_origen`, `origen_con_lugar` y `origen_operativo` viven en
+  `services/cambios.py` y `sct_admin.py` las importa. No hay import circular.
+
+# Decisiones del módulo 2 — Emisión de auditoría académica
+
+## D32. RF02 y RF09.x en la auditoría (RF02, RF09.1–RF09.3, RF26)
+- **Problema:** el módulo 2 auditaba con códigos genéricos
+  (`alta_academica`, `edicion_academica`, `baja_actividad`) y agrupaba en
+  `editar_catedra` tanto la identidad de la materia como sus parámetros de SCT.
+  RF02 no se emitía nunca.
+- **Decisión:** las altas y ediciones de `Actividad` emiten `RF09.1` y `RF09.3`;
+  la baja lógica de actividad emite `RF09.2`. Los turnos habituales conservan
+  `alta_academica`/`edicion_academica` y los de recuperación siguen en `RF23`.
+- **RF02:** `_auditar_catedra()` compara solo los campos de política
+  (`anticipacion_minutos`, `dias_apertura`, `limite_sct_por_defecto`). Si cambian,
+  emite `RF02`; si cambian `nombre` o `codigo`, emite `editar_catedra`. Una
+  edición puede generar ambos eventos. El alta emite solo `crear_catedra`.
+- **Por qué el turno no pasa a RF09.x:** el turno habitual conserva el código que
+  ya emitía para no reescribir la semántica histórica ni ampliar el alcance del
+  cambio. RF09.1 queda asociado a `Actividad`, que es la entidad que el SRS
+  denomina actividad. Es una decisión provisional del equipo.
+- **Efecto:** los eventos nuevos usan los códigos del catálogo y el filtro de
+  RF27 los muestra con su descripción. Los eventos históricos no se reescriben
+  (D10) y no hay migración.
+- **Pruebas:** `test_politica_se_guarda_y_audita`,
+  `test_editar_solo_identidad_no_emite_rf02`,
+  `test_editar_identidad_y_politica_emite_dos_eventos`,
+  `test_crear_catedra_no_emite_rf02`,
+  `test_turno_habitual_conserva_codigo_generico`, y las pruebas RF09 de
+  `tests_materias.py`.

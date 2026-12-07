@@ -10,7 +10,7 @@
     {% block extra_head %}{% endblock %}
     <link rel="stylesheet" href="{% static 'SCT/css/botones.css' %}?v=3">
 </head>
-<body>
+<body class="{% block body_class %}{% endblock %}">
     {% block content %}{% endblock %}
     {% block extra_js %}{% endblock %}
 </body>

@@ -163,6 +163,15 @@ class EstadisticasTests(TestCase):
         self.assertEqual(respuesta.context['filas'], [])
         self.assertContains(respuesta, 'No hay cambios transitorios para los filtros seleccionados.')
 
+    def test_navegacion_agrupa_auditoria_estadisticas_y_alertas_en_monitoreo(self):
+        self.client.force_login(self.admin.usuario)
+        respuesta = self.client.get(reverse('SCT:estadisticas'))
+        self.assertContains(respuesta, '>Monitoreo <span')
+        self.assertContains(respuesta, 'Auditoría')
+        self.assertContains(respuesta, 'Estadísticas')
+        self.assertContains(respuesta, 'Alertas')
+        self.assertContains(respuesta, 'aria-current="page"')
+
     def test_panel_usa_la_leyenda_de_tabla_del_modulo(self):
         self.client.force_login(self.admin.usuario)
         respuesta = self.client.get(reverse('SCT:estadisticas'))

@@ -1,0 +1,31 @@
+{% extends 'usuarios/base.html' %}
+
+{% block title %}Crear · Turnos y actividades{% endblock %}
+
+{% block gestion %}
+<h1>Crear turnos/actividades/unidades</h1>
+<p>Elegí la cátedra para habilitar las opciones de creación.</p>
+
+{% if catedras_disponibles %}
+    <form class="usuarios-busqueda turnos-crear-selector" method="get">
+        {{ formulario.as_div }}
+        <button class="boton boton--primario" type="submit">Elegir cátedra</button>
+        <a class="boton boton--secundario" href="{% url 'SCT:docente_turnos' %}">Volver a turnos</a>
+    </form>
+{% else %}
+    <p role="status">Pedile a administración que te asigne una cátedra para gestionar su cronograma.</p>
+{% endif %}
+
+{% if catedra %}
+    <section class="turnos-opciones-creacion" aria-labelledby="titulo-opciones-creacion">
+        <h2 id="titulo-opciones-creacion">{{ catedra.nombre }}</h2>
+        <a class="boton boton--primario" href="{% url 'SCT:materia_recurso_nuevo' catedra.pk 'actividades' %}?desde=turnos">Crear actividad</a>
+        <a class="boton boton--primario" href="{% url 'SCT:materia_recurso_nuevo' catedra.pk 'turnos' %}?desde=turnos">Crear turno</a>
+        <a class="boton boton--secundario" href="{% url 'SCT:materia_recuperacion_nuevo' catedra.pk %}?desde=turnos">Crear recuperación</a>
+        <a class="boton boton--secundario" href="{% url 'SCT:materia_recurso_nuevo' catedra.pk 'unidades' %}?desde=turnos">Crear unidad</a>
+        {% if es_admin %}
+            <a class="boton boton--secundario" href="{% url 'SCT:docente_tipo_actividad_nuevo' %}?catedra={{ catedra.pk }}">Crear tipo de actividad</a>
+        {% endif %}
+    </section>
+{% endif %}
+{% endblock %}

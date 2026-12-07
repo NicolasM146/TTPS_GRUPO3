@@ -2,19 +2,19 @@
 {% load static %}
 
 {% block estilos_seccion %}
-    <link rel="stylesheet" href="{% static 'SCT/css/academico.css' %}?v=3">
-    <link rel="stylesheet" href="{% static 'SCT/css/panel-materias.css' %}">
+    <link rel="stylesheet" href="{% static 'SCT/css/academico.css' %}?v=5">
+    <link rel="stylesheet" href="{% static 'SCT/css/panel-materias.css' %}?v=4">
 {% endblock %}
 
 {% block contenido_layout %}
     <main id="principal" class="principal-cronograma layout-materias" data-layout-estudiante>
         <aside class="barra-materias">
             <button class="boton boton--icono alternar-materias" type="button" aria-controls="panel-materias"
-                    aria-expanded="true" aria-label="Ocultar materias" title="Ocultar materias" hidden>
-                <span aria-hidden="true">☰</span>
+                    aria-expanded="true" aria-label="Ocultar cátedras" title="Ocultar cátedras" hidden>
+                <span aria-hidden="true">☰</span><span class="alternar-materias__texto">Cátedras</span>
             </button>
             <nav class="listado-materias" id="panel-materias" aria-labelledby="titulo-materias">
-                <h2 id="titulo-materias">Mis materias</h2>
+                <h2 id="titulo-materias">Mis cátedras</h2>
                 <ul>
                     {% for cursada in materias %}
                         <li>
@@ -39,5 +39,5 @@
 {% endblock %}
 
 {% block extra_js %}
-    <script src="{% static 'SCT/js/panel-materias.js' %}" defer></script>
+    <script src="{% static 'SCT/js/panel-materias.js' %}?v=3" defer></script>
 {% endblock %}

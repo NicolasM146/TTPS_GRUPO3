@@ -1,11 +1,13 @@
 {% extends 'cronograma/layout_estudiante.html' %}
 {% block title %}Cronograma académico · SCT{% endblock %}
 {% block contenido_estudiante %}
-<h1>Cronograma académico</h1>
-{% if materia %}
-    <p class="materia-cronograma">{{ materia.catedra.nombre }} · {{ materia.periodo }}</p>
-{% endif %}
-<p>Un cambio de turno aplica a una actividad y conserva tu comisión habitual.</p>
+<header class="cronograma-encabezado">
+    <h1>Cronograma académico</h1>
+    {% if materia %}
+        <p class="materia-cronograma">{{ materia.catedra.nombre }} · {{ materia.periodo }}</p>
+    {% endif %}
+    <p class="cronograma-ayuda">Un cambio de turno aplica a una actividad y conserva tu comisión habitual.</p>
+</header>
 
 {% if numeros_destino %}
     <form class="filtro-turnos" method="get">
@@ -26,13 +28,16 @@
 
 {% for bloque in bloques_unidades %}
     <section class="unidad-cronograma" aria-labelledby="unidad-{{ bloque.unidad.pk }}">
-        <h2 id="unidad-{{ bloque.unidad.pk }}">Unidad {{ bloque.unidad.numero }}</h2>
+        <div class="unidad-cronograma__cabecera">
+            <h2 id="unidad-{{ bloque.unidad.pk }}">Unidad {{ bloque.unidad.numero }}</h2>
+            <span class="unidad-cronograma__fechas">{{ bloque.unidad.fecha_inicio|date:"d/m/Y" }} – {{ bloque.unidad.fecha_fin|date:"d/m/Y" }}</span>
+        </div>
         {% for grupo in bloque.actividades %}
             {% with actividad=grupo.actividad %}
                 <section class="tarjeta actividad-cronograma" aria-labelledby="actividad-{{ actividad.pk }}">
                     <p class="etiqueta">{{ actividad.unidad.cursada.catedra.nombre }} · Unidad {{ actividad.unidad.numero }} · {{ actividad.tipo.nombre }}</p>
                     <h3 id="actividad-{{ actividad.pk }}">{{ actividad.nombre }}</h3>
-                    <p>Tu comisión: <strong>Comisión {{ grupo.comision }}</strong></p>
+                    <p class="actividad-cronograma__comision">Tu comisión: <strong>Comisión {{ grupo.comision }}</strong></p>
                     <div class="turnos-cronograma">
                         <section class="grupo-turnos turno-habitual">
                             <h4>Tu turno habitual</h4>
@@ -42,13 +47,14 @@
                                 <p>No hay un turno habitual para esta actividad.</p>
                             {% endfor %}
                         </section>
-                        <details class="grupo-turnos" open>
+                        <details class="grupo-turnos grupo-turnos--alternativos">
                             <summary>Turnos alternativos ({{ grupo.alternativos|length }})</summary>
-                            <ul class="lista-turnos">
+                            <p class="grupo-turnos__ayuda">Elegí un turno con cupo y solicitá el cambio solo para esta actividad.</p>
+                            <ul class="lista-turnos lista-turnos--tarjetas">
                                 {% for fila in grupo.alternativos %}
                                     {% include 'cronograma/turno_alternativo.html' with fila=fila demo=demo cursada=materia.pk csrf_token=csrf_token only %}
                                 {% empty %}
-                                    <li>
+                                    <li class="estado-vacio">
                                         {% if destino %}
                                             No hay turnos de la Comisión {{ destino }} para esta actividad.
                                         {% else %}
@@ -59,9 +65,9 @@
                             </ul>
                         </details>
                         {% if grupo.recuperaciones %}
-                            <details class="grupo-turnos" open>
+                            <details class="grupo-turnos grupo-turnos--recuperaciones" open>
                                 <summary>Recuperaciones para tu comisión ({{ grupo.recuperaciones|length }})</summary>
-                                <ul class="lista-turnos">
+                                <ul class="lista-turnos lista-turnos--tarjetas">
                                     {% for fila in grupo.recuperaciones %}
                                         {% include 'cronograma/turno_alternativo.html' with fila=fila demo=demo cursada=materia.pk csrf_token=csrf_token only %}
                                     {% endfor %}
@@ -77,7 +83,7 @@
     </section>
 {% empty %}
     <p class="tarjeta">
-        {% if materia %}No hay unidades para esta materia.{% else %}No hay turnos para tus inscripciones.{% endif %}
+        {% if materia %}No hay unidades para esta cátedra.{% else %}No hay turnos para tus inscripciones.{% endif %}
     </p>
 {% endfor %}
 {% endblock %}

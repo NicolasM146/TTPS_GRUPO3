@@ -45,7 +45,22 @@ class CuentaForm(forms.Form):
                               error_messages={"invalid": "Ingresá el legajo con el formato 25853/6."})
     catedras = forms.ModelMultipleChoiceField(label="Cátedras del docente", queryset=Catedra.objects.all(), required=False)
     comisiones = forms.ModelMultipleChoiceField(label="Comisiones del estudiante (una por cátedra)", queryset=Comision.objects.select_related("cursada__catedra"), required=False,
-                                               help_text="Para una baja de inscripción usá la acción específica del padrón.")
+                                               help_text="Desmarcá las comisiones de las cátedras que ya no correspondan. Las bajas conservan el historial.")
+    motivo_baja = forms.CharField(
+        label="Motivo de las bajas", required=False, max_length=1000,
+        widget=forms.Textarea(attrs={"rows": 3}),
+        help_text="Obligatorio si desmarcás una comisión vigente.",
+    )
+
+    def clean(self):
+        datos = super().clean()
+        if datos.get("rol") != PerfilUsuario.Rol.ALUMNO:
+            return datos
+        comisiones_iniciales = {str(pk) for pk in self.initial.get("comisiones", [])}
+        comisiones_seleccionadas = {str(comision.pk) for comision in datos.get("comisiones", [])}
+        if comisiones_iniciales - comisiones_seleccionadas and not datos.get("motivo_baja", "").strip():
+            self.add_error("motivo_baja", "Indicá el motivo para registrar la baja de inscripción.")
+        return datos
 
 
 class ImportacionForm(forms.Form):

@@ -72,6 +72,20 @@ class UsuariosTests(TestCase):
         self.assertTrue(respuesta.context['formulario'].errors)
         self.assertNotContains(respuesta, self.otra.nombre)
 
+    def test_padron_no_muestra_catedra_dada_de_baja(self):
+        Inscripcion.objects.create(alumno=self.alumno.perfilusuario, cursada=self.cursada2,
+                                   comision=self.comision_otra)
+        self.client.force_login(self.admin)
+        respuesta = self.client.get(reverse('SCT:padron'), {'buscar': '10001/1'})
+        fila = respuesta.context['pagina'].object_list[0]
+        self.assertEqual(fila['catedras'], {'Fisiología', 'Histología'})
+        cuentas.baja_inscripcion(self.admin, self.inscripcion.pk, 'Baja de cátedra')
+        respuesta = self.client.get(reverse('SCT:padron'), {'buscar': '10001/1'})
+        fila = respuesta.context['pagina'].object_list[0]
+        self.assertEqual(fila['catedras'], {'Histología'})
+        self.assertNotContains(respuesta, 'etiqueta-catedra-padron">Fisiología')
+        self.assertContains(respuesta, 'etiqueta-catedra-padron">Histología')
+
     def test_busqueda_unificada_padron_con_fecha_y_alcance(self):
         self.client.force_login(self.docente)
         for texto in ('Ana Pérez', '10001/1', '10001-1@example.com'):
@@ -358,6 +372,44 @@ class UsuariosTests(TestCase):
         datos['legajo'] = ''
         with self.assertRaises(ValidationError):
             cuentas.guardar_cuenta(self.admin, datos)
+
+    def test_editar_alumno_desmarca_catedra_y_registra_baja_con_motivo(self):
+        otra = Inscripcion.objects.create(
+            alumno=self.alumno.perfilusuario, cursada=self.cursada2, comision=self.comision_otra,
+        )
+        self.client.force_login(self.admin)
+        url = reverse('SCT:editar_usuario', args=[self.alumno.perfilusuario.pk])
+        datos = {
+            'nombre': self.alumno.first_name, 'apellido': self.alumno.last_name,
+            'correo': self.alumno.perfilusuario.correo, 'rol': 'alumno',
+            'legajo': self.alumno.perfilusuario.legajo, 'comisiones': [self.comision_otra.pk],
+        }
+        respuesta = self.client.post(url, datos)
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertContains(respuesta, 'Indicá el motivo para registrar la baja')
+        self.inscripcion.refresh_from_db()
+        self.assertIsNone(self.inscripcion.fecha_baja)
+
+        datos['motivo_baja'] = 'El estudiante dejó de cursar Fisiología.'
+        respuesta = self.client.post(url, datos)
+        self.assertRedirects(respuesta, reverse('SCT:padron'))
+        self.inscripcion.refresh_from_db()
+        otra.refresh_from_db()
+        self.assertIsNotNone(self.inscripcion.fecha_baja)
+        self.assertIsNone(otra.fecha_baja)
+        evento = EventoAuditoria.objects.get(operacion='RF21', entidad_id=self.inscripcion.pk)
+        self.assertEqual(evento.justificacion, datos['motivo_baja'])
+
+    def test_editar_alumno_puede_dar_de_baja_su_ultima_catedra(self):
+        datos = {
+            'nombre': self.alumno.first_name, 'apellido': self.alumno.last_name,
+            'correo': self.alumno.perfilusuario.correo, 'rol': 'alumno',
+            'legajo': self.alumno.perfilusuario.legajo, 'comisiones': [],
+            'motivo_baja': 'Fin de cursada en la institución.',
+        }
+        cuentas.guardar_cuenta(self.admin, datos, self.alumno.perfilusuario.pk)
+        self.inscripcion.refresh_from_db()
+        self.assertIsNotNone(self.inscripcion.fecha_baja)
 
     def test_baja_catedra_cancela_sct_futuro_y_libera_sin_afectar_otra(self):
         otra = Inscripcion.objects.create(alumno=self.alumno.perfilusuario, cursada=self.cursada2, comision=self.comision_otra)

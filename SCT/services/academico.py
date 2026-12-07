@@ -56,9 +56,7 @@ def catedras_visibles(user):
     if p.rol == PerfilUsuario.Rol.ADMIN:
         return Catedra.objects.all()
     if p.rol == PerfilUsuario.Rol.DOCENTE:
-        return Catedra.objects.filter(
-            Q(cursada__comision__asignaciondocente__docente=p) | Q(membresiadocente__docente=p),
-        ).distinct()
+        return Catedra.objects.filter(membresiadocente__docente=p).distinct()
     return Catedra.objects.filter(
         cursada__inscripcion__alumno=p, cursada__inscripcion__fecha_baja__isnull=True,
     ).distinct()
@@ -350,12 +348,12 @@ def guardar_catedra(user, form):
     creando = form.instance.pk is None
     if creando:
         if not es_admin(user):
-            raise PermissionDenied("Solo administración puede crear materias.")
+            raise PermissionDenied("Solo administración puede crear cátedras.")
         antes = None
     else:
         exigir_gestion(user, "catedras")
         if not catedras_visibles(user).filter(pk=form.instance.pk).exists():
-            raise PermissionDenied("No tenés permisos sobre esta materia.")
+            raise PermissionDenied("No tenés permisos sobre esta cátedra.")
         antes = instantanea(Catedra.objects.get(pk=form.instance.pk))
     catedra = form.save()
     _auditar_catedra(user, catedra, antes)
@@ -365,10 +363,10 @@ def guardar_catedra(user, form):
 @transaction.atomic
 def eliminar_catedra(user, catedra):
     if not es_admin(user):
-        raise PermissionDenied("Solo administración puede eliminar materias.")
+        raise PermissionDenied("Solo administración puede eliminar cátedras.")
     if Inscripcion.objects.filter(cursada__catedra=catedra, fecha_baja__isnull=True).exists():
         raise ValidationError(
-            "No se puede eliminar la materia porque tiene alumnos inscriptos. Primero debés dar de baja a los alumnos."
+            "No se puede eliminar la cátedra porque tiene alumnos inscriptos. Primero debés dar de baja a los alumnos."
         )
     antes = instantanea(catedra)
     catedra_id = catedra.pk
@@ -376,7 +374,7 @@ def eliminar_catedra(user, catedra):
         catedra.delete()
     except ProtectedError:
         raise ValidationError(
-            "No se puede eliminar la materia porque tiene cursadas, alumnos o registros académicos asociados."
+            "No se puede eliminar la cátedra porque tiene cursadas, alumnos o registros académicos asociados."
         )
     p = perfil(user)
     EventoAuditoria.objects.create(

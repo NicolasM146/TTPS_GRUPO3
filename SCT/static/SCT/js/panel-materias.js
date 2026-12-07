@@ -1,17 +1,19 @@
 const paginaEstudiante = document.querySelector("[data-layout-estudiante]");
 const lateralMaterias = paginaEstudiante.querySelector(".barra-materias");
-const botonMaterias = lateralMaterias.querySelector(".alternar-materias");
+const botonesMaterias = document.querySelectorAll(".alternar-materias");
 const panelMaterias = lateralMaterias.querySelector("#panel-materias");
 const pantallaCompacta = window.matchMedia("(max-width: 620px)");
 const clavePanel = "sct.panelMaterias";
 
 function mostrarMaterias(abierto) {
-    const etiqueta = abierto ? "Ocultar materias" : "Mostrar materias";
+    const etiqueta = abierto ? "Ocultar cátedras" : "Mostrar cátedras";
     paginaEstudiante.dataset.materiasAbiertas = String(abierto);
     panelMaterias.hidden = !abierto;
-    botonMaterias.setAttribute("aria-expanded", String(abierto));
-    botonMaterias.setAttribute("aria-label", etiqueta);
-    botonMaterias.title = etiqueta;
+    botonesMaterias.forEach((boton) => {
+        boton.setAttribute("aria-expanded", String(abierto));
+        boton.setAttribute("aria-label", etiqueta);
+        boton.title = etiqueta;
+    });
 }
 
 function ajustarMateriasAPantalla() {
@@ -37,15 +39,19 @@ function cambiarMaterias(abierto) {
     }
 }
 
-botonMaterias.addEventListener("click", () => cambiarMaterias(panelMaterias.hidden));
+botonesMaterias.forEach((boton) => {
+    boton.addEventListener("click", () => cambiarMaterias(panelMaterias.hidden));
+});
 
 paginaEstudiante.addEventListener("keydown", (evento) => {
-    if (evento.key === "Escape" && !panelMaterias.hidden && lateralMaterias.contains(evento.target)) {
+    if (evento.key === "Escape" && !panelMaterias.hidden && (lateralMaterias.contains(evento.target) || [...botonesMaterias].includes(evento.target))) {
         cambiarMaterias(false);
-        botonMaterias.focus();
+        document.querySelector(".alternar-materias:not([hidden])")?.focus();
     }
 });
 
 pantallaCompacta.addEventListener("change", ajustarMateriasAPantalla);
 ajustarMateriasAPantalla();
-botonMaterias.hidden = false;
+botonesMaterias.forEach((boton) => {
+    boton.hidden = false;
+});

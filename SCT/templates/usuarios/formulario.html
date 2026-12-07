@@ -2,6 +2,7 @@
 {% load frontend_usuarios %}
 
 {% block title %}{{ titulo }} · SCT{% endblock %}
+{% block body_class %}{% if not user.is_authenticated %}pagina-acceso{% endif %}{% endblock %}
 
 {% block gestion %}
 <section class="formulario-gestion{% if formulario_cuenta %} formulario-gestion--cuenta{% endif %}{% if url_volver %} formulario-gestion--confirmacion{% endif %}{% if not user.is_authenticated %} formulario-gestion--acceso{% endif %}">

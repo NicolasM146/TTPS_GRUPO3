@@ -1,4 +1,5 @@
 from django.core.exceptions import ValidationError
+from django.core.validators import MinValueValidator
 from django.db import models
 
 from .usuarios import PerfilUsuario
@@ -33,11 +34,17 @@ class Comision(models.Model):
         return f"{self.cursada} · Comisión {self.numero}"
 
     cursada = models.ForeignKey(Cursada, on_delete=models.PROTECT)
-    numero = models.PositiveIntegerField()
+    numero = models.PositiveIntegerField(
+        validators=[MinValueValidator(1, message="El número de comisión debe ser un entero positivo.")],
+    )
 
     class Meta:
         constraints = [
             models.UniqueConstraint(fields=["cursada", "numero"], name="sct_comision_unica"),
+            models.CheckConstraint(
+                condition=models.Q(numero__gt=0),
+                name="sct_comision_numero_positivo",
+            ),
         ]
 
 

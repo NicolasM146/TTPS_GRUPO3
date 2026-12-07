@@ -66,11 +66,15 @@ class CuentaForm(forms.Form):
 class ImportacionForm(forms.Form):
     cursada = forms.ModelChoiceField(label="Cátedra", queryset=Cursada.objects.none(), empty_label="Seleccioná una cátedra")
     archivo = forms.FileField(label="Padrón CSV", widget=forms.ClearableFileInput(attrs={"accept": ".csv"}),
-                              help_text="UTF-8, separado por coma o punto y coma. Columnas: legajo, apellido, nombre, correo/email, comision. DNI opcional.")
+                              help_text="UTF-8, separado por coma o punto y coma. Columnas: legajo, apellido, nombre, correo/email, comision. DNI opcional. Las comisiones que no existan se crean automáticamente con el número indicado.")
 
     def __init__(self, *args, actor, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields["cursada"].queryset = Cursada.objects.filter(catedra__in=catedras_visibles(actor)).select_related("catedra")
+        self.fields["cursada"].queryset = (
+            Cursada.objects.filter(catedra__in=catedras_visibles(actor))
+            .select_related("catedra")
+            .order_by("catedra__nombre", "-periodo", "pk")
+        )
 
 
 class FiltrosPadronForm(forms.Form):

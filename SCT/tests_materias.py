@@ -1,6 +1,9 @@
 from django.contrib.auth import get_user_model
+from django.core.exceptions import ValidationError
+from django.db import IntegrityError, transaction
 from django.test import TestCase
 from django.urls import reverse
+from django.utils import timezone
 
 from SCT.models import (
     Catedra, Comision, Cursada, EventoAuditoria, Inscripcion, MembresiaDocente, PerfilUsuario,
@@ -60,11 +63,19 @@ class MateriasTests(TestCase):
             "anticipacion_minutos": 90,
             "dias_apertura": 5,
             "limite_sct_por_defecto": 4,
-        })
+        }, follow=True)
         self.assertRedirects(r, reverse("SCT:materias"))
+        anio_actual = str(timezone.localdate().year)
+        self.assertContains(r, f"Se creó la cursada {anio_actual}.")
         creada = Catedra.objects.get(codigo="BIO-01")
+        cursada = Cursada.objects.get(catedra=creada, periodo=anio_actual)
         self.assertTrue(
             EventoAuditoria.objects.filter(operacion="crear_catedra", entidad_id=creada.pk).exists()
+        )
+        self.assertTrue(
+            EventoAuditoria.objects.filter(
+                operacion="alta_academica", entidad="cursada", entidad_id=cursada.pk, catedra=creada,
+            ).exists()
         )
 
         self.client.force_login(self.docente)
@@ -105,6 +116,40 @@ class MateriasTests(TestCase):
         self.assertTrue(
             EventoAuditoria.objects.filter(operacion="eliminar_catedra", entidad_id=cat2_id).exists()
         )
+
+    def test_eliminar_materia_con_cursadas_vacias_y_bloquear_con_comision(self):
+        self.client.force_login(self.admin)
+        self.client.post(reverse("SCT:crear_materia"), {
+            "nombre": "Embriología",
+            "codigo": "EMB-01",
+            "anticipacion_minutos": 60,
+            "dias_apertura": 7,
+            "limite_sct_por_defecto": 4,
+        })
+        creada = Catedra.objects.get(codigo="EMB-01")
+        Cursada.objects.create(catedra=creada, periodo="2027")
+        creada_id = creada.pk
+
+        r_ok = self.client.post(reverse("SCT:eliminar_materia", args=[creada_id]))
+        self.assertRedirects(r_ok, reverse("SCT:materias"))
+        self.assertFalse(Catedra.objects.filter(pk=creada_id).exists())
+        self.assertFalse(Cursada.objects.filter(catedra_id=creada_id).exists())
+        self.assertEqual(EventoAuditoria.objects.filter(catedra_id=creada_id).count(), 2)
+        self.assertTrue(
+            EventoAuditoria.objects.filter(operacion="eliminar_catedra", entidad_id=creada_id).exists()
+        )
+        self.assertEqual(self.client.get(reverse("SCT:auditoria")).status_code, 200)
+
+        # Si alguna cursada tiene comisiones o registros asociados, bloquea sin borrar las vacías.
+        c_con_datos = Catedra.objects.create(nombre="Genética", codigo="GEN-01")
+        cursada_vacia = Cursada.objects.create(catedra=c_con_datos, periodo="2026")
+        cursada_con_com = Cursada.objects.create(catedra=c_con_datos, periodo="2027")
+        Comision.objects.create(cursada=cursada_con_com, numero=1)
+        r_bloqueada = self.client.post(reverse("SCT:eliminar_materia", args=[c_con_datos.pk]))
+        self.assertEqual(r_bloqueada.status_code, 200)
+        self.assertContains(r_bloqueada, "registros académicos asociados")
+        self.assertTrue(Catedra.objects.filter(pk=c_con_datos.pk).exists())
+        self.assertTrue(Cursada.objects.filter(pk=cursada_vacia.pk).exists())
 
 
 class DetalleMateriaTests(TestCase):
@@ -213,6 +258,37 @@ class DetalleMateriaTests(TestCase):
         })
         self.assertRedirects(r, reverse("SCT:materia_detalle", args=[self.cat.pk]) + f"#cursada-{self.cursada.pk}", fetch_redirect_response=False)
         self.assertTrue(Comision.objects.filter(cursada=self.cursada, numero=2).exists())
+
+    def test_comision_rechaza_numero_no_positivo(self):
+        self.client.force_login(self.admin)
+        url = reverse("SCT:materia_recurso_nuevo", args=[self.cat.pk, "comisiones"])
+        form_get = self.client.get(url)
+        self.assertContains(form_get, 'min="1"')
+        self.assertContains(form_get, 'step="1"')
+        for numero in (0, -1, "1.5", "abc", "99999999999999999999"):
+            with self.subTest(numero=numero):
+                r = self.client.post(url, {"cursada": self.cursada.pk, "numero": numero})
+                self.assertEqual(r.status_code, 200)
+                self.assertTrue(r.context["formulario"].errors.get("numero"))
+        self.assertEqual(Comision.objects.filter(cursada=self.cursada).count(), 1)
+        r = self.client.post(url, {"cursada": self.cursada.pk, "numero": 2})
+        self.assertEqual(r.status_code, 302)
+        creada = Comision.objects.get(cursada=self.cursada, numero=2)
+
+        url_editar = reverse("SCT:materia_recurso_editar", args=[self.cat.pk, "comisiones", creada.pk])
+        for numero in (0, -2, "2.5"):
+            with self.subTest(editar_numero=numero):
+                r = self.client.post(url_editar, {"cursada": self.cursada.pk, "numero": numero})
+                self.assertEqual(r.status_code, 200)
+                self.assertContains(r, "número entero positivo")
+        creada.refresh_from_db()
+        self.assertEqual(creada.numero, 2)
+
+        invalida = Comision(cursada=self.cursada, numero=0)
+        with self.assertRaises(ValidationError):
+            invalida.full_clean()
+        with self.assertRaises(IntegrityError), transaction.atomic():
+            Comision.objects.create(cursada=self.cursada, numero=0)
 
     def test_recurso_invalido_y_materia_ajena(self):
         self.client.force_login(self.admin)

@@ -24,7 +24,9 @@ class EventoAuditoria(models.Model):
     def delete(self, *args, **kwargs):
         raise PermissionError("Los eventos de auditoría no pueden borrarse.")
 
-    catedra = models.ForeignKey("SCT.Catedra", on_delete=models.PROTECT, null=True, blank=True)
+    catedra = models.ForeignKey(
+        "SCT.Catedra", on_delete=models.DO_NOTHING, db_constraint=False, null=True, blank=True,
+    )
     actor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True)
     rol_actor = models.CharField(max_length=20, blank=True)
     fecha = models.DateTimeField(auto_now_add=True, db_index=True)

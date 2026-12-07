@@ -399,13 +399,14 @@ class VistasTests(BaseDocentes):
         self.assertContains(r, actividad_url)
         r = self.client.get(actividad_url)
         self.assertContains(r, 'name="desde" value="turnos"')
+        self.assertContains(r, f'href="{crear_actividad}"')
         r = self.client.post(actividad_url, {
             "desde": "turnos", "unidad": self.unidad.pk, "tipo": self.actividad.tipo_id,
             "nombre": "Nueva actividad desde Turnos",
         })
         actividad = Actividad.objects.get(nombre="Nueva actividad desde Turnos")
         self.assertRedirects(
-            r, f"{reverse('SCT:docente_turnos')}?catedra={self.catedra.pk}",
+            r, crear_actividad,
             fetch_redirect_response=False,
         )
 
@@ -419,8 +420,27 @@ class VistasTests(BaseDocentes):
             "hora_fin": fin.strftime("%H:%M"), "aula": "Aula nueva",
             "capacidad": 30, "comisiones": [self.com1.pk],
         })
-        self.assertEqual(r.status_code, 302)
+        self.assertRedirects(r, crear_actividad, fetch_redirect_response=False)
         self.assertTrue(Turno.objects.filter(actividad=actividad, aula="Aula nueva").exists())
+
+        recup_url = reverse("SCT:materia_recuperacion_nuevo", args=[self.catedra.pk]) + "?desde=turnos"
+        r = self.client.post(recup_url, {
+            "desde": "turnos", "actividad": actividad.pk,
+            "dia": (inicio + timedelta(days=1)).strftime("%Y-%m-%d"),
+            "hora_inicio": inicio.strftime("%H:%M"),
+            "hora_fin": fin.strftime("%H:%M"), "aula": "Aula recup",
+            "capacidad": 10, "comisiones": [self.com1.pk],
+        })
+        self.assertRedirects(r, crear_actividad, fetch_redirect_response=False)
+        self.assertTrue(Turno.objects.filter(actividad=actividad, aula="Aula recup", es_recuperacion=True).exists())
+
+        unidad_url = reverse("SCT:materia_recurso_nuevo", args=[self.catedra.pk, "unidades"]) + "?desde=turnos"
+        r = self.client.post(unidad_url, {
+            "desde": "turnos", "cursada": self.cursada.pk, "numero": 99,
+            "fecha_inicio": (inicio + timedelta(days=30)).strftime("%Y-%m-%d"),
+            "fecha_fin": (inicio + timedelta(days=40)).strftime("%Y-%m-%d"),
+        })
+        self.assertRedirects(r, crear_actividad, fetch_redirect_response=False)
 
     def test_admin_puede_crear_tipo_de_actividad_desde_turnos(self):
         self.entrar(self.admin)

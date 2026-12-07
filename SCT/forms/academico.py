@@ -2,6 +2,7 @@ from datetime import datetime
 
 from django import forms
 from django.core.exceptions import ValidationError
+from django.core.validators import MinValueValidator
 from django.db.models import Q
 from django.utils import timezone
 
@@ -35,6 +36,20 @@ class FormularioAcademico(forms.ModelForm):
         for nombre, texto in etiquetas.items():
             if nombre in self.fields:
                 self.fields[nombre].label = texto
+        if isinstance(self.instance, Comision):
+            campo = self.fields["numero"]
+            campo.min_value = 1
+            campo.validators = [
+                *[v for v in campo.validators if not isinstance(v, MinValueValidator)],
+                MinValueValidator(1),
+            ]
+            campo.error_messages = {
+                **campo.error_messages,
+                "min_value": "Ingresá un número entero positivo.",
+                "invalid": "Ingresá un número entero positivo.",
+            }
+            campo.widget.attrs.update({"min": 1, "step": 1, "inputmode": "numeric"})
+            campo.help_text = "Solo números enteros positivos (1, 2, 3…)."
         if isinstance(self.instance, Catedra):
             for nombre in ("anticipacion_minutos", "dias_apertura", "limite_sct_por_defecto"):
                 self.fields[nombre].required = True

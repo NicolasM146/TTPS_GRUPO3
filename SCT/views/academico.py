@@ -8,6 +8,7 @@ from django.db.models import Count, Q
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
+from django.utils import timezone
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_http_methods, require_safe
 
@@ -135,7 +136,8 @@ def materia_form(request, pk=None):
         guardar_catedra(request.user, form)
         messages.success(
             request,
-            "Cátedra creada correctamente." if pk is None else "Cátedra actualizada correctamente.",
+            f"Cátedra creada correctamente. Se creó la cursada {timezone.localdate().year}."
+            if pk is None else "Cátedra actualizada correctamente.",
         )
         return redirect("SCT:materias")
     return render(request, "academico/materia_form.html", {
@@ -353,7 +355,7 @@ def materia_recurso(request, pk, recurso, obj_pk=None, recuperacion=False):
         else:
             messages.success(request, f"{etiqueta_recurso} guardada correctamente.")
             if volver_turnos:
-                return redirect(f"{reverse('SCT:docente_turnos')}?catedra={catedra.pk}")
+                return redirect(f"{reverse('SCT:docente_turnos_crear')}?catedra={catedra.pk}")
             return redirect(_volver(catedra, _ancla(objeto)))
     titulo = (
         f"{'Editar' if instancia and instancia.pk else 'Nuevo'} {singular}"
@@ -369,7 +371,7 @@ def materia_recurso(request, pk, recurso, obj_pk=None, recuperacion=False):
         "url_cancelar": _volver(
             catedra,
             _ancla(instancia) if instancia is not None and instancia.pk else ancla_padre,
-        ) if not volver_turnos else f"{reverse('SCT:docente_turnos')}?catedra={catedra.pk}",
+        ) if not volver_turnos else f"{reverse('SCT:docente_turnos_crear')}?catedra={catedra.pk}",
     })
 
 

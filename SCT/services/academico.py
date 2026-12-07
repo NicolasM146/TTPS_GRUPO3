@@ -140,6 +140,17 @@ def turnos_relacionados(obj):
     return Turno.objects.none()
 
 
+def _crear_cursada_actual(user, catedra):
+    """Crea la cursada del año local para una cátedra nueva, una sola vez."""
+    cursada, creada = Cursada.objects.get_or_create(
+        catedra=catedra,
+        periodo=str(timezone.localdate().year),
+    )
+    if creada:
+        auditar(user, cursada, "alta_academica", antes=None, despues=instantanea(cursada))
+    return cursada
+
+
 @transaction.atomic
 def guardar(user, recurso, form):
     exigir_gestion(user, recurso)
@@ -190,6 +201,8 @@ def guardar(user, recurso, form):
             vinculo.save()
     if isinstance(obj, Catedra):
         _auditar_catedra(user, obj, antes)
+        if nuevo:
+            _crear_cursada_actual(user, obj)
     else:
         if isinstance(obj, Actividad):
             operacion = "RF09.1" if nuevo else "RF09.3"
@@ -357,6 +370,8 @@ def guardar_catedra(user, form):
         antes = instantanea(Catedra.objects.get(pk=form.instance.pk))
     catedra = form.save()
     _auditar_catedra(user, catedra, antes)
+    if creando:
+        _crear_cursada_actual(user, catedra)
     return catedra
 
 
@@ -371,10 +386,11 @@ def eliminar_catedra(user, catedra):
     antes = instantanea(catedra)
     catedra_id = catedra.pk
     try:
+        catedra.cursada_set.all().delete()
         catedra.delete()
     except ProtectedError:
         raise ValidationError(
-            "No se puede eliminar la cátedra porque tiene cursadas, alumnos o registros académicos asociados."
+            "No se puede eliminar la cátedra porque tiene comisiones, unidades, alumnos o registros académicos asociados."
         )
     p = perfil(user)
     EventoAuditoria.objects.create(

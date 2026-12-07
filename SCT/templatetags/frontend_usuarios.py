@@ -40,6 +40,8 @@ def datos_formulario(context, formulario, boton, metodo='post', archivo=False, c
                 'tipo': tipo, 'valor': valor, 'multiple': multiple, 'opciones': opciones,
                 'requerido': campo.field.required, 'max_length': getattr(campo.field, 'max_length', None),
                 'autocomplete': widget.attrs.get('autocomplete', ''), 'accept': widget.attrs.get('accept', ''),
+                'min': widget.attrs.get('min', getattr(campo.field, 'min_value', None)) if tipo == 'number' else None,
+                'step': widget.attrs.get('step') if tipo == 'number' else None,
                 'ayuda': ayuda, 'errores': errores, 'descripcion': ' '.join(descripciones),
             })
     return {'campos': campos, 'metodo': metodo, 'csrf': get_token(context['request']) if metodo == 'post' else '',

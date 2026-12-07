@@ -1,6 +1,7 @@
 """Adaptador CSV provisional: una identidad por legajo, inscripciones por cursada."""
 import csv
 import io
+import re
 
 from django.conf import settings
 from django.core.exceptions import PermissionDenied, ValidationError
@@ -86,7 +87,11 @@ def importar_padron(actor, cursada_id, archivo):
     if not catedras_visibles(actor).filter(pk=cursada.catedra_id).exists():
         raise PermissionDenied
     filas = leer_csv(archivo)
-    resultado = {"procesados": 0, "creados": 0, "actualizados": 0, "sin_cambios": 0, "errores": []}
+    resultado = {
+        "procesados": 0, "creados": 0, "actualizados": 0, "sin_cambios": 0,
+        "comisiones_creadas": 0, "errores": [],
+    }
+    comisiones_antes = Comision.objects.filter(cursada=cursada).count()
     vistos = set()
     for numero, fila in enumerate(filas, start=2):
         try:
@@ -99,10 +104,22 @@ def importar_padron(actor, cursada_id, archivo):
                 if fila["legajo"] in vistos:
                     raise ValidationError("Legajo repetido dentro del archivo.")
                 vistos.add(fila["legajo"])
-                try:
-                    comision = Comision.objects.get(cursada=cursada, numero=int(fila["comision"]))
-                except (ValueError, Comision.DoesNotExist):
-                    raise ValidationError("La comisión no existe en la cátedra seleccionada.")
+                valor_comision = fila["comision"]
+                if not re.fullmatch(r"[0-9]+", valor_comision):
+                    raise ValidationError("La comisión debe ser un número entero positivo.")
+                numero_comision = int(valor_comision)
+                if numero_comision < 1 or numero_comision > 2147483647:
+                    raise ValidationError("La comisión debe ser un número entero positivo.")
+                comision, comision_creada = Comision.objects.get_or_create(
+                    cursada=cursada, numero=numero_comision,
+                )
+                if comision_creada:
+                    comision.full_clean()
+                    registrar(
+                        actor, comision, "alta_academica",
+                        despues={"id": comision.pk, "cursada": cursada.pk, "numero": comision.numero},
+                        catedra=cursada.catedra,
+                    )
                 p = PerfilUsuario.objects.select_for_update().select_related("usuario").filter(legajo=fila["legajo"]).first()
                 nuevo = p is None
                 antes = datos_publicables(p) if p else None
@@ -134,6 +151,9 @@ def importar_padron(actor, cursada_id, archivo):
             # Nunca se vuelcan valores privados ni mensajes SQL en la respuesta.
             mensaje = "Datos duplicados o incompatibles con otra cuenta." if isinstance(error, IntegrityError) else " ".join(error.messages)
             resultado["errores"].append({"fila": numero, "mensaje": mensaje})
+    resultado["comisiones_creadas"] = (
+        Comision.objects.filter(cursada=cursada).count() - comisiones_antes
+    )
     registrar(actor, cursada, "RF01", despues={k: v for k, v in resultado.items() if k != "errores"} |
               {"errores": len(resultado["errores"])}, catedra=cursada.catedra)
     return resultado

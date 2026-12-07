@@ -139,7 +139,12 @@ function Campo({ campo, onChange, cuenta, archivo, onArchivoChange }) {
       <OutlinedInput
         {...atributos}
         fullWidth
-        inputProps={{ maxLength: campo.max_length || undefined, accept: campo.accept || undefined }}
+        inputProps={{
+          maxLength: campo.max_length || undefined,
+          accept: campo.accept || undefined,
+          min: campo.min ?? undefined,
+          step: campo.step ?? undefined,
+        }}
         type={campo.tipo}
         autoComplete={campo.autocomplete || undefined}
         value={campo.tipo === 'file' || campo.tipo === 'password' ? undefined : campo.valor}

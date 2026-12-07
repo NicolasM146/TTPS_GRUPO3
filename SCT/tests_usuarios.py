@@ -309,10 +309,78 @@ class UsuariosTests(TestCase):
         with override_settings(SCT_CSV_MAX_BYTES=10):
             with self.assertRaises(ValidationError):
                 self.importar('20001/1,Gómez,José,jose@example.com,1\n')
-        r = self.importar('bad,Pérez,Ana,no-es-correo,1\n30001/1,Pérez,Ana,ana3@example.com,999\n')
+        r = self.importar('bad,Pérez,Ana,no-es-correo,1\n30001/1,Pérez,Ana,ana3@example.com,0\n')
         self.assertEqual(len(r['errores']), 2)
         self.assertEqual(r['procesados'], 0)
         self.assertFalse(PerfilUsuario.objects.filter(legajo='bad').exists())
+        self.assertFalse(Comision.objects.filter(cursada=self.cursada, numero__lte=0).exists())
+
+    def test_csv_crea_comisiones_faltantes_y_rechaza_no_positivas(self):
+        r = self.importar(
+            '21001/1,Gómez,José,jose21@example.com,7\n'
+            '21002/1,Pérez,Ana,ana21@example.com,7\n'
+        )
+        self.assertEqual(r['creados'], 2)
+        self.assertEqual(r['comisiones_creadas'], 1)
+        comision = Comision.objects.get(cursada=self.cursada, numero=7)
+        self.assertEqual(
+            Inscripcion.objects.filter(comision=comision, fecha_baja__isnull=True).count(), 2,
+        )
+        self.assertEqual(
+            EventoAuditoria.objects.filter(
+                operacion='alta_academica', entidad='comision', entidad_id=comision.pk,
+            ).count(), 1,
+        )
+        r = self.importar('21001/1,Gómez,José,jose21@example.com,7\n')
+        self.assertEqual(r['comisiones_creadas'], 0)
+        self.assertEqual(Comision.objects.filter(cursada=self.cursada, numero=7).count(), 1)
+
+        r = self.importar(
+            '21003/1,Álvarez,Luis,luis21@example.com,0\n'
+            '21004/1,Sosa,María,maria21@example.com,-1\n'
+            '21005/1,Ruiz,Ana,ana22@example.com,ABC\n'
+            '21006/1,Díaz,Juan,juan22@example.com,1.5\n'
+            '21007/1,Paz,Sol,sol22@example.com,99999999999999999999\n'
+            'bad,Error,Fila,no-es-correo,8\n'
+        )
+        self.assertEqual(len(r['errores']), 6)
+        self.assertEqual(r['procesados'], 0)
+        self.assertEqual(r['comisiones_creadas'], 0)
+        self.assertFalse(Comision.objects.filter(cursada=self.cursada, numero__lte=0).exists())
+        self.assertFalse(Comision.objects.filter(cursada=self.cursada, numero=8).exists())
+        self.assertFalse(
+            PerfilUsuario.objects.filter(legajo__in=['21003/1', '21004/1', '21005/1', '21006/1', '21007/1', 'bad']).exists()
+        )
+
+    def test_vista_importar_con_catedra_nueva_crea_cursada_y_comisiones(self):
+        self.client.force_login(self.admin)
+        r_cat = self.client.post(reverse('SCT:crear_materia'), {
+            'nombre': 'Anatomía',
+            'codigo': 'ANA-01',
+            'anticipacion_minutos': 60,
+            'dias_apertura': 7,
+            'limite_sct_por_defecto': 4,
+        })
+        self.assertEqual(r_cat.status_code, 302)
+        cursada_nueva = Cursada.objects.get(
+            catedra__codigo='ANA-01', periodo=str(timezone.localdate().year),
+        )
+        archivo = self.csv(
+            'legajo,apellido,nombre,correo,comision\n'
+            '22001/1,López,Mara,mara22@example.com,12\n'
+        )
+        r_imp = self.client.post(reverse('SCT:importar_padron'), {
+            'cursada': cursada_nueva.pk,
+            'archivo': archivo,
+        })
+        self.assertEqual(r_imp.status_code, 200)
+        self.assertContains(r_imp, 'Comisiones creadas: 1')
+        comision = Comision.objects.get(cursada=cursada_nueva, numero=12)
+        self.assertTrue(
+            Inscripcion.objects.filter(
+                alumno__legajo='22001/1', cursada=cursada_nueva, comision=comision, fecha_baja__isnull=True,
+            ).exists()
+        )
 
     def test_csv_docente_solo_en_catedra_asignada(self):
         self.assertTrue(catedras_visibles(self.docente).filter(pk=self.catedra.pk).exists())

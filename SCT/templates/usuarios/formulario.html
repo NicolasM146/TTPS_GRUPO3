@@ -70,7 +70,8 @@
         <h2>Resultado de la importación</h2>
         <p>
             Procesados: {{ resultado.procesados }} · Creados: {{ resultado.creados }} ·
-            Actualizados: {{ resultado.actualizados }} · Sin cambios: {{ resultado.sin_cambios }}
+            Actualizados: {{ resultado.actualizados }} · Sin cambios: {{ resultado.sin_cambios }} ·
+            Comisiones creadas: {{ resultado.comisiones_creadas }}
         </p>
         {% if resultado.errores %}
             <h3>Filas que requieren revisión</h3>

@@ -109,16 +109,16 @@ class EstadisticasTests(TestCase):
         self.assertEqual(totales['cancelados_alumno'], 1)
         self.assertEqual(totales['cancelados_admin'], 1)
         self.assertEqual(totales['cancelados'], 2)
-        self.assertEqual(totales['efectivos'], 3)
+        self.assertEqual(totales['efectivos'], 1)
         self.assertEqual(totales['activos_vencidos'], 1)
-        self.assertEqual(totales['con_turno_realizado'], 2)
+        self.assertEqual(totales['con_turno_realizado'], 1)
 
     def test_resumen_filtra_por_fecha_de_solicitud(self):
         desde = timezone.localdate() - timedelta(days=30)
         totales = servicio.resumen(desde=desde)
         self.assertEqual(totales['solicitados'], 4)
         self.assertEqual(totales['cancelados_alumno'], 0)
-        self.assertEqual(totales['efectivos'], 3)
+        self.assertEqual(totales['efectivos'], 1)
 
     def test_resumen_filtra_por_cursada(self):
         self.assertEqual(servicio.resumen(cursada=self.cursada)['solicitados'], 5)
@@ -131,7 +131,33 @@ class EstadisticasTests(TestCase):
         self.assertEqual(filas[0]['inscripcion__cursada__periodo'], '2026')
         self.assertEqual(filas[0]['etiqueta'], 'Fisiología · 2026')
         self.assertEqual(filas[0]['solicitados'], 5)
-        self.assertEqual(filas[0]['efectivos'], 3)
+        self.assertEqual(filas[0]['efectivos'], 1)
+
+    def test_un_sct_con_turno_futuro_no_cuenta_como_efectivo(self):
+        """Un SCT activo cuya clase todavía no ocurrió no es efectivo (D33)."""
+        self.assertGreater(self.turno_futuro.fin, timezone.now())
+        totales = servicio.resumen()
+        self.assertEqual(totales['activos'], 1)
+        self.assertEqual(totales['efectivos'], 1)  # solo el activo con turno pasado
+        self.assertEqual(totales['con_turno_realizado'], 1)
+
+        Turno.objects.filter(pk=self.turno_futuro.pk).update(
+            inicio=timezone.now() - timedelta(days=2),
+            fin=timezone.now() - timedelta(days=1),
+        )
+        totales = servicio.resumen()
+        # Ahora vencen el activo y el marcado como efectivo; los cancelados no suman.
+        self.assertEqual(totales['activos'], 0)
+        self.assertEqual(totales['efectivos'], 3)
+        self.assertEqual(totales['cancelados'], 2)
+        self.assertEqual(servicio.por_cursada()[0]['efectivos'], 3)
+
+    def test_el_estado_efectivo_tambien_comprueba_la_fecha(self):
+        """Aunque el estado diga efectivo, un turno futuro no se cuenta (D33)."""
+        CambioTransitorio.objects.filter(pk=self.activo.pk).update(estado='efectivo')
+        totales = servicio.resumen()
+        self.assertEqual(totales['efectivos_registrados'], 2)
+        self.assertEqual(totales['efectivos'], 1)
 
     def test_panel_requiere_administracion(self):
         url = reverse('SCT:estadisticas')
@@ -145,6 +171,7 @@ class EstadisticasTests(TestCase):
         self.client.force_login(self.admin.usuario)
         respuesta = self.client.get(reverse('SCT:estadisticas'))
         self.assertContains(respuesta, 'SCT efectivos')
+        self.assertContains(respuesta, 'turno ya se realizó')
         self.assertContains(respuesta, 'Detalle por cátedra y período')
         self.assertContains(respuesta, 'Con turno ya realizado')
         self.assertNotContains(respuesta, 'marcarlos como efectivos')

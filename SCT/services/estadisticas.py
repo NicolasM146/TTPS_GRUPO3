@@ -28,13 +28,15 @@ def _filtrar(cursada=None, desde=None, hasta=None):
 def resumen(cursada=None, desde=None, hasta=None):
     """Totales del período según RF24.
 
-    ``efectivos`` es la definición del SRS: solicitados menos cancelados. Es
-    equivalente a la suma de los estados no cancelados, por lo que no depende
-    de que alguien marque los cambios como efectivos.
+    ``efectivos`` cuenta solo los cambios no cancelados cuyo turno de destino ya
+    terminó. Un SCT activo con turno futuro todavía no es efectivo: la clase no
+    ocurrió. Tampoco alcanza con que el estado diga ``efectivo``: la fecha del
+    turno se comprueba igual (D33).
 
     ``activos`` sigue D23: solo los cambios vigentes cuyo turno de destino no
-    terminó. Los activos con turno ya realizado se informan en
-    ``con_turno_realizado``, junto con los que quedaron guardados como efectivos.
+    terminó. ``efectivos_registrados`` y ``activos_vencidos`` quedan como señales
+    de calidad de datos; ``con_turno_realizado`` es el mismo valor que
+    ``efectivos``.
     """
     ahora = timezone.now()
     totales = _filtrar(cursada, desde, hasta).aggregate(
@@ -46,14 +48,15 @@ def resumen(cursada=None, desde=None, hasta=None):
         activos_vencidos=Count("pk", filter=Q(
             estado=ESTADO.ACTIVO, turno_destino__fin__lte=ahora,
         )),
+        efectivos=Count("pk", filter=Q(
+            estado__in=[ESTADO.ACTIVO, ESTADO.EFECTIVO],
+            turno_destino__fin__lte=ahora,
+        )),
         cancelados_alumno=Count("pk", filter=Q(estado=ESTADO.CANCELADO_ALUMNO)),
         cancelados_admin=Count("pk", filter=Q(estado=ESTADO.CANCELADO_ADMIN)),
     )
-    totales["con_turno_realizado"] = (
-        totales["efectivos_registrados"] + totales["activos_vencidos"]
-    )
+    totales["con_turno_realizado"] = totales["efectivos"]
     totales["cancelados"] = totales["cancelados_alumno"] + totales["cancelados_admin"]
-    totales["efectivos"] = totales["solicitados"] - totales["cancelados"]
     return totales
 
 
@@ -74,6 +77,7 @@ def resumen_vacio():
 
 def por_cursada(cursada=None, desde=None, hasta=None):
     """Mismos totales agrupados por cursada (cátedra y período)."""
+    ahora = timezone.now()
     filas = (
         _filtrar(cursada, desde, hasta)
         .values(
@@ -82,6 +86,10 @@ def por_cursada(cursada=None, desde=None, hasta=None):
         )
         .annotate(
             solicitados=Count("pk"),
+            efectivos=Count("pk", filter=Q(
+                estado__in=[ESTADO.ACTIVO, ESTADO.EFECTIVO],
+                turno_destino__fin__lte=ahora,
+            )),
             cancelados_alumno=Count("pk", filter=Q(estado=ESTADO.CANCELADO_ALUMNO)),
             cancelados_admin=Count("pk", filter=Q(estado=ESTADO.CANCELADO_ADMIN)),
         )
@@ -92,9 +100,6 @@ def por_cursada(cursada=None, desde=None, hasta=None):
     )
     filas = list(filas)
     for fila in filas:
-        fila["efectivos"] = (
-            fila["solicitados"] - fila["cancelados_alumno"] - fila["cancelados_admin"]
-        )
         fila["etiqueta"] = (
             f"{fila['inscripcion__cursada__catedra__nombre']} · "
             f"{fila['inscripcion__cursada__periodo']}"

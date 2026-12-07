@@ -321,16 +321,17 @@ Las marcadas **Pendiente de confirmar** dependen de otro módulo o de la cátedr
 - **Problema:** RF24 define "SCT efectivos" como solicitados menos cancelados,
   mientras RF14 usa "Efectivo" como estado histórico. Nada asigna hoy ese
   estado.
-- **Decisión:** el panel calcula `solicitados` (todos los SCT), `cancelados`
-  (por estudiante + administrativos) y `efectivos = solicitados - cancelados`,
-  tal como dice RF24. Además informa los cambios marcados explícitamente como
-  `efectivo` y cuenta los activos cuyo turno de destino ya terminó, como señal
-  de calidad de datos, sin reinterpretar el estado.
-- **Motivo:** no se infiere asistencia ni se equipara actividad pasada con
-  efectividad; LUCA es externo e independiente.
-- **Efecto:** mientras el módulo 3 no asigne `efectivo`, ese estado queda en 0 y
-  la señal de "activos con turno ya realizado" indica que la transición falta.
-  No se elimina el estado del modelo.
+- **Decisión:** `efectivos` cuenta solo los SCT no cancelados cuyo turno de
+  destino ya terminó (`fin <= ahora`); la fecha se comprueba incluso si el
+  estado guardado es `efectivo` (D33). `solicitados` y los cancelados se
+  informan aparte. `efectivos_registrados` y `activos_vencidos` quedan como
+  señales de calidad de datos.
+- **Motivo:** un SCT con turno futuro todavía no ocurrió; contarlo como efectivo
+  confunde "solicitado" con "efectivo". No se infiere asistencia ni se equipara
+  actividad pasada con efectividad; LUCA es externo e independiente.
+- **Efecto:** no hay migración. Un SCT activo aparece como activo hasta que su
+  turno termina; recién entonces suma a efectivos. No se elimina el estado del
+  modelo.
 
 ## D18. Solicitud fallida no es evento de auditoría (RF25, RF26)
 - **Decisión:** los rechazos se guardan en `IntentoFallidoSCT` y no en
@@ -395,14 +396,13 @@ Las marcadas **Pendiente de confirmar** dependen de otro módulo o de la cátedr
   incluidos los de turnos ya pasados, y el aviso pedía "marcarlos como
   efectivos", una acción que ningún módulo ejecuta.
 - **Decisión:** `activos` cuenta solo los vigentes
-  (`turno_destino__fin > ahora`). Se agregan dos señales separadas:
-  `con_turno_realizado` (estado `efectivo` persistido) y `activos_vencidos`
-  (no cancelados con destino terminado). Se retira del panel el aviso de
-  marcarlos como efectivos.
+  (`turno_destino__fin > ahora`). `con_turno_realizado` es el mismo valor que
+  `efectivos` (D33): no cancelados con turno terminado. Se retira del panel el
+  aviso de marcarlos como efectivos.
 - **Motivo:** alinear la métrica con D23 (efectivo derivado en consulta) y con
-  D17 (`efectivos = solicitados - cancelados`), sin inferir asistencia.
-- **Efecto:** un SCT vencido ya no infla "activos"; se informa aparte. No hay
-  migración ni cambio de modelo.
+  D33, sin inferir asistencia.
+- **Efecto:** un SCT vencido ya no infla "activos"; se informa como efectivo.
+  No hay migración ni cambio de modelo.
 - **Pruebas:** `test_panel_muestra_metricas_y_estado_derivado`,
   `test_resumen_calcula_las_metricas_de_rf24`.
 
@@ -522,3 +522,22 @@ Las marcadas **Pendiente de confirmar** dependen de otro módulo o de la cátedr
   `test_crear_catedra_no_emite_rf02`,
   `test_turno_habitual_conserva_codigo_generico`, y las pruebas RF09 de
   `tests_materias.py`.
+
+## D33. SCT efectivos exige turno realizado (RF24, D17, D26)
+- **Problema:** `efectivos = solicitados - cancelados` contaba como efectivo un
+  SCT activo cuyo turno todavía no había ocurrido, así que aparecía a la vez
+  como solicitado y como efectivo.
+- **Decisión:** `efectivos` cuenta los SCT no cancelados (`activo` o `efectivo`)
+  cuyo `turno_destino.fin` ya pasó. La comprobación por fecha se aplica también
+  al estado `efectivo` persistido. Los cancelados nunca suman, aunque su turno
+  haya pasado. Un turno en curso no cuenta hasta que termina.
+- **Motivo:** "Efectivo" describe una clase que ya ocurrió. La fórmula literal
+  de RF24 mezclaba solicitudes futuras con efectivas; la cátedra confirmó que un
+  SCT futuro no debe figurar como efectivo. No implica asistencia: LUCA sigue
+  siendo externo e independiente.
+- **Efecto:** el panel separa solicitados, activos (turno futuro), efectivos
+  (turno terminado) y cancelados. `por_cursada()` aplica la misma regla. No hay
+  migración ni cambio de modelo.
+- **Pruebas:** `test_un_sct_con_turno_futuro_no_cuenta_como_efectivo`,
+  `test_el_estado_efectivo_tambien_comprueba_la_fecha`,
+  `test_resumen_calcula_las_metricas_de_rf24`.

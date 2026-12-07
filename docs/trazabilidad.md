@@ -75,7 +75,7 @@ docker compose run --rm web python manage.py test SCT
 | RF27 | Consultar auditoría con filtros por fecha, usuario, rol, acción y entidad; detalle expandible por evento | `views/auditoria.py`, `templates/auditoria/registro.html`, `static/SCT/js/detalle-auditoria.js`, `templates/usuarios/paginacion.html` | Hecho: filtros nativos, "Ver detalle" con estado anterior/actual y justificación, paginación con Primera/Última (D30, D31) | `ConsultaAuditoriaTests` (9) |
 | RF18 | Movimientos de un alumno con filtro de fechas | `services/movimientos.py`, `views/movimientos.py`, `templates/movimientos/alumno.html`, enlace en el padrón | Hecho con fixtures; muestra el estado derivado (D23, D28) y los datos reales dependen del módulo 3 | `MovimientosTests` (9) |
 | RF26 | Registro inmutable y cobertura de operaciones | `models/auditoria.py`, `migrations/0003_auditoria_inmutable.py`, catálogo `ACCIONES` | Infraestructura hecha; catálogo ampliado (D25), configuración de alertas auditada (D19) y emisión de RF02/RF09.x por el módulo 2 (D32) más RF10, RF12, RF13, RF19 y RF20 | `ConsultaAuditoriaTests` y pruebas de cada módulo |
-| RF24 | Estadísticas de uso por período | `services/estadisticas.py`, `views/estadisticas.py`, `templates/estadisticas/panel.html` | Hecho; `activos` sólo vigentes, señales `con_turno_realizado`/`activos_vencidos` (D26) y rango inválido sin métricas (D27); el detalle agrupa por cátedra y período | `EstadisticasTests` (8) |
+| RF24 | Estadísticas de uso por período | `services/estadisticas.py`, `views/estadisticas.py`, `templates/estadisticas/panel.html` | Hecho; efectivos solo con turno terminado y no cancelados (D33), `activos` vigentes (D26) y rango inválido sin métricas (D27); el detalle por cátedra aplica la misma regla | `EstadisticasTests` (11) |
 | RF25 | Panel de alertas: cupo al límite, reubicación pendiente y solicitudes fallidas recurrentes | `models/alertas.py`, `migrations/0004_configuracionalertas_intentofallidosct.py`, `services/alertas.py`, `views/alertas.py`, `templates/alertas/panel.html`, `templates/alertas/configuracion.html` | Hecho; acordeón por bloque, comisiones afectadas en la alerta de cupo (D29), configuración auditada (D19, D20) y reubicación pendiente solo con origen operativo (D16); los intentos fallidos los escribe el módulo 3 (D22) | `AlertasTests` (17) |
 
 ## Dependencias abiertas del módulo 5
@@ -92,7 +92,7 @@ docker compose run --rm web python manage.py check
 docker compose run --rm web python manage.py makemigrations --check --dry-run
 ```
 
-Resultado al cerrar esta etapa: **43/43 pruebas OK**, `check` sin observaciones y
+Resultado al cerrar esta etapa: **46/46 pruebas OK**, `check` sin observaciones y
 sin migraciones pendientes.
 
 # Trazabilidad — Módulo 3 (Motor de SCT y portal del estudiante)

@@ -1,0 +1,15 @@
+<fieldset class="fila-asignacion" data-fila>
+    <legend>Fila <span data-numero-fila>{{ numero }}</span></legend>
+    {% if fila.non_field_errors %}<div class="errorlist" role="alert">{{ fila.non_field_errors }}</div>{% endif %}
+    <div class="fila-asignacion__campos">
+        {% for campo in fila.visible_fields %}
+            <div class="fila-asignacion__campo" data-campo="{{ campo.name }}">
+                {{ campo.label_tag }}
+                {{ campo }}
+                {{ campo.errors }}
+            </div>
+        {% endfor %}
+        {% for oculto in fila.hidden_fields %}{{ oculto }}{% endfor %}
+    </div>
+    <button class="boton boton--peligro" type="button" data-quitar-fila>Quitar fila</button>
+</fieldset>

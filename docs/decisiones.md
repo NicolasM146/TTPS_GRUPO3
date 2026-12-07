@@ -541,3 +541,20 @@ Las marcadas **Pendiente de confirmar** dependen de otro módulo o de la cátedr
 - **Pruebas:** `test_un_sct_con_turno_futuro_no_cuenta_como_efectivo`,
   `test_el_estado_efectivo_tambien_comprueba_la_fecha`,
   `test_resumen_calcula_las_metricas_de_rf24`.
+
+## D34. Asignación de docentes por filas (RF22)
+- **Problema:** el formulario mostraba juntas las comisiones, unidades y turnos de todas las
+  materias; al crecer el catálogo era difícil encontrar cada una.
+- **Decisión:** el docente se elige una vez y las asignaciones se cargan en filas
+  `materia → comisión → unidad (+ modalidad y turno)`. El botón **+** agrega filas. En cada
+  fila el navegador solo ofrece las comisiones, unidades y turnos de la materia elegida; el
+  servidor valida lo mismo (no se confía en el filtro del navegador).
+- **Modalidades:** *fija* = toda la unidad, sin turno. *rotativa* = un turno puntual,
+  obligatorio. Tres clases sueltas son tres filas rotativas. El turno se filtra por unidad y
+  por comisión habilitada.
+- **Atomicidad:** `asignar_docente_por_filas()` guarda todas las filas o ninguna; el error
+  indica la fila (`Fila N: ...`). Reutiliza `asignar_docentes()`, así que las reglas y la
+  auditoría (RF22) no cambian. Se pierde elegir varias comisiones/unidades de una vez;
+  se compensa con filas.
+- **Pruebas:** `test_formulario_asigna_varias_filas`, `test_una_fila_invalida_no_guarda_ninguna`,
+  `test_pantalla_filtra_comisiones_unidades_y_turnos_por_materia` y afines en `tests_docentes.py`.

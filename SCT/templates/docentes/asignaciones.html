@@ -1,14 +1,59 @@
 {% extends 'usuarios/base.html' %}
+{% load static %}
 
 {% block title %}Asignaciones docentes · SCT{% endblock %}
 
+{% block estilos_seccion %}
+    {{ block.super }}
+    <link rel="stylesheet" href="{% static 'SCT/css/asignaciones.css' %}?v=2">
+{% endblock %}
+
 {% block gestion %}
-<section class="formulario-gestion">
+<section class="formulario-gestion formulario-asignacion">
     <h1>Asignación de docentes</h1>
-    <form method="post">
+    <p>Elegí el docente y cargá una fila por cada asignación: <strong>materia → comisión → unidad</strong>. Usá <strong>+</strong> para agregar más filas.</p>
+
+    <details class="ayuda-modalidad">
+        <summary>¿Qué diferencia hay entre fija y rotativa?</summary>
+        <dl>
+            <dt>Fija</dt>
+            <dd>
+                El docente queda asignado a una comisión durante <strong>toda una unidad</strong>, sin elegir un turno
+                puntual. Es el caso normal: «la docente Dora da la comisión 1 en la unidad 2». Ve todos los turnos
+                habituales de esa comisión en esa unidad. El turno se deja vacío.
+            </dd>
+            <dt>Rotativa</dt>
+            <dd>
+                El docente queda asignado a <strong>un turno específico</strong> (una fecha y actividad puntual). Sirve
+                para reemplazos o para quien cubre solo ciertas clases. Ve únicamente ese turno y el turno es
+                obligatorio. Si cubre tres clases, se cargan tres filas rotativas.
+            </dd>
+        </dl>
+    </details>
+
+    <form method="post" data-asignaciones>
         {% csrf_token %}
         {{ formulario.as_div }}
+        <p class="aviso" role="status" data-aviso-docente hidden>
+            Este docente todavía no está dado de alta en ninguna materia. Agregalo desde
+            <a href="{% url 'SCT:usuarios' %}">Usuarios</a> → Editar → Cátedras del docente.
+        </p>
+
+        {{ filas.management_form }}
+        {% if filas.non_form_errors %}
+            <div class="errorlist" role="alert">{{ filas.non_form_errors }}</div>
+        {% endif %}
+        <div class="filas-asignacion" data-filas>
+            {% for fila in filas %}
+                {% include 'docentes/_fila_asignacion.html' with fila=fila numero=forloop.counter %}
+            {% endfor %}
+        </div>
+        <template id="plantilla-fila">
+            {% include 'docentes/_fila_asignacion.html' with fila=filas.empty_form %}
+        </template>
+
         <div class="formulario-acciones">
+            <button class="boton boton--secundario" type="button" data-agregar-fila>+ Agregar fila</button>
             <button class="boton boton--primario" type="submit">Asignar</button>
         </div>
     </form>
@@ -45,4 +90,9 @@
     </table>
 </div>
 {% include 'usuarios/paginacion.html' %}
+{% endblock %}
+
+{% block extra_js %}
+    {{ block.super }}
+    <script defer src="{% static 'SCT/js/asignaciones.js' %}?v=3"></script>
 {% endblock %}

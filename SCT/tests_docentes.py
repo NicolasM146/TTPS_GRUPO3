@@ -567,38 +567,201 @@ class VistasTests(BaseDocentes):
         r = self.client.post(reverse("SCT:docente_exportar", args=[self.turno_a.pk]))
         self.assertEqual(r.status_code, 405)
 
+    def datos_filas(self, docente, filas):
+        """Arma el POST del formulario por filas: [(comision, unidad, modalidad, turno), ...]."""
+        datos = {
+            "docente": docente.pk, "filas-TOTAL_FORMS": len(filas), "filas-INITIAL_FORMS": 0,
+            "filas-MIN_NUM_FORMS": 1, "filas-MAX_NUM_FORMS": 1000,
+        }
+        for i, (comision, unidad, modalidad, turno) in enumerate(filas):
+            datos.update({
+                f"filas-{i}-catedra": comision.cursada.catedra_id,
+                f"filas-{i}-comision": comision.pk, f"filas-{i}-unidad": unidad.pk,
+                f"filas-{i}-modalidad": modalidad, f"filas-{i}-turno": turno.pk if turno else "",
+            })
+        return datos
+
+    def test_pantalla_filtra_comisiones_unidades_y_turnos_por_materia(self):
+        self.entrar(self.admin)
+        otro_turno = self.crear_turno_fuera_de_alcance()
+        otra = otro_turno.actividad.unidad.cursada.catedra
+        r = self.client.get(reverse("SCT:asignaciones"))
+        self.assertEqual(r.status_code, 200)
+        # Cada opción lleva la materia a la que pertenece para que el navegador filtre.
+        self.assertContains(r, f'data-catedra="{self.catedra.pk}"')
+        self.assertContains(r, f'data-catedra="{otra.pk}"')
+        self.assertContains(r, f'data-unidad="{self.unidad.pk}"')
+        self.assertContains(r, "filas-0-catedra")
+        self.assertContains(r, "data-agregar-fila")
+        self.assertContains(r, "Fija")
+        self.assertContains(r, "Rotativa")
+
     def test_admin_crea_asignacion_desde_la_pantalla(self):
         self.entrar(self.admin)
         url = reverse("SCT:asignaciones")
         self.assertEqual(self.client.get(url).status_code, 200)
-        r = self.client.post(url, {
-            "docente": self.doc2.pk, "comisiones": [self.com2.pk], "unidades": [self.unidad.pk],
-            "modalidad": "fija", "turno": "",
-        })
+        r = self.client.post(url, self.datos_filas(self.doc2, [(self.com2, self.unidad, "fija", None)]))
         self.assertRedirects(r, url, fetch_redirect_response=False)
         self.assertTrue(AsignacionDocente.objects.filter(docente=self.doc2, comision=self.com2).exists())
 
     def test_asignacion_duplicada_muestra_el_error(self):
         self.entrar(self.admin)
-        r = self.client.post(reverse("SCT:asignaciones"), {
-            "docente": self.doc1.pk, "comisiones": [self.com1.pk], "unidades": [self.unidad.pk],
-            "modalidad": "fija", "turno": "",
-        })
+        r = self.client.post(
+            reverse("SCT:asignaciones"),
+            self.datos_filas(self.doc1, [(self.com1, self.unidad, "fija", None)]),
+        )
         self.assertEqual(r.status_code, 200)
         self.assertContains(r, "ya existe")
+        self.assertIn("ya existe", " ".join(r.context["filas"].forms[0].non_field_errors()))
         self.assertEqual(AsignacionDocente.objects.filter(docente=self.doc1).count(), 1)
 
-    def test_formulario_asigna_varias_comisiones_y_unidades(self):
+    def test_formulario_asigna_varias_filas(self):
         self.entrar(self.admin)
         unidad_dos = Unidad.objects.create(
             cursada=self.cursada, numero=2, fecha_inicio=timezone.localdate(),
             fecha_fin=timezone.localdate() + timedelta(days=30),
         )
-        respuesta = self.client.post(reverse("SCT:asignaciones"), {
-            "docente": self.doc2.pk,
-            "comisiones": [self.com1.pk, self.com2.pk],
-            "unidades": [self.unidad.pk, unidad_dos.pk],
-            "modalidad": "fija", "turno": "",
-        })
+        respuesta = self.client.post(reverse("SCT:asignaciones"), self.datos_filas(self.doc2, [
+            (self.com1, self.unidad, "fija", None),
+            (self.com2, unidad_dos, "fija", None),
+            (self.com2, self.unidad, "rotativa", self.turno_b),
+        ]))
         self.assertRedirects(respuesta, reverse("SCT:asignaciones"))
-        self.assertEqual(AsignacionDocente.objects.filter(docente=self.doc2).count(), 4)
+        self.assertEqual(AsignacionDocente.objects.filter(docente=self.doc2).count(), 3)
+        rotativa = AsignacionDocente.objects.get(docente=self.doc2, modalidad="rotativa")
+        self.assertEqual(rotativa.turno, self.turno_b)
+        self.assertEqual(EventoAuditoria.objects.filter(operacion="RF22").count(), 3)
+
+    def test_una_fila_invalida_no_guarda_ninguna(self):
+        self.entrar(self.admin)
+        r = self.client.post(reverse("SCT:asignaciones"), self.datos_filas(self.doc2, [
+            (self.com2, self.unidad, "fija", None),
+            (self.com1, self.unidad, "fija", None),
+            (self.com1, self.unidad, "fija", None),
+        ]))
+        self.assertEqual(r.status_code, 200)
+        formularios = r.context["filas"].forms
+        self.assertFalse(formularios[0].errors)
+        self.assertFalse(formularios[1].errors)
+        self.assertIn("ya existe", " ".join(formularios[2].non_field_errors()))
+        self.assertFalse(AsignacionDocente.objects.filter(docente=self.doc2).exists())
+
+    def test_rotativa_exige_turno_y_fija_no_lo_admite(self):
+        self.entrar(self.admin)
+        url = reverse("SCT:asignaciones")
+        sin_turno = self.client.post(url, self.datos_filas(self.doc2, [(self.com2, self.unidad, "rotativa", None)]))
+        self.assertEqual(sin_turno.status_code, 200)
+        self.assertContains(sin_turno, "requiere elegir un turno")
+        fija_con_turno = self.client.post(url, self.datos_filas(self.doc2, [(self.com2, self.unidad, "fija", self.turno_b)]))
+        self.assertEqual(fija_con_turno.status_code, 200)
+        self.assertContains(fija_con_turno, "dejá el turno vacío")
+        self.assertFalse(AsignacionDocente.objects.filter(docente=self.doc2).exists())
+
+    def test_turno_de_otra_comision_o_materia_se_rechaza(self):
+        self.entrar(self.admin)
+        url = reverse("SCT:asignaciones")
+        r = self.client.post(url, self.datos_filas(self.doc2, [(self.com2, self.unidad, "rotativa", self.turno_a)]))
+        self.assertEqual(r.status_code, 200)
+        self.assertContains(r, "no está habilitada para ese turno")
+        ajeno = self.crear_turno_fuera_de_alcance()
+        datos = self.datos_filas(self.doc2, [(self.com2, self.unidad, "rotativa", ajeno)])
+        r = self.client.post(url, datos)
+        self.assertEqual(r.status_code, 200)
+        self.assertContains(r, "no corresponde a la unidad elegida")
+        self.assertFalse(AsignacionDocente.objects.filter(docente=self.doc2).exists())
+
+    def test_comision_de_otra_materia_se_rechaza_aunque_el_navegador_no_filtre(self):
+        self.entrar(self.admin)
+        ajeno = self.crear_turno_fuera_de_alcance()
+        otra_comision = ajeno.comisiones.first()
+        datos = self.datos_filas(self.doc2, [(self.com2, self.unidad, "fija", None)])
+        datos["filas-0-comision"] = otra_comision.pk
+        r = self.client.post(reverse("SCT:asignaciones"), datos)
+        self.assertEqual(r.status_code, 200)
+        self.assertContains(r, "no pertenece a la materia elegida")
+        self.assertFalse(AsignacionDocente.objects.filter(docente=self.doc2).exists())
+
+    def test_fila_vacia_extra_se_ignora(self):
+        self.entrar(self.admin)
+        datos = self.datos_filas(self.doc2, [(self.com2, self.unidad, "fija", None)])
+        datos.update({
+            "filas-TOTAL_FORMS": 2, "filas-1-catedra": "", "filas-1-comision": "",
+            "filas-1-unidad": "", "filas-1-modalidad": "fija", "filas-1-turno": "",
+        })
+        r = self.client.post(reverse("SCT:asignaciones"), datos)
+        self.assertRedirects(r, reverse("SCT:asignaciones"), fetch_redirect_response=False)
+        self.assertEqual(AsignacionDocente.objects.filter(docente=self.doc2).count(), 1)
+
+    def test_docente_ajeno_a_la_materia_explica_como_resolverlo_y_sin_duplicar(self):
+        self.entrar(self.admin)
+        sin_membresia = crear_perfil("doc3", "docente", "Ema", "Docente3")
+        r = self.client.post(
+            reverse("SCT:asignaciones"),
+            self.datos_filas(sin_membresia, [(self.com2, self.unidad, "fija", None)]),
+        )
+        self.assertEqual(r.status_code, 200)
+        self.assertContains(r, "no pertenece a la materia")
+        self.assertContains(r, "Cátedras del docente")
+        self.assertEqual(r.content.decode().count("no pertenece a la materia"), 1)
+        self.assertFalse(AsignacionDocente.objects.filter(docente=sin_membresia).exists())
+
+    def test_docentes_indican_las_materias_en_las_que_estan_de_alta(self):
+        self.entrar(self.admin)
+        sin_membresia = crear_perfil("doc4", "docente", "Fer", "Docente4")
+        r = self.client.get(reverse("SCT:asignaciones"))
+        html = r.content.decode()
+        self.assertIn(f'value="{self.doc1.pk}"', html)
+        self.assertIn(f'data-catedras="{self.catedra.pk}"', html)
+        # El docente sin membresías no lleva materias: la pantalla le avisa y no ofrece ninguna.
+        self.assertNotIn(f'value="{sin_membresia.pk}" data-catedras', html)
+        self.assertContains(r, "data-aviso-docente")
+    def test_cada_fila_con_error_muestra_su_mensaje_en_orden(self):
+        self.entrar(self.admin)
+        ajeno = self.crear_turno_fuera_de_alcance()
+        otra_catedra = ajeno.actividad.unidad.cursada.catedra
+        otra_comision = ajeno.comisiones.first()
+        otra_unidad = ajeno.actividad.unidad
+        r = self.client.post(reverse("SCT:asignaciones"), self.datos_filas(self.doc2, [
+            (self.com2, self.unidad, "fija", None),
+            (otra_comision, otra_unidad, "fija", None),
+            (self.com1, self.unidad, "fija", None),
+            (self.com1, self.unidad, "fija", None),
+        ]))
+        self.assertEqual(r.status_code, 200)
+        f = r.context["filas"].forms
+        self.assertFalse(f[0].errors)
+        self.assertIn(otra_catedra.nombre, " ".join(f[1].errors["catedra"]))
+        self.assertFalse(f[2].errors)
+        self.assertIn("ya existe", " ".join(f[3].non_field_errors()))
+        # Los mensajes salen dentro de cada fila, en orden, y no se guardó nada.
+        html = r.content.decode()
+        self.assertLess(html.index(otra_catedra.nombre + "»"), html.index("ya existe"))
+        self.assertFalse(AsignacionDocente.objects.filter(docente=self.doc2).exists())
+
+    def test_ante_un_error_solo_se_vacia_lo_implicado(self):
+        import re
+        self.entrar(self.admin)
+        ajeno = self.crear_turno_fuera_de_alcance()
+        otra_comision = ajeno.comisiones.first()
+        otra_unidad = ajeno.actividad.unidad
+        r = self.client.post(reverse("SCT:asignaciones"), self.datos_filas(self.doc2, [
+            (self.com2, self.unidad, "fija", None),
+            (otra_comision, otra_unidad, "fija", None),
+        ]))
+        self.assertEqual(r.status_code, 200)
+        html = r.content.decode()
+
+        def elegida(valor):
+            return re.search(r'<option value="%s"[^>]*\sselected' % valor, html) is not None
+
+        # Fila 1 intacta; fila 2 sin comisión ni unidad (dependen de la materia errónea).
+        self.assertTrue(elegida(self.com2.pk))
+        self.assertTrue(elegida(self.unidad.pk))
+        self.assertFalse(re.search(r'name="filas-1-comision".*?value="%s"[^>]*\sselected' % otra_comision.pk, html, re.S))
+        datos = r.context["filas"].forms[1].data
+        self.assertEqual(datos["filas-1-comision"], "")
+        self.assertEqual(datos["filas-1-unidad"], "")
+        self.assertEqual(datos["filas-1-catedra"], "")
+        self.assertEqual(r.context["filas"].forms[0].data["filas-0-comision"], str(self.com2.pk))
+        # El docente elegido se conserva.
+        self.assertTrue(elegida(self.doc2.pk))

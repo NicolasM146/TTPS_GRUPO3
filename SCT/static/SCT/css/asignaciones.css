@@ -1,0 +1,18 @@
+.formulario-asignacion { max-width: 880px; }
+.filas-asignacion { display: grid; gap: 12px; margin: 16px 0; }
+.fila-asignacion { display: grid; gap: 10px; margin: 0; padding: 14px; border: 1px solid #cfdcd8; border-radius: 8px; background: #f7fbfa; }
+.fila-asignacion__campos { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px 14px; }
+.fila-asignacion__campo { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.fila-asignacion__campo[hidden] { display: none; }
+.fila-asignacion__campo label { font: 600 13px system-ui, sans-serif; color: #153f3a; }
+.fila-asignacion__campo select { width: 100%; min-width: 0; }
+.fila-asignacion [data-quitar-fila] { justify-self: end; }
+.fila-asignacion [data-quitar-fila][hidden] { display: none; }
+.ayuda-modalidad { margin: 12px 0 16px; padding: 10px 14px; border: 1px solid #cfdcd8; border-radius: 8px; background: #f2f8f6; }
+.ayuda-modalidad summary { cursor: pointer; font-weight: 600; }
+.ayuda-modalidad dt { margin-top: 10px; font-weight: 700; }
+.ayuda-modalidad dd { margin: 2px 0 0; }
+.fila-asignacion legend { padding: 0 6px; font: 700 13px system-ui, sans-serif; color: #113f3b; }
+.fila-asignacion .errorlist, .formulario-asignacion .errorlist { margin: 4px 0 0; padding: 0; list-style: none; }
+.fila-asignacion .errorlist li, .formulario-asignacion .errorlist li { margin: 0; }
+.fila-asignacion:has(.errorlist) { border-color: #c0392b; background: #fdf3f2; }

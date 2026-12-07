@@ -13,11 +13,13 @@ from django.utils import timezone
 from django.views.decorators.http import require_http_methods, require_safe
 
 from SCT.forms.docentes import (
-    AsignacionForm, ExcepcionalForm, FiltroTurnosForm, MotivoForm, SelectorCatedraForm,
+    DocenteAsignacionForm, ExcepcionalForm, FilasAsignacionFormSet, FiltroTurnosForm, MotivoForm,
+    SelectorCatedraForm,
     SuspensionForm,
 )
 from SCT.models import Actividad, AsignacionDocente, CambioTransitorio, Turno
 from SCT.services import docentes as doc
+from SCT.services.docentes import ErrorAsignacionFilas
 from SCT.services import sct_admin as adm
 from SCT.services.academico import es_admin
 from SCT.views.usuarios import restringida
@@ -115,29 +117,64 @@ def exportar(request, pk):
 
 
 # ---------------------------------------------------------------- RF22
+# Al fallar una fila solo se vacía el campo implicado y lo que depende de él.
+DEPENDIENTES_DE_FILA = {
+    "catedra": ("catedra", "comision", "unidad", "turno"),
+    "comision": ("comision", "turno"),
+    "unidad": ("unidad", "turno"),
+    "turno": ("turno",),
+}
+
+
+def _marcar_errores_de_filas(filas, datos, errores):
+    for error in errores:
+        fila = filas.forms[error["fila"]]
+        campo = error["campo"]
+        fila.add_error(campo, error["mensaje"])
+        for nombre in DEPENDIENTES_DE_FILA.get(campo, ()):
+            datos[f"{fila.prefix}-{nombre}"] = ""
+
+
 @restringida(admin=True)
 @require_http_methods(["GET", "POST"])
 def asignaciones(request):
-    form = AsignacionForm(request.POST or None)
-    if request.method == "POST" and form.is_valid():
-        d = form.cleaned_data
+    datos = request.POST.copy() if request.method == "POST" else None
+    form = DocenteAsignacionForm(datos)
+    filas = FilasAsignacionFormSet(datos, prefix="filas")
+    if request.method == "POST" and form.is_valid() and filas.is_valid():
+        cargadas = [
+            {
+                "indice": indice,
+                "comision_id": f.cleaned_data["comision"].pk,
+                "unidad_id": f.cleaned_data["unidad"].pk,
+                "modalidad": f.cleaned_data["modalidad"],
+                "turno_id": f.cleaned_data["turno"].pk if f.cleaned_data.get("turno") else None,
+            }
+            for indice, f in enumerate(filas.forms) if f.cleaned_data
+        ]
         try:
-            doc.asignar_docentes(
-                request.user, d["docente"].pk,
-                d["comisiones"].values_list("pk", flat=True),
-                d["unidades"].values_list("pk", flat=True),
-                d["modalidad"], d["turno"].pk if d["turno"] else None,
+            creadas = doc.asignar_docente_por_filas(
+                request.user, form.cleaned_data["docente"].pk, cargadas,
             )
+        except ErrorAsignacionFilas as exc:
+            _marcar_errores_de_filas(filas, datos, exc.errores)
+            form.add_error(None, "Revisá las filas marcadas. No se guardó ninguna asignación.")
         except ValidationError as exc:
             form.add_error(None, exc)
         else:
-            messages.success(request, "Asignación registrada.")
+            messages.success(
+                request,
+                f"Se registr{'ó' if len(creadas) == 1 else 'aron'} {len(creadas)} "
+                f"asignaci{'ón' if len(creadas) == 1 else 'ones'}.",
+            )
             return redirect("SCT:asignaciones")
     lista = AsignacionDocente.objects.select_related(
         "docente__usuario", "comision__cursada__catedra", "unidad", "turno__actividad",
     ).order_by("-pk")
     pagina = Paginator(lista, 12).get_page(request.GET.get("pagina"))
-    return render(request, "docentes/asignaciones.html", {"formulario": form, "pagina": pagina})
+    return render(request, "docentes/asignaciones.html", {
+        "formulario": form, "filas": filas, "pagina": pagina,
+    })
 
 
 # ---------------------------------------------------------------- RF19

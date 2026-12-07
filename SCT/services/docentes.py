@@ -61,32 +61,36 @@ def asignar_docentes(actor, docente_id, comision_ids, unidad_ids, modalidad, tur
         try:
             turno = Turno.objects.get(pk=turno_id)
         except (Turno.DoesNotExist, ValueError, TypeError):
-            raise ValidationError("El turno no existe.")
+            raise ValidationError("El turno no existe.", code="turno")
     if modalidad not in AsignacionDocente.Modalidad.values:
         raise ValidationError("Modalidad inválida.")
     if modalidad == AsignacionDocente.Modalidad.ROTATIVA and turno is None:
-        raise ValidationError("Una asignación rotativa requiere indicar el turno.")
+        raise ValidationError("Una asignación rotativa requiere indicar el turno.", code="turno")
     if modalidad == AsignacionDocente.Modalidad.ROTATIVA and len(unidades) != 1:
         raise ValidationError("Una asignación rotativa corresponde a una sola unidad.")
     if modalidad == AsignacionDocente.Modalidad.FIJA and turno is not None:
-        raise ValidationError("Una asignación fija abarca toda la unidad: no lleva turno.")
+        raise ValidationError("Una asignación fija abarca toda la unidad: no lleva turno.", code="turno")
     catedras = {comision.cursada.catedra_id for comision in comisiones}
     catedras.update(unidad.cursada.catedra_id for unidad in unidades)
     if len(catedras) != 1:
-        raise ValidationError("Las comisiones y unidades deben pertenecer a una misma cátedra.")
+        raise ValidationError("Las comisiones y unidades deben pertenecer a una misma cátedra.", code="unidad")
     catedra_id = next(iter(catedras))
     catedra = comisiones[0].cursada.catedra
     if catedra.pk != catedra_id or not MembresiaDocente.objects.filter(
         docente=docente, catedra_id=catedra_id,
     ).exists():
-        raise ValidationError("El docente no pertenece a la cátedra de la asignación.")
+        raise ValidationError(
+            f"{docente.usuario.last_name}, {docente.usuario.first_name} no pertenece a la materia "
+            f"«{catedra.nombre}». Agregala primero en Usuarios → Editar → Cátedras del docente.",
+            code="catedra",
+        )
     if turno:
         unidad = unidades[0]
         if turno.actividad.unidad_id != unidad.pk:
-            raise ValidationError("El turno debe corresponder a la unidad seleccionada.")
+            raise ValidationError("El turno debe corresponder a la unidad seleccionada.", code="turno")
         ids_comisiones_turno = set(turno.comisiones.values_list("pk", flat=True))
         if any(comision.pk not in ids_comisiones_turno for comision in comisiones):
-            raise ValidationError("Las comisiones deben estar habilitadas para el turno elegido.")
+            raise ValidationError("Las comisiones deben estar habilitadas para el turno elegido.", code="turno")
 
     asignaciones = []
     for unidad in unidades:
@@ -107,6 +111,55 @@ def asignar_docentes(actor, docente_id, comision_ids, unidad_ids, modalidad, tur
             }, catedra=catedra)
             asignaciones.append(asignacion)
     return asignaciones
+
+
+CAMPOS_DE_FILA = ("catedra", "comision", "unidad", "turno")
+
+
+class ErrorAsignacionFilas(ValidationError):
+    """Errores de una carga por filas; ``errores`` indica fila, campo y mensaje de cada uno."""
+
+    def __init__(self, errores):
+        super().__init__([e["mensaje"] for e in errores])
+        self.errores = errores
+
+
+def _campo_del_error(exc):
+    """Campo de la fila al que se atribuye un error de validación (o None)."""
+    if hasattr(exc, "error_dict"):
+        clave = next(iter(exc.error_dict), None)
+        return clave if clave in CAMPOS_DE_FILA else None
+    codigo = getattr(exc, "code", None)
+    return codigo if codigo in CAMPOS_DE_FILA else None
+
+
+@transaction.atomic
+def asignar_docente_por_filas(actor, docente_id, filas):
+    """Registra una asignación por fila (comisión, unidad, modalidad y turno opcional).
+
+    Todo o nada: se revisan todas las filas y, si alguna falla, no se guarda ninguna.
+    Los errores se devuelven por fila y campo (``ErrorAsignacionFilas``) en el orden de carga.
+    """
+    exigir_admin(actor)
+    if not filas:
+        raise ValidationError("Agregá al menos una fila de asignación.")
+    creadas, errores = [], []
+    for posicion, fila in enumerate(filas):
+        try:
+            with transaction.atomic():
+                creadas.extend(asignar_docentes(
+                    actor, docente_id, [fila["comision_id"]], [fila["unidad_id"]],
+                    fila["modalidad"], turno_id=fila.get("turno_id"),
+                ))
+        except ValidationError as exc:
+            errores.append({
+                "fila": fila.get("indice", posicion),
+                "campo": _campo_del_error(exc),
+                "mensaje": " ".join(exc.messages),
+            })
+    if errores:
+        raise ErrorAsignacionFilas(errores)
+    return creadas
 
 
 # ---------------------------------------------------------------- RF15

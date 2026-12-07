@@ -45,12 +45,13 @@ def _hora(valor):
 def turnos(request):
     form = FiltroTurnosForm(request.GET or None, user=request.user)
     desde, hasta = None, None
+    catedra = unidad = tipo = None
     if form.is_valid():
         desde = form.cleaned_data["desde"]
         hasta = form.cleaned_data["hasta"]
         catedra = form.cleaned_data["catedra"]
-    else:
-        catedra = None
+        unidad = form.cleaned_data["unidad"]
+        tipo = form.cleaned_data["tipo"]
     qs = doc.turnos_del_docente(request.user).select_related(
         "actividad__tipo", "actividad__unidad__cursada__catedra",
     ).prefetch_related("turnocomision_set__comision")
@@ -58,6 +59,10 @@ def turnos(request):
         qs = qs.filter(inicio__date__gte=desde)
     if catedra is not None:
         qs = qs.filter(actividad__unidad__cursada__catedra=catedra)
+    if unidad is not None:
+        qs = qs.filter(actividad__unidad=unidad)
+    if tipo is not None:
+        qs = qs.filter(actividad__tipo=tipo)
     if hasta:
         qs = qs.filter(inicio__date__lte=hasta)
     pagina = Paginator(qs.order_by("inicio", "pk"), 12).get_page(request.GET.get("pagina"))

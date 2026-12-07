@@ -3,14 +3,16 @@
 {% block title %}Turnos y actividades · SCT{% endblock %}
 
 {% block gestion %}
-<h1>Turnos y actividades</h1>
+<div class="encabezado-turnos">
+    <h1>Turnos y actividades</h1>
+    <a class="boton boton--primario turnos-crear-accion__boton" href="{% url 'SCT:docente_turnos_crear' %}">Crear</a>
+</div>
 <div class="turnos-filtros-barra">
-    <form class="usuarios-busqueda" method="get">
+    <form class="usuarios-busqueda turnos-filtros" method="get">
         {{ formulario.as_div }}
         <button class="boton boton--primario" type="submit">Filtrar</button>
         <a class="boton boton--secundario" href="{% url 'SCT:docente_turnos' %}">Limpiar</a>
     </form>
-    <a class="boton boton--primario turnos-crear-accion__boton" href="{% url 'SCT:docente_turnos_crear' %}">Crear</a>
 </div>
 <div class="tabla-scroll" role="region" aria-label="Turnos" tabindex="0">
     <table>
@@ -35,7 +37,7 @@
                     </td>
                     <td>{{ turno.numeros|join:", " }}</td>
                     <td>{{ turno.aula }}</td>
-                    <td>{{ turno.get_estado_display }}</td>
+                    <td><span class="nivel {% if turno.estado == 'habilitado' %}nivel--ok{% elif turno.estado == 'suspendido' %}nivel--advertencia{% else %}nivel--critica{% endif %}">{{ turno.get_estado_display }}</span></td>
                     <td><a class="boton boton--secundario" href="{% url 'SCT:docente_turno' turno.pk %}">Ver</a></td>
                 </tr>
             {% empty %}

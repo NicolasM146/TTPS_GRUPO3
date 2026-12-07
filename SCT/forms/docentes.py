@@ -3,7 +3,7 @@ from django.core.exceptions import ValidationError
 from django.utils import timezone
 
 from SCT.forms.academico import etiqueta
-from SCT.models import AsignacionDocente, Catedra, Comision, PerfilUsuario, Turno, Unidad
+from SCT.models import AsignacionDocente, Catedra, Comision, PerfilUsuario, TipoActividad, Turno, Unidad
 from SCT.services.academico import alcance, catedras_visibles
 
 
@@ -11,6 +11,14 @@ class FiltroTurnosForm(forms.Form):
     catedra = forms.ModelChoiceField(
         label="Cátedra", queryset=Catedra.objects.none(), required=False,
         empty_label="Todas las cátedras",
+    )
+    unidad = forms.ModelChoiceField(
+        label="Unidad", queryset=Unidad.objects.none(), required=False,
+        empty_label="Todas las unidades",
+    )
+    tipo = forms.ModelChoiceField(
+        label="Tipo de actividad", queryset=TipoActividad.objects.none(), required=False,
+        empty_label="Todos los tipos",
     )
     desde = forms.DateField(label="Desde", required=False,
                             widget=forms.DateInput(format="%Y-%m-%d", attrs={"type": "date"}))
@@ -20,6 +28,11 @@ class FiltroTurnosForm(forms.Form):
     def __init__(self, *args, user, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields["catedra"].queryset = catedras_visibles(user).order_by("nombre", "pk")
+        self.fields["unidad"].queryset = alcance(user, Unidad).select_related(
+            "cursada__catedra").order_by("cursada__catedra__nombre", "numero")
+        self.fields["unidad"].label_from_instance = etiqueta
+        self.fields["tipo"].queryset = alcance(user, TipoActividad).order_by("nombre")
+        self.fields["tipo"].label_from_instance = lambda tipo: tipo.nombre
 
     def clean(self):
         datos = super().clean()

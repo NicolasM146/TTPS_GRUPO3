@@ -67,14 +67,24 @@ GRUPOS = (
 def _grupos(formulario):
     grupos = []
     for titulo, nombres, nota in GRUPOS:
-        campos = []
+        interruptor = None
+        numericos = []
         for nombre in nombres:
             campo = formulario[nombre]
-            campos.append({
+            item = {
                 'campo': campo,
                 'interruptor': campo.field.widget.input_type == 'checkbox',
-            })
-        grupos.append({'titulo': titulo, 'nota': nota, 'campos': campos})
+            }
+            if item['interruptor']:
+                interruptor = item
+            else:
+                numericos.append(item)
+        grupos.append({
+            'titulo': titulo,
+            'nota': nota,
+            'interruptor': interruptor,
+            'numericos': numericos,
+        })
     return grupos
 
 

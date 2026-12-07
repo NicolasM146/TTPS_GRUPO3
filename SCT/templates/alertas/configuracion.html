@@ -4,7 +4,6 @@
 
 {% block gestion %}
 <h1>Configuración de alertas</h1>
-<p>Los umbrales se expresan en plazas libres: la alerta se muestra cuando quedan esa cantidad de lugares o menos.</p>
 
 <form method="post" class="configuracion-alertas">
     {% csrf_token %}
@@ -13,14 +12,28 @@
     {% for grupo in grupos %}
         <fieldset>
             <legend>{{ grupo.titulo }}</legend>
-            {% for item in grupo.campos %}
-                <div class="campo-alerta{% if item.interruptor %} campo-alerta--interruptor{% endif %}">
-                    {{ item.campo.label_tag }}
-                    {{ item.campo }}
-                    {{ item.campo.errors }}
-                    {% if item.campo.help_text %}<small class="helptext">{{ item.campo.help_text }}</small>{% endif %}
-                </div>
-            {% endfor %}
+            <div class="campos-alerta">
+                {% if grupo.interruptor %}
+                    <div class="campo-alerta campo-alerta--interruptor">
+                        {{ grupo.interruptor.campo.label_tag }}
+                        {{ grupo.interruptor.campo }}
+                        {{ grupo.interruptor.campo.errors }}
+                        {% if grupo.interruptor.campo.help_text %}<small class="helptext">{{ grupo.interruptor.campo.help_text }}</small>{% endif %}
+                    </div>
+                {% endif %}
+                {% if grupo.numericos %}
+                    <div class="campos-alerta__numeros">
+                        {% for item in grupo.numericos %}
+                            <div class="campo-alerta">
+                                {{ item.campo.label_tag }}
+                                {{ item.campo }}
+                                {{ item.campo.errors }}
+                                {% if item.campo.help_text %}<small class="helptext">{{ item.campo.help_text }}</small>{% endif %}
+                            </div>
+                        {% endfor %}
+                    </div>
+                {% endif %}
+            </div>
             {% if grupo.nota %}<p class="nota">{{ grupo.nota }}</p>{% endif %}
         </fieldset>
     {% endfor %}

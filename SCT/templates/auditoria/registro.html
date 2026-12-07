@@ -14,8 +14,10 @@
         </div>
     {% endfor %}
     {{ formulario.non_field_errors }}
-    <button class="boton boton--primario" type="submit">Filtrar</button>
-    <a class="boton boton--secundario" href="{% url 'SCT:auditoria' %}">Limpiar</a>
+    <div class="auditoria-filtros__acciones">
+        <button class="boton boton--primario" type="submit">Filtrar</button>
+        <a class="boton boton--secundario" href="{% url 'SCT:auditoria' %}">Limpiar</a>
+    </div>
 </form>
 <div class="tabla-scroll" role="region" aria-label="Registro de auditoría" tabindex="0">
     <table class="tabla-auditoria tabla-con-leyenda">

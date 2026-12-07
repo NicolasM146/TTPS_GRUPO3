@@ -1,4 +1,6 @@
 """Consulta de solo lectura del registro de auditoría (RF27)."""
+import json
+
 from django import forms
 from django.core.exceptions import ValidationError
 from django.core.paginator import Paginator
@@ -13,11 +15,16 @@ ACCIONES = {
     'RF01': 'Importación de padrón',
     'RF01_fila': 'Actualización de alumno desde padrón',
     'RF02': 'Configuración de cátedra',
+    'crear_catedra': 'Alta de cátedra',
+    'editar_catedra': 'Edición de cátedra',
+    'eliminar_catedra': 'Baja de cátedra',
     'RF03': 'Activación de cuenta',
     'RF03_solicitud': 'Solicitud de registro de alumno',
+    'reenvio_activacion': 'Reenvío de activación',
     'RF07': 'Recuperación de contraseña',
     'RF08.3': 'Edición de usuario o alumno',
     'RF08.4': 'Desactivación de cuenta',
+    'RF08.4_reactivacion': 'Reactivación de cuenta',
     'RF09.1': 'Alta de actividad',
     'RF09.2': 'Baja de actividad',
     'RF09.3': 'Edición de actividad',
@@ -65,6 +72,47 @@ def nombre_accion(evento):
             return 'Alta de alumno'
         return 'Alta de usuario'
     return ACCIONES.get(evento.operacion, evento.operacion.replace('_', ' ').capitalize())
+
+
+def _valor_legible(valor):
+    """Representación breve de un valor para el detalle."""
+    if valor is None:
+        return '—'
+    if isinstance(valor, bool):
+        return 'Sí' if valor else 'No'
+    if isinstance(valor, (dict, list)):
+        return json.dumps(valor, ensure_ascii=False, default=str)
+    return str(valor)
+
+
+def _cambios(antes, despues):
+    """Estados anterior y actual con los campos que difieren entre instantáneas."""
+    if antes is not None and not isinstance(antes, dict):
+        antes = {'valor': antes}
+    if despues is not None and not isinstance(despues, dict):
+        despues = {'valor': despues}
+    antes = antes or {}
+    despues = despues or {}
+    vacio = object()
+    estado_anterior = []
+    estado_actual = []
+    for clave in dict.fromkeys([*antes, *despues]):
+        if clave == 'id':
+            continue
+        previo = antes.get(clave, vacio)
+        nuevo = despues.get(clave, vacio)
+        if previo == nuevo:
+            continue
+        campo = clave.replace('_', ' ')
+        estado_anterior.append({
+            'campo': campo,
+            'valor': '—' if previo is vacio else _valor_legible(previo),
+        })
+        estado_actual.append({
+            'campo': campo,
+            'valor': '—' if nuevo is vacio else _valor_legible(nuevo),
+        })
+    return estado_anterior, estado_actual
 
 
 class FiltrosAuditoria(forms.Form):
@@ -135,6 +183,7 @@ def registro(request):
     for evento in pagina:
         evento.accion_descriptiva = nombre_accion(evento)
         evento.entidad_descriptiva = nombre_entidad(evento.entidad)
+        evento.cambios_antes, evento.cambios_actual = _cambios(evento.antes, evento.despues)
     consulta = request.GET.copy()
     consulta.pop('pagina', None)
     return render(request, 'auditoria/registro.html', {'formulario': formulario, 'pagina': pagina, 'consulta': consulta.urlencode()})

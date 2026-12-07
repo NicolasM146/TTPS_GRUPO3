@@ -163,6 +163,7 @@ Las marcadas **Pendiente de confirmar** dependen de otro módulo o de la cátedr
 - **Problema:** `cupos()` cuenta ese SCT como salida del origen y no como entrada al destino.
 - **Decisión:** el listado usa la misma lógica. El alumno no aparece en ningún turno hasta que se resuelva la reubicación.
 - **Pendiente de confirmar:** con el módulo 3, que define cuándo se activa ese estado.
+  Resuelto por D16: solo con origen operativo y sin vacante.
 - **Pruebas:** `test_reubicacion_pendiente_no_aparece_en_ningun_listado`.
 
 ## D4. Estado "Efectivo"
@@ -188,8 +189,10 @@ Las marcadas **Pendiente de confirmar** dependen de otro módulo o de la cátedr
 - **Pendiente de confirmar:** las firmas con el módulo 3.
 
 ## D8. Auditoría
-- **Decisión:** se usa `registrar()` de `services/usuarios.py` con los códigos `RF22` (implementado) y `RF10`, `RF19`, `RF20` (a implementar).
-- **Pendiente de confirmar:** que el módulo 5 los agregue al diccionario `ACCIONES` de `views/auditoria.py`, para mostrar nombres descriptivos en lugar del código.
+- **Decisión:** se usa `registrar()` de `services/usuarios.py` con los códigos
+  `RF22`, `RF10`, `RF19` y `RF20`, ya implementados por los módulos 3 y 4.
+- **Efecto:** el módulo 5 los incluye en `ACCIONES` (D25), así que la consulta
+  los muestra con nombre descriptivo en lugar del código.
 
 # Decisiones del módulo 5 — Auditoría, movimientos y panel
 
@@ -207,9 +210,10 @@ Las marcadas **Pendiente de confirmar** dependen de otro módulo o de la cátedr
 
 ## D10. Códigos de auditoría y eventos históricos (RF26, RF27)
 - **Decisión:** los códigos nuevos se guardan con la numeración del SRS
-  (`RF12`, `RF13`, `RF10`, `RF19`, `RF20`). Los eventos históricos con códigos
-  genéricos (`alta_academica`, `edicion_academica`, `baja_actividad`) no se
-  reescriben ni se reinterpretan: conservan su descripción actual.
+  (`RF02`, `RF09.1`–`RF09.3`, `RF10`, `RF12`, `RF13`, `RF19`, `RF20`). Los
+  eventos históricos con códigos genéricos (`alta_academica`,
+  `edicion_academica`, `baja_actividad`) no se reescriben ni se reinterpretan:
+  conservan su descripción actual.
 - **Motivo:** la bitácora es inmutable y no se actualizan filas existentes;
   además, las descripciones existentes fueron definidas por otros módulos.
 - **Efecto:** `ACCIONES` solo recibe claves nuevas, sin modificar las
@@ -227,11 +231,11 @@ Las marcadas **Pendiente de confirmar** dependen de otro módulo o de la cátedr
   bundle y actualización del parámetro de caché en `usuarios/base.html`.
 
 ## D12. Alcance de RF26 en esta etapa
-- **Estado:** la infraestructura está completa (modelo, inmutabilidad,
-  consulta, catálogo). La cobertura de RF10, RF12, RF13, RF19 y RF20 queda
-  pendiente de los módulos 3 y 4.
-- **Efecto:** RF27 puede cerrarse; RF26 no se declara completo hasta que
-  existan esos servicios.
+- **Estado:** la infraestructura está completa (modelo, inmutabilidad, consulta,
+  catálogo). Los módulos 3 y 4 cubren RF10, RF12, RF13, RF19 y RF20; el módulo 2
+  emite RF02 y RF09.1–RF09.3 (D32).
+- **Efecto:** RF26 queda cubierto para las operaciones del catálogo que hoy
+  existen y RF27 puede cerrarse.
 
 ## D13. Leyenda de las tablas (RF18, RF25, RF27)
 - **Problema:** el `<caption>` se mostraba como texto suelto ("630 eventos"),
@@ -277,10 +281,8 @@ Las marcadas **Pendiente de confirmar** dependen de otro módulo o de la cátedr
   para no duplicar la fórmula del módulo 2. Con 54 turnos en el horizonte son
   unas 165 consultas: aceptable para una pantalla de administración. Si el
   volumen crece, se optimiza con una consulta agregada que replique `cupos()`.
-- **Pendiente de confirmar:** RF26 no incluye los cambios de esta configuración
-  en su catálogo (solo referencia RF02). Hoy no se audita; si el equipo quiere
-  trazabilidad, se agrega un código nuevo en `ACCIONES` y una llamada a
-  `registrar()` en la vista de configuración.
+- **Pendiente de confirmar:** la auditoría de los cambios de esta configuración
+  se resolvió después con D19 (`RF25_configuracion`).
 
 ## D15. Solicitudes fallidas recurrentes (RF25)
 - **Problema:** "solicitudes fallidas recurrentes" no tiene definición en el
@@ -296,16 +298,18 @@ Las marcadas **Pendiente de confirmar** dependen de otro módulo o de la cátedr
 - **Trampa importante:** el registro debe escribirse **fuera** del
   `transaction.atomic()` que se revierte. Si se crea dentro del bloque que
   termina en error, el rollback lo borra y la alerta nunca aparece.
-- **Efecto:** el panel muestra los casos recurrentes; el modelo queda vacío
-  hasta que el módulo 3 escriba en él.
+- **Efecto:** el panel muestra los casos recurrentes. El módulo 3 ya escribe en
+  el modelo (`services/cambios.py`) fuera de la transacción revertida (D22).
 
 ## D16. Reubicación pendiente en las alertas (RF25, RF10, RF19)
 - **Decisión:** la alerta se calcula con `CambioTransitorio.reubicacion_pendiente
   = True`; no requiere columnas ni tablas nuevas.
-- **Contrato con el módulo 3:** el flag se activa **solo** cuando la cancelación
-  administrativa o la suspensión no encuentran lugar en el turno de origen. Si
-  se activa en toda cancelación administrativa, la alerta sobre-reporta y deja
-  de ser útil.
+- **Contrato con los módulos 3 y 4:** el flag se activa **solo** cuando el turno
+  de origen sigue operativo (turno y actividad habilitados) pero no tiene lugar
+  para recibir al estudiante. Si el origen está suspendido o cancelado no hay
+  plaza a la que volver: el caso se resuelve con una recuperación (RF23) y no se
+  marca pendiente. Si se activa en toda cancelación administrativa, la alerta
+  sobre-reporta y deja de ser útil.
 - **Efecto:** la vista agrupa los casos de suspensión de turno (RF10) y de
   cancelación administrativa sin vacante (RF19), con una fila por estudiante
   afectado. Muestra estudiante, actividad, turno de origen, turno de destino,
@@ -317,16 +321,17 @@ Las marcadas **Pendiente de confirmar** dependen de otro módulo o de la cátedr
 - **Problema:** RF24 define "SCT efectivos" como solicitados menos cancelados,
   mientras RF14 usa "Efectivo" como estado histórico. Nada asigna hoy ese
   estado.
-- **Decisión:** el panel calcula `solicitados` (todos los SCT), `cancelados`
-  (por estudiante + administrativos) y `efectivos = solicitados - cancelados`,
-  tal como dice RF24. Además informa los cambios marcados explícitamente como
-  `efectivo` y cuenta los activos cuyo turno de destino ya terminó, como señal
-  de calidad de datos, sin reinterpretar el estado.
-- **Motivo:** no se infiere asistencia ni se equipara actividad pasada con
-  efectividad; LUCA es externo e independiente.
-- **Efecto:** mientras el módulo 3 no asigne `efectivo`, ese estado queda en 0 y
-  la señal de "activos con turno ya realizado" indica que la transición falta.
-  No se elimina el estado del modelo.
+- **Decisión:** `efectivos` cuenta solo los SCT no cancelados cuyo turno de
+  destino ya terminó (`fin <= ahora`); la fecha se comprueba incluso si el
+  estado guardado es `efectivo` (D33). `solicitados` y los cancelados se
+  informan aparte. `efectivos_registrados` y `activos_vencidos` quedan como
+  señales de calidad de datos.
+- **Motivo:** un SCT con turno futuro todavía no ocurrió; contarlo como efectivo
+  confunde "solicitado" con "efectivo". No se infiere asistencia ni se equipara
+  actividad pasada con efectividad; LUCA es externo e independiente.
+- **Efecto:** no hay migración. Un SCT activo aparece como activo hasta que su
+  turno termina; recién entonces suma a efectivos. No se elimina el estado del
+  modelo.
 
 ## D18. Solicitud fallida no es evento de auditoría (RF25, RF26)
 - **Decisión:** los rechazos se guardan en `IntentoFallidoSCT` y no en
@@ -372,6 +377,94 @@ Las marcadas **Pendiente de confirmar** dependen de otro módulo o de la cátedr
   El ordenamiento en servidor es de costo bajo, pero ordenar sólo la página
   visible en el cliente daría resultados falsos si más adelante se pagina.
 
+## D25. Catálogo de auditoría para códigos de otros módulos (RF26, RF27)
+- **Problema:** los módulos 1 y 2 emiten códigos (`crear_catedra`,
+  `editar_catedra`, `eliminar_catedra`, `RF08.4_reactivacion`,
+  `reenvio_activacion`) que no estaban en `ACCIONES`; RF27 los mostraba como
+  código crudo.
+- **Decisión:** se agregan solo claves nuevas al diccionario, sin renombrar ni
+  reinterpretar las existentes (D10). No se modifica código de los módulos 1
+  ni 2: el cambio vive en `views/auditoria.py`.
+- **Efecto:** las filas nuevas muestran una descripción legible; las entidades
+  ya estaban cubiertas (`catedra`, `perfilusuario`). El catálogo deja de
+  depender de que cada módulo recuerde avisar su código.
+- **Pruebas:** `test_catalogo_cubre_codigos_de_otros_modulos`,
+  `test_acciones_nuevas_tienen_descripcion`.
+
+## D26. Activos vigentes y turnos ya realizados en RF24 (RF24, D17, D23)
+- **Problema:** el panel sumaba en `activos` todos los SCT no cancelados,
+  incluidos los de turnos ya pasados, y el aviso pedía "marcarlos como
+  efectivos", una acción que ningún módulo ejecuta.
+- **Decisión:** `activos` cuenta solo los vigentes
+  (`turno_destino__fin > ahora`). `con_turno_realizado` es el mismo valor que
+  `efectivos` (D33): no cancelados con turno terminado. Se retira del panel el
+  aviso de marcarlos como efectivos.
+- **Motivo:** alinear la métrica con D23 (efectivo derivado en consulta) y con
+  D33, sin inferir asistencia.
+- **Efecto:** un SCT vencido ya no infla "activos"; se informa como efectivo.
+  No hay migración ni cambio de modelo.
+- **Pruebas:** `test_panel_muestra_metricas_y_estado_derivado`,
+  `test_resumen_calcula_las_metricas_de_rf24`.
+
+## D27. Rango de fechas inválido en estadísticas (RF24)
+- **Problema:** un filtro inválido podía dejar la vista sin métricas
+  coherentes o mostrar totales en cero como si fueran reales.
+- **Decisión:** si el formulario no valida, la vista usa `resumen_vacio()` y
+  no consulta filas; el panel informa el error del formulario.
+- **Efecto:** nunca se muestran métricas de un rango imposible (por ejemplo,
+  `desde > hasta`). Sin cambios de modelo.
+- **Pruebas:** `test_rango_invalido_no_muestra_metricas`.
+
+## D28. Estado visible en los movimientos de RF18 (RF18, D23)
+- **Problema:** la consulta mostraba el estado persistido, así que un SCT
+  activo con turno pasado seguía apareciendo como "Activo".
+- **Decisión:** cada fila usa `estado_visible()` de `services/cambios.py` para
+  mostrar "Efectivo" cuando corresponde, sin escribir en la base.
+- **Motivo:** una sola definición de efectividad para RF14 y RF18 (D23).
+- **Efecto:** la página es de solo lectura; no toca el motor de cambios.
+- **Pruebas:** `test_activo_con_turno_pasado_se_muestra_efectivo`.
+
+## D29. Comisiones afectadas en la alerta de cupo (RF25)
+- **Problema:** la alerta de cupo nombraba el turno pero no decía qué
+  comisiones cursan en él, dato necesario para decidir a quién avisar.
+- **Decisión:** el panel muestra "Comisiones 1, 2…" con las comisiones del
+  turno, tomadas de la relación ya existente.
+- **Efecto:** solo presentación; no cambia el cálculo ni los umbrales.
+- **Pruebas:** `test_panel_de_cupo_muestra_comisiones_afectadas`.
+
+## D30. Detalle de eventos en la auditoría (RF26, RF27)
+- **Problema:** la tabla sólo mostraba el estado anterior/posterior como JSON
+  volcado, difícil de leer, y la columna de cátedra consumía ancho.
+- **Decisión:** la fila principal conserva ID, fecha y hora, usuario, rol,
+  acción y entidad; se agrega una columna "Ver detalle". Al abrirla aparece
+  una fila con `ID Entidad`, `Cátedra` (cuando existe), y dos bloques
+  **Estado anterior** / **Estado actual** con sólo los campos que cambiaron,
+  más la justificación. Sin diferencias se muestra "No hay cambios."
+- **Motivo:** leer un cambio puntual es más útil que inspeccionar JSON; la
+  cátedra no está en el SRS pero se conserva como dato de contexto; el ID
+  técnico de la entidad deja de ocupar la tabla.
+- **Cómo se implementa:** `_cambios()` en `views/auditoria.py` devuelve dos
+  listas de pares campo/valor; `detalle-auditoria.js` alterna la fila con
+  `aria-expanded` y `aria-controls`. El marcado base no depende de JavaScript.
+- **Efecto:** sin cambios de modelo ni migración. Los booleanos se muestran
+  como Sí/No y los valores ausentes como `—`.
+- **Pruebas:** `test_detalle_muestra_campos_cambiados_y_justificacion`,
+  `test_cambios_sin_diferencias_quedan_vacios`.
+
+## D31. Filtros nativos y paginación compartida (RF27, RF18, RF24, RF25)
+- **Decisión:** "Tipo de acción" usa un `<select>` nativo, igual que "Rol" y
+  "Entidad afectada"; se elimina el selector de radios y su JavaScript. La
+  paginación agrega **Primera** y **Última** además de Anterior/Siguiente.
+- **Motivo:** unificar la interacción del formulario y permitir saltar al
+  extremo sin recorrer página por página.
+- **Nota de revisión cruzada:** Primera/Última se implementó en
+  `templates/usuarios/paginacion.html`, que comparten los módulos 1 y 4. El
+  cambio es sólo presentación y no altera parámetros; esos módulos deberían
+  revisarlo antes del PR conjunto.
+- **Efecto:** todas las pantallas paginadas del sistema heredan los botones.
+- **Pruebas:** `test_filtro_de_accion_es_un_select`,
+  `test_paginacion_ofrece_primera_y_ultima`.
+
 # Decisiones del módulo 3 — Motor de SCT y portal del estudiante
 
 ## D21. Cupos, bloqueos y concurrencia (RF12, RF13)
@@ -397,7 +490,54 @@ Las marcadas **Pendiente de confirmar** dependen de otro módulo o de la cátedr
   requerir un job que mute filas históricas (alineado con D17 y `estadisticas.py`).
 
 ## D24. Convivencia con `services/sct_admin.py` (módulo 4)
-- **Decisión:** en esta rama se preservan intactos los servicios provisorios de
-  `services/sct_admin.py` para no introducir conflictos con el módulo 4; las
-  utilidades equivalentes (`bloquear_turnos`, `turno_origen`, `origen_con_lugar`)
-  quedan disponibles en `services/cambios.py` para una unificación posterior.
+- **Decisión:** los servicios del módulo 4 conservan sus firmas, pero reutilizan
+  las utilidades del módulo 3 en lugar de duplicarlas: `bloquear_turnos`,
+  `turno_origen`, `origen_con_lugar` y `origen_operativo` viven en
+  `services/cambios.py` y `sct_admin.py` las importa. No hay import circular.
+
+# Decisiones del módulo 2 — Emisión de auditoría académica
+
+## D32. RF02 y RF09.x en la auditoría (RF02, RF09.1–RF09.3, RF26)
+- **Problema:** el módulo 2 auditaba con códigos genéricos
+  (`alta_academica`, `edicion_academica`, `baja_actividad`) y agrupaba en
+  `editar_catedra` tanto la identidad de la materia como sus parámetros de SCT.
+  RF02 no se emitía nunca.
+- **Decisión:** las altas y ediciones de `Actividad` emiten `RF09.1` y `RF09.3`;
+  la baja lógica de actividad emite `RF09.2`. Los turnos habituales conservan
+  `alta_academica`/`edicion_academica` y los de recuperación siguen en `RF23`.
+- **RF02:** `_auditar_catedra()` compara solo los campos de política
+  (`anticipacion_minutos`, `dias_apertura`, `limite_sct_por_defecto`). Si cambian,
+  emite `RF02`; si cambian `nombre` o `codigo`, emite `editar_catedra`. Una
+  edición puede generar ambos eventos. El alta emite solo `crear_catedra`.
+- **Por qué el turno no pasa a RF09.x:** el turno habitual conserva el código que
+  ya emitía para no reescribir la semántica histórica ni ampliar el alcance del
+  cambio. RF09.1 queda asociado a `Actividad`, que es la entidad que el SRS
+  denomina actividad. Es una decisión provisional del equipo.
+- **Efecto:** los eventos nuevos usan los códigos del catálogo y el filtro de
+  RF27 los muestra con su descripción. Los eventos históricos no se reescriben
+  (D10) y no hay migración.
+- **Pruebas:** `test_politica_se_guarda_y_audita`,
+  `test_editar_solo_identidad_no_emite_rf02`,
+  `test_editar_identidad_y_politica_emite_dos_eventos`,
+  `test_crear_catedra_no_emite_rf02`,
+  `test_turno_habitual_conserva_codigo_generico`, y las pruebas RF09 de
+  `tests_materias.py`.
+
+## D33. SCT efectivos exige turno realizado (RF24, D17, D26)
+- **Problema:** `efectivos = solicitados - cancelados` contaba como efectivo un
+  SCT activo cuyo turno todavía no había ocurrido, así que aparecía a la vez
+  como solicitado y como efectivo.
+- **Decisión:** `efectivos` cuenta los SCT no cancelados (`activo` o `efectivo`)
+  cuyo `turno_destino.fin` ya pasó. La comprobación por fecha se aplica también
+  al estado `efectivo` persistido. Los cancelados nunca suman, aunque su turno
+  haya pasado. Un turno en curso no cuenta hasta que termina.
+- **Motivo:** "Efectivo" describe una clase que ya ocurrió. La fórmula literal
+  de RF24 mezclaba solicitudes futuras con efectivas; la cátedra confirmó que un
+  SCT futuro no debe figurar como efectivo. No implica asistencia: LUCA sigue
+  siendo externo e independiente.
+- **Efecto:** el panel separa solicitados, activos (turno futuro), efectivos
+  (turno terminado) y cancelados. `por_cursada()` aplica la misma regla. No hay
+  migración ni cambio de modelo.
+- **Pruebas:** `test_un_sct_con_turno_futuro_no_cuenta_como_efectivo`,
+  `test_el_estado_efectivo_tambien_comprueba_la_fecha`,
+  `test_resumen_calcula_las_metricas_de_rf24`.

@@ -103,6 +103,29 @@ def auditar(user, obj, operacion, antes=None, despues=None):
     )
 
 
+CAMPOS_RF02 = ("anticipacion_minutos", "dias_apertura", "limite_sct_por_defecto")
+CAMPOS_IDENTIDAD_CATEDRA = ("nombre", "codigo")
+
+
+def _auditar_catedra(user, catedra, antes):
+    """Audita la materia separando RF02 (política de SCT) de su identidad.
+
+    Un mismo formulario edita nombre, código y los parámetros de RF02, pero el
+    SRS los describe como operaciones distintas: la política de ventanas y
+    cupos es RF02 y el alta/edición de la materia es ``crear_catedra``/
+    ``editar_catedra``. Se comparan solo los campos de cada grupo para no
+    confundirlos.
+    """
+    despues = instantanea(catedra)
+    if antes is None:
+        auditar(user, catedra, "crear_catedra", antes=None, despues=despues)
+        return
+    if any(antes[campo] != despues[campo] for campo in CAMPOS_RF02):
+        auditar(user, catedra, "RF02", antes=antes, despues=despues)
+    if any(antes[campo] != despues[campo] for campo in CAMPOS_IDENTIDAD_CATEDRA):
+        auditar(user, catedra, "editar_catedra", antes=antes, despues=despues)
+
+
 def turnos_relacionados(obj):
     if isinstance(obj, Turno):
         return Turno.objects.filter(pk=obj.pk)
@@ -165,11 +188,16 @@ def guardar(user, recurso, form):
             )
             vinculo.full_clean()
             vinculo.save()
-    if isinstance(obj, Turno) and obj.es_recuperacion:
-        operacion = "RF23"
+    if isinstance(obj, Catedra):
+        _auditar_catedra(user, obj, antes)
     else:
-        operacion = "alta_academica" if nuevo else "edicion_academica"
-    auditar(user, obj, operacion, antes, instantanea(obj))
+        if isinstance(obj, Actividad):
+            operacion = "RF09.1" if nuevo else "RF09.3"
+        elif isinstance(obj, Turno) and obj.es_recuperacion:
+            operacion = "RF23"
+        else:
+            operacion = "alta_academica" if nuevo else "edicion_academica"
+        auditar(user, obj, operacion, antes, instantanea(obj))
     return obj
 
 
@@ -182,7 +210,7 @@ def eliminar_actividad(user, pk):
     antes = instantanea(obj)
     obj.estado = "cancelado"
     obj.save(update_fields=["estado"])
-    auditar(user, obj, "baja_actividad", antes, instantanea(obj))
+    auditar(user, obj, "RF09.2", antes, instantanea(obj))
 
 
 def cupos(turno):
@@ -322,15 +350,13 @@ def guardar_catedra(user, form):
         if not es_admin(user):
             raise PermissionDenied("Solo administración puede crear cátedras.")
         antes = None
-        operacion = "crear_catedra"
     else:
         exigir_gestion(user, "catedras")
         if not catedras_visibles(user).filter(pk=form.instance.pk).exists():
             raise PermissionDenied("No tenés permisos sobre esta cátedra.")
         antes = instantanea(Catedra.objects.get(pk=form.instance.pk))
-        operacion = "editar_catedra"
     catedra = form.save()
-    auditar(user, catedra, operacion, antes=antes, despues=instantanea(catedra))
+    _auditar_catedra(user, catedra, antes)
     return catedra
 
 

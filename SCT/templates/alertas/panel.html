@@ -57,6 +57,7 @@
                                     {{ alerta.turno.inicio|date:'d/m/Y, H:i' }} a {{ alerta.turno.fin|date:'H:i' }}
                                     · {{ alerta.turno.actividad.unidad.cursada.catedra.nombre }}
                                     · Unidad {{ alerta.turno.actividad.unidad.numero }}
+                                    · Comisiones {% for comision in alerta.turno.comisiones.all %}{{ comision.numero }}{% if not forloop.last %}, {% endif %}{% empty %}—{% endfor %}
                                 </small>
                             </td>
                             <td>{{ alerta.turno.aula }}</td>

@@ -228,6 +228,13 @@ class AlertasTests(TestCase):
         self.assertContains(respuesta, 'Solicitudes fallidas recurrentes')
         self.assertContains(respuesta, 'Se suspendió el turno de origen')
 
+    def test_panel_de_cupo_muestra_comisiones_afectadas(self):
+        """RF25 habla de comisiones con cupo al límite, no solo del turno."""
+        self.client.force_login(self.admin.usuario)
+        respuesta = self.client.get(reverse('SCT:alertas'))
+        self.assertContains(respuesta, 'Comisiones')
+        self.assertContains(respuesta, f'Comisiones {self.turno_fisico.comisiones.get().numero}')
+
     def test_panel_usa_acordeon_y_leyenda_de_tabla(self):
         self.client.force_login(self.admin.usuario)
         respuesta = self.client.get(reverse('SCT:alertas'))

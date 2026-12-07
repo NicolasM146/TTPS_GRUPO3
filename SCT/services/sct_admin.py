@@ -13,6 +13,10 @@ from django.utils import timezone
 from SCT.models import Actividad, CambioTransitorio, Inscripcion, Turno, TurnoComision
 from SCT.models.academico import EstadoCronograma
 from SCT.services.academico import alcance, catedra_de, catedras_visibles, cupos
+from SCT.services.cambios import (
+    bloquear_turnos as _bloquear_turnos, origen_con_lugar as _origen_con_lugar,
+    origen_operativo as _origen_operativo, turno_origen as _turno_origen,
+)
 from SCT.services.docentes import exigir_personal
 from SCT.services.usuarios import registrar
 
@@ -72,29 +76,18 @@ def _texto_obligatorio(texto, mensaje):
     return texto
 
 
-def _bloquear_turnos(ids):
-    # Orden estable por pk para evitar interbloqueos entre operaciones concurrentes.
-    list(Turno.objects.select_for_update().filter(pk__in=set(ids)).order_by("pk"))
-
-
-def _origen_con_lugar(turno_origen):
-    """¿Puede el estudiante volver a su turno de origen? Se evalúa antes de cancelar."""
-    if (turno_origen.estado != EstadoCronograma.HABILITADO
-            or turno_origen.actividad.estado != EstadoCronograma.HABILITADO):
-        return False
-    plazas, _ = cupos(turno_origen)
-    return plazas >= 1
-
-
 def _cancelar(actor, cambio, motivo, operacion, ahora):
     """Cancela un SCT activo. Los turnos y el SCT ya deben estar bloqueados."""
-    hay_lugar = _origen_con_lugar(cambio.turno_origen)
+    operativo = _origen_operativo(cambio.turno_origen)
+    # Solo se reubica si la clase de origen se dicta pero ya no hay lugar. Si el origen
+    # está suspendido o cancelado no hay nada que reubicar: se resuelve con una recuperación.
+    pendiente = operativo and not _origen_con_lugar(cambio.turno_origen)
     cambio.estado = Estado.CANCELADO_ADMIN
     cambio.fecha_cancelacion = ahora
     cambio.cancelado_por = actor
     cambio.motivo_cancelacion = motivo
     # Sin lugar en el origen no se inventa una plaza: queda pendiente de reubicación.
-    cambio.reubicacion_pendiente = not hay_lugar
+    cambio.reubicacion_pendiente = pendiente
     cambio.save()
     registrar(
         actor, cambio, operacion, {"estado": Estado.ACTIVO},
@@ -175,17 +168,6 @@ def suspender_actividad_y_cancelar_sct(actor, actividad_id, estado, motivo):
 
 
 # ---------------------------------------------------------------- RF20
-def _turno_origen(inscripcion, actividad):
-    turnos = list(Turno.objects.filter(
-        actividad=actividad, es_recuperacion=False,
-        turnocomision__comision=inscripcion.comision,
-        turnocomision__tipo_vinculo=TurnoComision.Vinculo.HABITUAL,
-    ).distinct())
-    if len(turnos) != 1:
-        raise ValidationError("No se pudo determinar el turno habitual del estudiante para esa actividad.")
-    return turnos[0]
-
-
 @transaction.atomic
 def crear_sct_excepcional(actor, inscripcion_id, turno_destino_id, justificacion):
     """Crea un SCT omitiendo el control de cupos (sobrecupo). Exige justificación (RF20)."""

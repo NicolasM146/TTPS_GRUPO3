@@ -154,8 +154,19 @@ td a { display: inline-block; margin: 0 12px 8px 0; }
  .busqueda-padron { flex-basis: 100%; max-width: none; }
 }
 
-.auditoria-filtros .selector-multiple__opciones input[type="radio"] { flex: 0 0 18px; width: 18px; min-width: 18px; max-width: 18px; height: 18px; min-height: 18px; padding: 0; }
-.auditoria-etiqueta { display: block; margin-bottom: 6px; font-weight: 600; }
+/* Detalle expandible de cada evento (RF26/RF27). */
+.auditoria-detalle td { padding: 12px; background: #fbfdfc; }
+.auditoria-detalle[hidden] { display: none; }
+.boton--detalle { min-height: 34px; padding: 4px 12px; font-size: 14px; white-space: nowrap; }
+.detalle-evento__cuerpo { padding: 16px; border: 1px solid #dbe7e2; border-radius: 8px; background: #fff; }
+.detalle-evento__cuerpo h3 { margin: 0 0 6px; font-size: 15px; }
+.detalle-evento__cuerpo h3:not(:first-child) { margin-top: 16px; }
+.detalle-evento__cuerpo p { margin: 0; }
+.detalle-evento__cuerpo > p + p { margin-top: 4px; }
+.detalle-evento__estados { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; }
+.detalle-evento__estados h3 { margin: 0 0 6px; font-size: 15px; }
+.detalle-evento__cambios { margin: 0; padding-left: 20px; }
+.detalle-evento__cambios li + li { margin-top: 4px; }
 
 .indicadores { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; margin: 8px 0 32px; }
 .indicador { padding: 18px 20px; border: 1px solid #dbe7e2; border-radius: 10px; background: #fff; }

@@ -111,6 +111,31 @@ class MovimientosTests(TestCase):
         self.assertContains(respuesta, "Regularización")
         self.assertContains(respuesta, "Activo")
 
+    def test_activo_con_turno_pasado_se_muestra_efectivo(self):
+        """RF18 usa el mismo estado derivado que el estudiante (D23)."""
+        actividad_pasada = Actividad.objects.create(
+            unidad=self.unidad, tipo=self.actividad.tipo, nombre="TP anterior",
+        )
+        origen = crear_turno(
+            actividad_pasada, timezone.now() - timedelta(days=2), "Aula P1", [self.com1],
+        )
+        destino = crear_turno(
+            actividad_pasada, timezone.now() - timedelta(days=1), "Aula P2", [self.com2],
+        )
+        pasado = CambioTransitorio.objects.create(
+            inscripcion=self.insc_alumno, actividad=actividad_pasada,
+            turno_origen=origen, turno_destino=destino,
+        )
+        self.client.force_login(self.admin.usuario)
+        respuesta = self.client.get(self.url())
+        etiquetas = {
+            cambio.pk: cambio.estado_derivado_etiqueta
+            for cambio in respuesta.context["pagina"]
+        }
+        self.assertEqual(etiquetas[self.sct_activo.pk], "Activo")
+        self.assertEqual(etiquetas[pasado.pk], "Efectivo")
+        self.assertContains(respuesta, "Efectivo")
+
     def test_filtro_por_fecha(self):
         self.client.force_login(self.admin.usuario)
         manana = (timezone.localdate() + timedelta(days=1)).isoformat()

@@ -5,7 +5,7 @@ from django.test import TestCase
 from django.urls import reverse
 from django.utils import timezone
 
-from SCT.models import EventoAuditoria, PerfilUsuario
+from SCT.models import Catedra, EventoAuditoria, PerfilUsuario
 
 
 class ConsultaAuditoriaTests(TestCase):
@@ -61,6 +61,26 @@ class ConsultaAuditoriaTests(TestCase):
                 respuesta = self.client.get(url, filtros)
                 self.assertEqual(respuesta.context['pagina'].paginator.count, esperado)
 
+    def test_catalogo_cubre_codigos_de_otros_modulos(self):
+        """RF27 describe los códigos que emiten los módulos de usuarios y académico."""
+        esperados = {
+            'crear_catedra': 'Alta de cátedra',
+            'editar_catedra': 'Edición de cátedra',
+            'eliminar_catedra': 'Baja de cátedra',
+            'RF08.4_reactivacion': 'Reactivación de cuenta',
+            'reenvio_activacion': 'Reenvío de activación',
+        }
+        for operacion in esperados:
+            EventoAuditoria.objects.create(
+                actor=None, rol_actor='Sistema', operacion=operacion,
+                entidad='catedra', entidad_id=1,
+            )
+        self.client.force_login(self.admin)
+        respuesta = self.client.get(reverse('SCT:auditoria'))
+        for operacion, etiqueta in esperados.items():
+            with self.subTest(operacion=operacion):
+                self.assertContains(respuesta, etiqueta)
+
     def test_acciones_nuevas_tienen_descripcion(self):
         EventoAuditoria.objects.create(
             actor=None, rol_actor='Sistema', operacion='RF12',
@@ -70,4 +90,62 @@ class ConsultaAuditoriaTests(TestCase):
         respuesta = self.client.get(reverse('SCT:auditoria'), {'operacion': 'RF12'})
         self.assertEqual(respuesta.context['pagina'].paginator.count, 1)
         self.assertContains(respuesta, 'Solicitud de cambio transitorio')
-        self.assertContains(respuesta, 'Cambio transitorio · 5')
+        self.assertContains(respuesta, '<td>Cambio transitorio</td>')
+        self.assertContains(respuesta, '<strong>ID Entidad:</strong> 5')
+
+    def test_detalle_muestra_campos_cambiados_y_justificacion(self):
+        """RF26/RF27: el detalle muestra sólo los campos que cambiaron."""
+        catedra = Catedra.objects.create(nombre='Fisiología', codigo='T-AUD')
+        EventoAuditoria.objects.create(
+            actor=self.admin, rol_actor='administrador', operacion='RF19',
+            entidad='cambiotransitorio', entidad_id=7, catedra=catedra,
+            antes={'estado': 'activo', 'aula': 'A'}, despues={'estado': 'cancelado_admin', 'aula': 'A'},
+            justificacion='Pedido del estudiante',
+        )
+        self.client.force_login(self.admin)
+        respuesta = self.client.get(reverse('SCT:auditoria'))
+        self.assertContains(respuesta, 'Ver detalle')
+        self.assertContains(respuesta, 'data-detalle="detalle-')
+        self.assertContains(respuesta, 'aria-controls="detalle-')
+        self.assertContains(respuesta, '<strong>ID Entidad:</strong> 7')
+        self.assertContains(respuesta, '<strong>Cátedra:</strong> Fisiología')
+        self.assertContains(respuesta, 'Estado anterior')
+        self.assertContains(respuesta, 'Estado actual')
+        self.assertContains(respuesta, '<strong>estado:</strong> activo')
+        self.assertContains(respuesta, '<strong>estado:</strong> cancelado_admin')
+        self.assertNotContains(respuesta, '<strong>aula:</strong>')
+        self.assertContains(respuesta, 'Justificación')
+        self.assertContains(respuesta, 'Pedido del estudiante')
+
+    def test_cambios_sin_diferencias_quedan_vacios(self):
+        from SCT.views.auditoria import _cambios
+        self.assertEqual(_cambios({'estado': 'activo'}, {'estado': 'activo'}), ([], []))
+        self.assertEqual(
+            _cambios({'estado': 'activo', 'aula': 'A'}, {'estado': 'cancelado', 'aula': 'A'}),
+            (
+                [{'campo': 'estado', 'valor': 'activo'}],
+                [{'campo': 'estado', 'valor': 'cancelado'}],
+            ),
+        )
+
+    def test_filtro_de_accion_es_un_select(self):
+        """El tipo de acción usa el mismo control nativo que rol y entidad."""
+        self.client.force_login(self.admin)
+        respuesta = self.client.get(reverse('SCT:auditoria'))
+        self.assertContains(respuesta, '<select name="operacion"')
+        self.assertNotContains(respuesta, 'data-selector-auditoria')
+
+    def test_paginacion_ofrece_primera_y_ultima(self):
+        for indice in range(13):
+            EventoAuditoria.objects.create(
+                actor=None, rol_actor='Sistema', operacion='RF01',
+                entidad='padron', entidad_id=indice,
+            )
+        self.client.force_login(self.admin)
+        url = reverse('SCT:auditoria')
+        primera = self.client.get(url)
+        self.assertContains(primera, '>Última<')
+        self.assertNotContains(primera, '>Primera<')
+        ultima = self.client.get(url, {'pagina': 2})
+        self.assertContains(ultima, '>Primera<')
+        self.assertNotContains(ultima, '>Última<')

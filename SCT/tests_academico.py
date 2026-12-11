@@ -457,7 +457,10 @@ class AcademicoTests(TestCase):
 
     @override_settings(DEBUG=False)
     def test_cronograma_requiere_sesion_fuera_de_demo(self):
-        self.assertEqual(self.client.get(reverse("SCT:cronograma")).status_code, 403)
+        self.assertRedirects(
+            self.client.get(reverse("SCT:cronograma")),
+            reverse("SCT:inicio") + "?next=/cronograma/",
+        )
 
     def test_registro_incompleto_no_se_persiste(self):
         form = formulario("actividades")({
@@ -471,35 +474,18 @@ class AcademicoTests(TestCase):
     @override_settings(DEBUG=True, SCT_ACCESO_DEMO=False)
     def test_demo_distingue_comision_propia_y_turnos_alternativos(self):
         call_command("cargar_demo_academico", stdout=StringIO())
-        inicio = reverse("SCT:cronograma")
-        respuesta = self.client.get(inicio, {"comision": "2"})
-        self.assertContains(respuesta, "Vista de estudiante")
-        self.assertContains(respuesta, "Tu comisión: <strong>Comisión 1</strong>", html=True)
-        self.assertContains(respuesta, "Tu turno habitual")
-        self.assertContains(respuesta, "Turnos alternativos")
-        self.assertContains(respuesta, "Aula Demo 3")
-        self.assertContains(respuesta, "Sin cupo")
-        self.assertNotContains(respuesta, "TP 1")
-        self.assertEqual(respuesta.context["numeros_destino"], list(range(2, 9)))
-        grupos = [grupo for bloque in respuesta.context["bloques_unidades"] for grupo in bloque["actividades"]]
-        self.assertTrue(grupos)
-        for grupo in grupos:
-            self.assertEqual(grupo["comision"], 1)
-            self.assertTrue(grupo["habituales"])
-            self.assertEqual(len(grupo["alternativos"]), 7)
+        self.assertRedirects(
+            self.client.get(reverse("SCT:cronograma"), {"comision": "2"}),
+            reverse("SCT:inicio") + "?next=/cronograma/",
+        )
 
     @override_settings(DEBUG=True, SCT_ACCESO_DEMO=False)
     def test_filtrar_destino_conserva_habitual_y_recuperaciones_autorizadas(self):
         call_command("cargar_demo_academico", stdout=StringIO())
-        respuesta = self.client.get(reverse("SCT:cronograma"), {"destino": "6"})
-        self.assertContains(respuesta, '<option value="6" selected>Comisión 6</option>', html=True)
-        grupos = [grupo for bloque in respuesta.context["bloques_unidades"] for grupo in bloque["actividades"]]
-        self.assertEqual(len(grupos), 2)
-        for grupo in grupos:
-            self.assertEqual(grupo["comision"], 1)
-            self.assertEqual(len(grupo["habituales"]), 1)
-            self.assertEqual([fila["comisiones"] for fila in grupo["alternativos"]], [[6]])
-        self.assertEqual(sum(len(grupo["recuperaciones"]) for grupo in grupos), 1)
+        self.assertRedirects(
+            self.client.get(reverse("SCT:cronograma"), {"destino": "6"}),
+            reverse("SCT:inicio") + "?next=/cronograma/",
+        )
 
     @override_settings(DEBUG=True)
     def test_demo_es_repetible_y_los_perfiles_no_pueden_autenticarse(self):

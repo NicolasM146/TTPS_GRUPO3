@@ -19,7 +19,7 @@ from SCT.models import (
 )
 from SCT.services.academico import (
     MODELOS, catedras_visibles, cronograma_inscripciones, eliminar_actividad, eliminar_catedra,
-    es_admin, exigir_gestion, guardar, guardar_catedra, inscripciones_alumno, inscripciones_demo, perfil,
+    es_admin, exigir_gestion, guardar, guardar_catedra, inscripciones_alumno, perfil,
 )
 from SCT.views.usuarios import restringida
 
@@ -27,7 +27,7 @@ from SCT.views.usuarios import restringida
 @require_safe
 @never_cache
 def cronograma(request):
-    demo = not request.user.is_authenticated
+    demo = False
     mostrar_cierre_demo = False
     if request.user.is_authenticated:
         alumno = perfil(request.user)
@@ -37,10 +37,8 @@ def cronograma(request):
         inscripciones = inscripciones_alumno(request.user)
     elif acceso_local(request):
         return redirect("SCT:ingresar_demo")
-    elif settings.DEBUG:
-        inscripciones = inscripciones_demo()
     else:
-        raise PermissionDenied
+        return redirect(f"{reverse('SCT:inicio')}?next={request.path}")
 
     materias = {
         str(inscripcion.cursada_id): inscripcion.cursada

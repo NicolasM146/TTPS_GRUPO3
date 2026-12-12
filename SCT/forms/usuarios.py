@@ -73,7 +73,7 @@ class ImportacionForm(forms.Form):
         self.fields["cursada"].queryset = (
             Cursada.objects.filter(catedra__in=catedras_visibles(actor))
             .select_related("catedra")
-            .order_by("catedra__nombre", "-periodo", "pk")
+            .order_by("-pk")
         )
 
 

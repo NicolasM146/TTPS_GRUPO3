@@ -243,7 +243,7 @@ def _estructura_materia(catedra, cursadas=None):
 def materia_detalle(request, pk):
     exigir_gestion(request.user, "catedras")
     catedra = get_object_or_404(catedras_visibles(request.user), pk=pk)
-    cursadas = Cursada.objects.filter(catedra=catedra).order_by("-periodo", "-pk")
+    cursadas = Cursada.objects.filter(catedra=catedra).order_by("-pk")
     query = request.GET.copy()
     query.pop("pagina", None)
     pagina = Paginator(cursadas, 5).get_page(request.GET.get("pagina"))

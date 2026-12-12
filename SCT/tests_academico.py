@@ -291,8 +291,12 @@ class AcademicoTests(TestCase):
 
     def test_detalle_pagina_cursadas_con_las_mas_nuevas_primero(self):
         catedra = self.cursada.catedra
-        for periodo in ("2020", "2021", "2022", "2023", "2024"):
+        creadas = [
             Cursada.objects.create(catedra=catedra, periodo=periodo)
+            for periodo in ("2020", "2021", "2022", "2023", "2024")
+        ]
+        mas_nueva = Cursada.objects.create(catedra=catedra, periodo="2023 - nueva")
+        ordenadas = [mas_nueva, *reversed(creadas), self.otra_cursada, self.cursada]
         self.client.force_login(self.admin)
 
         primera = self.client.get(reverse("SCT:materia_detalle", args=[catedra.pk]))
@@ -302,12 +306,12 @@ class AcademicoTests(TestCase):
 
         self.assertEqual(primera.context["pagina"].paginator.num_pages, 2)
         self.assertEqual(
-            [item["obj"].periodo for item in primera.context["estructura"]],
-            ["2027", "2026", "2024", "2023", "2022"],
+            [item["obj"].pk for item in primera.context["estructura"]],
+            [c.pk for c in ordenadas[:5]],
         )
         self.assertEqual(
-            [item["obj"].periodo for item in segunda.context["estructura"]],
-            ["2021", "2020"],
+            [item["obj"].pk for item in segunda.context["estructura"]],
+            [c.pk for c in ordenadas[5:]],
         )
 
     def test_formulario_comun_ignora_intento_de_marcar_recuperacion(self):

@@ -2,7 +2,7 @@
 
 | RF | Módulo | Estado | Verificación |
 | --- | --- | --- | --- |
-| RF01 | Padrón | Importación CSV provisional, identidad por legajo, inscripciones e informe por fila | UsuariosTests: CSV válido, repetido, otra cátedra, conflictos, permisos y rollback |
+| RF01 | Padrón | Importación CSV provisional, cursadas por fecha de creación descendente, identidad por legajo, inscripciones e informe por fila | UsuariosTests: orden de cursadas creadas, CSV válido, repetido, otra cátedra, esquema inválido, filas incorrectas, permisos y rollback |
 | RF03 | Acceso | Registro desde padrón, envío al correo registrado y activación | UsuariosTests: registro, desconocido/activado, token vencido/usado, cuenta de baja |
 | RF04–RF07 | Acceso | Login/logout, cambio y recuperación de contraseña; límites persistentes | UsuariosTests: tres roles, CSRF, contraseña actual, recuperación y sesiones |
 | RF08.1–RF08.4 | Usuarios | Listado, alta con invitación, edición segura, desactivación y reactivación lógica; pills visuales de rol y estado | UsuariosTests cubre alta, edición, permisos, desactivación y auditoría. Reactivación: pendiente de prueba automatizada; compilación frontend verificada con `npm run build` |

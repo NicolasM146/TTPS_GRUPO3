@@ -33,9 +33,12 @@
   La recuperación solo se devuelve al alumno cuya comisión está habilitada;
   un vínculo de elegibilidad no agrega asistentes regulares.
 - La apertura explícita de unidad prevalece; de lo contrario se calcula
-  desde la fecha local de inicio menos los días configurados. El cierre es el
-  mínimo entre cierre de unidad y anticipación al turno. Apertura inclusiva,
-  cierre exclusivo. Sin política completa no se indica disponibilidad SCT.
+  desde la fecha local de inicio menos los días configurados. Esa misma apertura
+  habilita la visualización de la unidad y el inicio de su ventana SCT. Se
+  muestran hasta dos unidades abiertas que no hayan terminado, y una unidad
+  vencida desaparece al día siguiente de su fecha final. El cierre SCT es el
+  mínimo entre cierre explícito de unidad y anticipación al turno. Apertura
+  inclusiva, cierre exclusivo. Sin política completa no se indica disponibilidad SCT.
 - La consulta de cupos cuenta inscripciones vigentes aunque el alumno todavía
   no haya activado su cuenta; descuenta salidas y suma entradas sin duplicar.
   Se aplica el menor entre plazas físicas y límite SCT restante.

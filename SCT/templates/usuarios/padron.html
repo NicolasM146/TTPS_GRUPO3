@@ -35,6 +35,9 @@
         <div class="errorlist" role="alert">{{ formulario.errors }}</div>
     {% endif %}
 {{ tabla_react|json_script:"datos-tabla" }}
+{% if sin_catedras %}
+    <p class="tarjeta" role="status">Seleccione una/s catedra/s</p>
+{% else %}
 <div data-react-tabla="datos-tabla">
     <div class="tabla-scroll" role="region" aria-label="Estudiantes del padrón" tabindex="0">
         <table>
@@ -71,6 +74,7 @@
         </table>
     </div>
 </div>
+{% endif %}
 {% include 'usuarios/paginacion.html' %}
 </div>
 {% endblock %}

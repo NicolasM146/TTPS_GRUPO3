@@ -19,7 +19,7 @@ from SCT.models import (
     CambioTransitorio, IntentoFallidoSCT, Inscripcion, PerfilUsuario, Turno, TurnoComision,
 )
 from SCT.models.academico import EstadoCronograma
-from SCT.services.academico import _unidades_visibles, cupos, perfil
+from SCT.services.academico import _unidades_visibles, apertura_unidad, cupos, perfil
 from SCT.services.usuarios import registrar
 
 Estado = CambioTransitorio.Estado
@@ -76,11 +76,7 @@ def origen_con_lugar(origen):
 
 def ventana_solicitud(catedra, unidad, turno):
     """(apertura, cierre) de la ventana de solicitud, o None si la política no está configurada."""
-    apertura = unidad.apertura_sct
-    if apertura is None and catedra.dias_apertura is not None:
-        apertura = timezone.make_aware(
-            datetime.combine(unidad.fecha_inicio, time.min),
-        ) - timedelta(days=catedra.dias_apertura)
+    apertura = apertura_unidad(catedra, unidad)
     if (catedra.anticipacion_minutos is None or apertura is None
             or catedra.limite_sct_por_defecto is None):
         return None
@@ -125,7 +121,7 @@ def _solicitar(user, alumno, turno_id):
     # Lo que el estudiante no puede ver no existe para él (se filtra en el backend).
     if inscripcion is None:
         raise Turno.DoesNotExist
-    visibles = {u.pk for u in _unidades_visibles([cursada.pk], timezone.localdate(ahora))}
+    visibles = {u.pk for u in _unidades_visibles([cursada.pk], ahora)}
     if unidad.pk not in visibles:
         raise Turno.DoesNotExist
     if turno.es_recuperacion and not TurnoComision.objects.filter(

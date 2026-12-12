@@ -17,7 +17,7 @@ from SCT.models import (
     Turno, TurnoComision, Unidad,
 )
 from SCT.services.academico import (
-    alcance, cronograma_alumno, cupos, eliminar_actividad, exigir_gestion, guardar,
+    _unidades_visibles, alcance, cronograma_alumno, cupos, eliminar_actividad, exigir_gestion, guardar,
     guardar_catedra,
 )
 from SCT.tests import RestriccionesSCTTests
@@ -330,7 +330,7 @@ class AcademicoTests(TestCase):
         with patch("SCT.services.academico.timezone.now", return_value=cierre - timedelta(minutes=1)):
             respuesta = self.client.get(url, {"unidad": siguiente.pk})
         self.assertContains(respuesta, self.actividad.nombre)
-        self.assertNotContains(respuesta, actividad.nombre)
+        self.assertContains(respuesta, actividad.nombre)
 
         with patch("SCT.services.academico.timezone.now", return_value=cierre):
             respuesta = self.client.get(url)
@@ -350,6 +350,34 @@ class AcademicoTests(TestCase):
         self.assertNotContains(respuesta, f'id="unidad-{unidad.pk}"')
         self.assertContains(respuesta, f'<h2 id="unidad-{siguiente.pk}">Unidad 2</h2>', html=True)
         self.assertContains(respuesta, f'<h2 id="unidad-{tercera.pk}">Unidad 3</h2>', html=True)
+
+    def test_unidad_se_visualiza_desde_apertura_y_se_oculta_despues_de_finalizar(self):
+        hoy = timezone.localdate()
+        anterior = self.actividad.unidad
+        anterior.fecha_inicio = hoy - timedelta(days=14)
+        anterior.fecha_fin = hoy - timedelta(days=1)
+        anterior.save(update_fields=["fecha_inicio", "fecha_fin"])
+        inicio = hoy + timedelta(days=30)
+        siguiente = Unidad.objects.create(
+            cursada=self.cursada, numero=2,
+            fecha_inicio=inicio, fecha_fin=inicio + timedelta(days=14),
+        )
+        self.cursada.catedra.dias_apertura = 30
+        self.cursada.catedra.save(update_fields=["dias_apertura"])
+        apertura = timezone.make_aware(datetime.combine(inicio - timedelta(days=30), time.min))
+
+        with patch("SCT.services.academico.timezone.now", return_value=apertura - timedelta(seconds=1)):
+            self.assertNotIn(siguiente, _unidades_visibles([self.cursada.pk], apertura - timedelta(seconds=1)))
+        with patch("SCT.services.academico.timezone.now", return_value=apertura):
+            visibles = _unidades_visibles([self.cursada.pk], apertura)
+        self.assertEqual([unidad.pk for unidad in visibles], [siguiente.pk])
+
+        fin = timezone.make_aware(datetime.combine(siguiente.fecha_fin, time.max))
+        with patch("SCT.services.academico.timezone.now", return_value=fin):
+            self.assertIn(siguiente, _unidades_visibles([self.cursada.pk], fin))
+        dia_siguiente = fin + timedelta(microseconds=1)
+        with patch("SCT.services.academico.timezone.now", return_value=dia_siguiente):
+            self.assertNotIn(siguiente, _unidades_visibles([self.cursada.pk], dia_siguiente))
 
     def test_unidad_anterior_conserva_turnos_pasados_y_reprogramados(self):
         unidad = self.actividad.unidad

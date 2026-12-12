@@ -32,7 +32,8 @@ class FormularioAcademico(forms.ModelForm):
             "dias_apertura": "Días de anticipación para visualizar la unidad y habilitar SCT",
             "limite_sct_por_defecto": "Límite de ingresos SCT por defecto",
             "numero": "Número", "periodo": "Período académico", "cursada": "Cátedra",
-            "apertura_sct": "Apertura SCT (opcional)", "cierre_sct": "Cierre SCT (opcional)",
+            "anticipacion_minutos_sct": "Minutos antes de la clase para pedir un SCT (opcional)",
+            "dias_anticipacion_visualizacion": "Días de anticipación para visualizar la unidad y habilitar SCT (opcional)",
             "limite_sct": "Límite de ingresos SCT (opcional)",
         }
         for nombre, texto in etiquetas.items():
@@ -60,6 +61,15 @@ class FormularioAcademico(forms.ModelForm):
             )
             self.fields["dias_apertura"].help_text = (
                 "La unidad se muestra y su ventana de SCT abre esa cantidad de días antes del inicio."
+            )
+        if isinstance(self.instance, Unidad):
+            self.fields["anticipacion_minutos_sct"].help_text = (
+                "El estudiante puede pedir o cancelar un SCT hasta esta cantidad de minutos antes "
+                "del inicio de la clase. Si no se completa, se usa el valor de la cátedra."
+            )
+            self.fields["dias_anticipacion_visualizacion"].help_text = (
+                "La unidad se muestra y su ventana de SCT abre esa cantidad de días antes del inicio. "
+                "Si no se completa, se usa el valor de la cátedra."
             )
         if isinstance(self.instance, Turno):
             self.fields["comisiones"].label = "Comisiones"
@@ -188,7 +198,10 @@ CAMPOS = {
     "catedras": ["nombre", "codigo", "anticipacion_minutos", "dias_apertura", "limite_sct_por_defecto"],
     "cursadas": ["catedra", "periodo"],
     "comisiones": ["cursada", "numero"],
-    "unidades": ["cursada", "numero", "fecha_inicio", "fecha_fin", "apertura_sct", "cierre_sct"],
+    "unidades": [
+        "cursada", "numero", "fecha_inicio", "fecha_fin",
+        "anticipacion_minutos_sct", "dias_anticipacion_visualizacion",
+    ],
     "tipos": ["nombre", "descripcion"],
     "actividades": ["unidad", "tipo", "nombre"],
     "turnos": ["actividad", "dia", "hora_inicio", "hora_fin", "aula", "capacidad", "limite_sct", "comisiones"],

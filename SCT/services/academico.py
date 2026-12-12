@@ -272,7 +272,12 @@ def cronograma_alumno(user, cursada_id=None):
 
 
 def apertura_unidad(catedra, unidad):
-    """Devuelve cuándo se habilita la unidad, usando apertura explícita o política."""
+    """Devuelve cuándo se habilita la unidad, aplicando primero su política opcional."""
+    if unidad.dias_anticipacion_visualizacion is not None:
+        return timezone.make_aware(
+            datetime.combine(unidad.fecha_inicio, time.min),
+        ) - timedelta(days=unidad.dias_anticipacion_visualizacion)
+    # Compatibilidad con unidades creadas antes del cambio, que guardan una fecha absoluta.
     if unidad.apertura_sct is not None:
         return unidad.apertura_sct
     if catedra.dias_apertura is None:
@@ -280,6 +285,13 @@ def apertura_unidad(catedra, unidad):
     return timezone.make_aware(
         datetime.combine(unidad.fecha_inicio, time.min),
     ) - timedelta(days=catedra.dias_apertura)
+
+
+def minutos_anticipacion_sct(catedra, unidad):
+    """Devuelve el límite de solicitud/cancelación de la unidad o el de su cátedra."""
+    if unidad.anticipacion_minutos_sct is not None:
+        return unidad.anticipacion_minutos_sct
+    return catedra.anticipacion_minutos
 
 
 def _unidades_visibles(cursadas, ahora):
@@ -343,12 +355,9 @@ def cronograma_inscripciones(inscripciones, cursada_id=None):
             disponibles, habilitado = 0, False
             estado = "Turno pasado" if turno.fin <= ahora else "Turno en curso"
         else:
-            apertura = unidad.apertura_sct
-            if apertura is None and catedra.dias_apertura is not None:
-                apertura = timezone.make_aware(
-                    datetime.combine(unidad.fecha_inicio, time.min),
-                ) - timedelta(days=catedra.dias_apertura)
-            cierre = turno.inicio - timedelta(minutes=catedra.anticipacion_minutos or 0)
+            apertura = apertura_unidad(catedra, unidad)
+            anticipacion = minutos_anticipacion_sct(catedra, unidad)
+            cierre = turno.inicio - timedelta(minutes=anticipacion or 0)
             if unidad.cierre_sct:
                 cierre = min(cierre, unidad.cierre_sct)
             _, disponibles = cupos(turno)
@@ -356,7 +365,7 @@ def cronograma_inscripciones(inscripciones, cursada_id=None):
                 inscripcion=inscripcion, actividad=turno.actividad, estado="activo",
             ).exists()
             configurado = (
-                catedra.anticipacion_minutos is not None and apertura is not None
+                anticipacion is not None and apertura is not None
                 and catedra.limite_sct_por_defecto is not None
             )
             habilitado = configurado and apertura <= ahora < cierre and disponibles > 0 and not habitual and not existente

@@ -81,6 +81,9 @@ class Unidad(models.Model):
     numero = models.PositiveIntegerField()
     fecha_inicio = models.DateField()
     fecha_fin = models.DateField()
+    anticipacion_minutos_sct = models.PositiveIntegerField(null=True, blank=True)
+    dias_anticipacion_visualizacion = models.PositiveIntegerField(null=True, blank=True)
+    # Campos heredados para conservar configuraciones existentes basadas en fecha absoluta.
     apertura_sct = models.DateTimeField(null=True, blank=True)
     cierre_sct = models.DateTimeField(null=True, blank=True)
 

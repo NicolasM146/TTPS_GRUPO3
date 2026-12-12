@@ -17,9 +17,10 @@ from SCT.models import (
     Turno, TurnoComision, Unidad,
 )
 from SCT.services.academico import (
-    _unidades_visibles, alcance, cronograma_alumno, cupos, eliminar_actividad, exigir_gestion, guardar,
+    _unidades_visibles, alcance, apertura_unidad, cronograma_alumno, cupos, eliminar_actividad, exigir_gestion, guardar,
     guardar_catedra,
 )
+from SCT.services.cambios import ventana_solicitud
 from SCT.tests import RestriccionesSCTTests
 
 
@@ -218,6 +219,89 @@ class AcademicoTests(TestCase):
         ), {"actividad": self.actividad.pk})
         self.assertEqual(alta_comun.status_code, 200)
         self.assertNotIn("es_recuperacion", alta_comun.context["formulario"].fields)
+
+    def test_admin_puede_editar_nombre_de_cursada_desde_detalle(self):
+        self.client.force_login(self.admin)
+        url = reverse(
+            "SCT:materia_recurso_editar",
+            args=[self.cursada.catedra.pk, "cursadas", self.cursada.pk],
+        )
+
+        respuesta = self.client.post(url, {"periodo": "Cursada 2026"})
+
+        self.assertEqual(respuesta.status_code, 302)
+        self.cursada.refresh_from_db()
+        self.assertEqual(self.cursada.periodo, "Cursada 2026")
+        detalle = self.client.get(reverse(
+            "SCT:materia_detalle", args=[self.cursada.catedra.pk],
+        ))
+        self.assertContains(detalle, "Editar cursada")
+
+    def test_formulario_unidad_ofrece_limites_opcionales_heredables_de_catedra(self):
+        form = formulario("unidades")(user=self.admin)
+
+        self.assertEqual(
+            form.fields["anticipacion_minutos_sct"].label,
+            "Minutos antes de la clase para pedir un SCT (opcional)",
+        )
+        self.assertEqual(
+            form.fields["dias_anticipacion_visualizacion"].label,
+            "Días de anticipación para visualizar la unidad y habilitar SCT (opcional)",
+        )
+        self.assertIn("Si no se completa, se usa el valor de la cátedra", form.fields["anticipacion_minutos_sct"].help_text)
+        self.assertIn("Si no se completa, se usa el valor de la cátedra", form.fields["dias_anticipacion_visualizacion"].help_text)
+        self.assertNotIn("apertura_sct", form.fields)
+        self.assertNotIn("cierre_sct", form.fields)
+
+    def test_politica_opcional_de_unidad_sobrescribe_la_de_catedra(self):
+        unidad = self.actividad.unidad
+        unidad.dias_anticipacion_visualizacion = 14
+        unidad.anticipacion_minutos_sct = 15
+        unidad.save()
+        catedra = unidad.cursada.catedra
+
+        apertura = apertura_unidad(catedra, unidad)
+        ventana = ventana_solicitud(catedra, unidad, self.turnos[0])
+
+        self.assertEqual(
+            apertura,
+            timezone.make_aware(datetime.combine(unidad.fecha_inicio, time.min)) - timedelta(days=14),
+        )
+        self.assertEqual(ventana[1], self.turnos[0].inicio - timedelta(minutes=15))
+
+    def test_politica_de_unidad_vacia_hereda_de_catedra(self):
+        unidad = self.actividad.unidad
+        catedra = unidad.cursada.catedra
+
+        apertura = apertura_unidad(catedra, unidad)
+        ventana = ventana_solicitud(catedra, unidad, self.turnos[0])
+
+        self.assertEqual(
+            apertura,
+            timezone.make_aware(datetime.combine(unidad.fecha_inicio, time.min)) - timedelta(days=7),
+        )
+        self.assertEqual(ventana[1], self.turnos[0].inicio - timedelta(minutes=60))
+
+    def test_detalle_pagina_cursadas_con_las_mas_nuevas_primero(self):
+        catedra = self.cursada.catedra
+        for periodo in ("2020", "2021", "2022", "2023", "2024"):
+            Cursada.objects.create(catedra=catedra, periodo=periodo)
+        self.client.force_login(self.admin)
+
+        primera = self.client.get(reverse("SCT:materia_detalle", args=[catedra.pk]))
+        segunda = self.client.get(
+            reverse("SCT:materia_detalle", args=[catedra.pk]), {"pagina": 2},
+        )
+
+        self.assertEqual(primera.context["pagina"].paginator.num_pages, 2)
+        self.assertEqual(
+            [item["obj"].periodo for item in primera.context["estructura"]],
+            ["2027", "2026", "2024", "2023", "2022"],
+        )
+        self.assertEqual(
+            [item["obj"].periodo for item in segunda.context["estructura"]],
+            ["2021", "2020"],
+        )
 
     def test_formulario_comun_ignora_intento_de_marcar_recuperacion(self):
         comision = Comision.objects.create(cursada=self.cursada, numero=99)

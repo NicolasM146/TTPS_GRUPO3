@@ -231,6 +231,16 @@ class CancelacionPropiaTests(BaseCambios):
         cambio.refresh_from_db()
         self.assertEqual(cambio.estado, "activo")
 
+    def test_limite_de_cancelacion_puede_sobrescribirse_por_unidad(self):
+        cambio = self.solicitar()
+        Unidad.objects.filter(pk=self.unidad.pk).update(anticipacion_minutos_sct=60 * 24 * 10)
+
+        with self.assertRaisesMessage(ValidationError, "plazo"):
+            motor.cancelar_sct_propio(self.al1.usuario, cambio.pk)
+
+        cambio.refresh_from_db()
+        self.assertEqual(cambio.estado, "activo")
+
     def test_ya_cancelado(self):
         cambio = self.solicitar()
         motor.cancelar_sct_propio(self.al1.usuario, cambio.pk)

@@ -85,7 +85,7 @@ def cronograma(request):
         "demo": demo,
         "mostrar_cierre_demo": mostrar_cierre_demo,
         "numeros_destino": sorted(destinos.values()), "destino": destino,
-        "materias": materias.values(), "materia": materia,
+        "materias": materias.values(), "materia": materia, "alumno": alumno,
     })
 
 

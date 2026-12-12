@@ -19,7 +19,9 @@
             <span class="turno-cupo turno-cupo--vacio">Sin cupos SCT</span>
         {% endif %}
         {% if fila.habilitado and not demo %}
-            <form method="post" action="{% url 'SCT:solicitar_cambio' %}">
+            <form method="post" action="{% url 'SCT:solicitar_cambio' %}"
+                  data-confirmacion-titulo="¿Solicitar este cambio de turno?"
+                  data-confirmacion-mensaje="Se registrará un SCT para esta actividad. Tu comisión habitual no cambia.">
                 {% csrf_token %}
                 <input type="hidden" name="turno" value="{{ fila.turno.pk }}">
                 <input type="hidden" name="cursada" value="{{ cursada }}">

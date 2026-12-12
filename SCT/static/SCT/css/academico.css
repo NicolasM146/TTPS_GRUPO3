@@ -105,6 +105,11 @@ small { display: block; margin-top: 7px; color: #5a6f68; }
 .cronograma-encabezado {
     margin-bottom: 8px;
 }
+.saludo-alumno {
+    margin: 0 0 8px;
+    color: #176d63;
+    font-weight: 650;
+}
 .cronograma-encabezado h1 {
     margin: 0 0 6px;
 }

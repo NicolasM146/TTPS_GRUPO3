@@ -16,7 +16,7 @@
                     <li><strong>{{ dni }}</strong> · Comisión {{ comision }} de Fisiología</li>
                 {% endfor %}
             </ul>
-            <form method="post">
+            <form method="post" data-sin-confirmacion>
                 {% csrf_token %}
                 {{ formulario.dni.label_tag }}
                 {{ formulario.dni }}

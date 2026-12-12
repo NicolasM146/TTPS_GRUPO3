@@ -19,7 +19,7 @@
         </div>
     {% else %}
         <p>¿Confirmás que querés eliminar esta cátedra? Esta acción no se puede deshacer.</p>
-        <form method="post">
+        <form method="post" data-confirmacion-existente>
             {% csrf_token %}
             <div class="formulario-acciones">
                 <a class="boton boton--secundario" href="{% url 'SCT:materias' %}">Cancelar</a>

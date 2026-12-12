@@ -1,0 +1,27 @@
+/* Zona derecha del navbar: saludo + "Mi cuenta" juntos, pegados al borde derecho */
+.sesion-usuario {
+    display: flex;
+    align-items: center;
+    gap: .75rem;
+    min-width: 0;
+    margin-left: auto;
+}
+/* Por defecto oculto (celulares, tablets y pantallas chicas). */
+.saludo-usuario {
+    display: none;
+    max-width: 16rem;
+    overflow: hidden;
+    color: #fff;
+    font-family: inherit;
+    font-size: 1rem;
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+/* Solo en computadoras: pantalla ancha y con mouse. Para que aparezca antes o después,
+   cambiá 1200px. */
+@media (min-width: 1200px) and (hover: hover) {
+    .saludo-usuario { display: block; }
+}
+/* Red de seguridad: saludo.js lo oculta si igual se superpone. Debe ir al final. */
+.saludo-usuario--oculto { display: none; }

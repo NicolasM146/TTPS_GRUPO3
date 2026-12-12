@@ -30,13 +30,6 @@ if (formularioBusqueda) {
         }, 300);
     }
 
-    function actualizarResumen() {
-        const resumen = formularioBusqueda.querySelector('[data-resumen-catedras]');
-        if (!resumen) return;
-        const cantidad = formularioBusqueda.querySelectorAll('input[name="catedras"]:checked').length;
-        resumen.textContent = cantidad ? `${cantidad} seleccionada${cantidad === 1 ? '' : 's'}` : 'Seleccionar cátedras';
-    }
-
     function actualizarResumenRol() {
         const resumen = formularioBusqueda.querySelector('[data-resumen-rol]');
         if (!resumen) return;
@@ -46,8 +39,6 @@ if (formularioBusqueda) {
 
     actualizarResumenRol();
     formularioBusqueda.addEventListener('change', actualizarResumenRol);
-    actualizarResumen();
     formularioBusqueda.addEventListener('input', actualizarResultados);
     formularioBusqueda.addEventListener('change', actualizarResultados);
-    formularioBusqueda.addEventListener('change', actualizarResumen);
 }

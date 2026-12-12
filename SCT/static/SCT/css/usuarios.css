@@ -623,3 +623,21 @@ td a { display: inline-block; margin: 0 12px 8px 0; }
     .auditoria-filtros > div:not(.auditoria-filtros__acciones) { grid-column: 1 / -1; }
     .auditoria-filtros__acciones > .boton { flex: 1 1 100%; }
 }
+
+/* Selector de cátedras del padrón: buscador y opción "Todas" fijos, solo la lista se desplaza */
+.selector-multiple__opciones [hidden] { display: none !important; }
+.busqueda-padron__catedras .selector-multiple__opciones {
+    display: flex; flex-direction: column; max-height: none; overflow: visible; padding: 8px;
+}
+.busqueda-padron__catedras .selector-multiple__opciones input.selector-multiple__buscador {
+    display: block; flex: none; box-sizing: border-box; width: 100%; min-width: 0; max-width: none;
+    height: auto; min-height: 40px; margin: 0 0 6px; padding: 8px 10px;
+    border: 1px solid #a7beb7; border-radius: 4px;
+}
+.busqueda-padron__catedras .selector-multiple__opciones .selector-multiple__todas {
+    flex: none; margin: 0 0 4px; border-bottom: 1px solid #d5e3de; font-weight: 600;
+}
+.busqueda-padron__catedras .selector-multiple__opciones [data-lista-catedras] {
+    max-height: 190px; overflow-x: hidden; overflow-y: auto;
+}
+.selector-multiple__opciones .selector-multiple__vacio { font-style: italic; }

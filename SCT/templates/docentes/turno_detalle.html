@@ -9,7 +9,7 @@
     {{ turno.actividad.unidad.cursada.catedra.nombre }} · Unidad {{ turno.actividad.unidad.numero }} ·
     {{ turno.actividad.tipo.nombre }}{% if turno.es_recuperacion %} · Recuperación{% endif %}
 </p>
-<p>{{ turno.inicio|date:"l d/m/Y, H:i" }} a {{ turno.fin|date:"H:i" }} · {{ turno.aula }}</p>
+<p>Turno: {{ turno.inicio|date:"l d/m/Y, H:i" }} a {{ turno.fin|date:"H:i" }} · {{ turno.aula }}</p>
 <p>Comisiones: {{ numeros|join:", " }} · Estado: {{ turno.get_estado_display }}</p>
 <p>
     <strong>{{ total }}</strong> estudiante{{ total|pluralize }} esperado{{ total|pluralize }}
@@ -26,7 +26,6 @@
         <a class="boton boton--peligro" href="{% url 'SCT:docente_actividad_suspender' turno.actividad_id %}">Suspender o cancelar actividad completa</a>
     {% endif %}
 </div>
-<p><small>Es una lista de asistencia esperada; no reemplaza el registro en LUCA.</small></p>
 
 <h2>Estudiantes regulares ({{ regulares|length }})</h2>
 {% include 'docentes/_tabla_alumnos.html' with filas=regulares %}

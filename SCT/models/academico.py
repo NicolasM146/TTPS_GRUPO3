@@ -1,6 +1,7 @@
 from django.core.exceptions import ValidationError
 from django.core.validators import MinValueValidator
 from django.db import models
+from django.db.models.functions import Lower
 
 from .usuarios import PerfilUsuario
 
@@ -11,6 +12,11 @@ class Catedra(models.Model):
     anticipacion_minutos = models.PositiveIntegerField(null=True, blank=True)
     dias_apertura = models.PositiveIntegerField(null=True, blank=True)
     limite_sct_por_defecto = models.PositiveIntegerField(null=True, blank=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(Lower("nombre"), name="sct_catedra_nombre_unico"),
+        ]
 
     def __str__(self):
         return self.nombre
@@ -75,6 +81,9 @@ class Unidad(models.Model):
     numero = models.PositiveIntegerField()
     fecha_inicio = models.DateField()
     fecha_fin = models.DateField()
+    anticipacion_minutos_sct = models.PositiveIntegerField(null=True, blank=True)
+    dias_anticipacion_visualizacion = models.PositiveIntegerField(null=True, blank=True)
+    # Campos heredados para conservar configuraciones existentes basadas en fecha absoluta.
     apertura_sct = models.DateTimeField(null=True, blank=True)
     cierre_sct = models.DateTimeField(null=True, blank=True)
 

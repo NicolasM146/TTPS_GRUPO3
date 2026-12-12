@@ -1,4 +1,5 @@
 {% extends 'usuarios/base.html' %}
+{% load static %}
 
 {% block title %}Padrón de estudiantes · SCT{% endblock %}
 
@@ -7,20 +8,29 @@
 <div class="usuarios-herramientas">
     <form method="get" class="usuarios-busqueda busqueda-padron" role="search"
           data-busqueda-dinamica="resultados-padron">
+        <input type="hidden" name="f" value="1">
         <div class="busqueda-padron__texto">
             <label class="solo-lectores" for="id_buscar">Buscar estudiantes</label>
             <input id="id_buscar" type="search" name="buscar" value="{{ formulario.buscar.value|default_if_none:'' }}"
                    placeholder="Nombre, apellido, legajo o correo" maxlength="200">
         </div>
         <div class="busqueda-padron__catedras">
-            <details class="selector-multiple">
-                <summary aria-label="Filtrar por cátedras" data-resumen-catedras>Seleccionar cátedras</summary>
+            <details class="selector-multiple" data-selector-catedras>
+                <summary aria-label="Filtrar por cátedras" data-resumen-catedras>Todas las cátedras</summary>
                 <div class="selector-multiple__opciones">
-                    {% for opcion in formulario.catedras %}
-                        {{ opcion }}
-                    {% empty %}
-                        <p>No hay cátedras disponibles.</p>
-                    {% endfor %}
+                    <input type="search" class="selector-multiple__buscador" data-buscar-catedra
+                           placeholder="Buscar cátedra…" aria-label="Buscar cátedra" autocomplete="off">
+                    <label class="selector-multiple__todas">
+                        <input type="checkbox" data-todas-catedras> Todas las cátedras
+                    </label>
+                    <div data-lista-catedras>
+                        {% for opcion in formulario.catedras %}
+                            {{ opcion }}
+                        {% empty %}
+                            <p>No hay cátedras disponibles.</p>
+                        {% endfor %}
+                    </div>
+                    <p class="selector-multiple__vacio" data-sin-coincidencias hidden>Ninguna cátedra coincide.</p>
                 </div>
             </details>
         </div>
@@ -35,6 +45,9 @@
         <div class="errorlist" role="alert">{{ formulario.errors }}</div>
     {% endif %}
 {{ tabla_react|json_script:"datos-tabla" }}
+{% if sin_catedras %}
+    <p class="tarjeta" role="status">Seleccioná al menos una cátedra.</p>
+{% else %}
 <div data-react-tabla="datos-tabla">
     <div class="tabla-scroll" role="region" aria-label="Estudiantes del padrón" tabindex="0">
         <table>
@@ -71,6 +84,12 @@
         </table>
     </div>
 </div>
+{% endif %}
 {% include 'usuarios/paginacion.html' %}
 </div>
+{% endblock %}
+
+{% block extra_js %}
+    {{ block.super }}
+    <script src="{% static 'SCT/js/filtro-catedras.js' %}?v=2" defer></script>
 {% endblock %}

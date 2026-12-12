@@ -85,7 +85,7 @@ def cronograma(request):
         "demo": demo,
         "mostrar_cierre_demo": mostrar_cierre_demo,
         "numeros_destino": sorted(destinos.values()), "destino": destino,
-        "materias": materias.values(), "materia": materia,
+        "materias": materias.values(), "materia": materia, "alumno": alumno,
     })
 
 
@@ -196,9 +196,10 @@ RESTRICCION_CAMPOS = {
 }
 
 
-def _estructura_materia(catedra):
+def _estructura_materia(catedra, cursadas=None):
     """Cursadas → comisiones y unidades → actividades → turnos de una cátedra."""
-    cursadas = Cursada.objects.filter(catedra=catedra).order_by("-periodo")
+    if cursadas is None:
+        cursadas = Cursada.objects.filter(catedra=catedra)
     resultado = []
     for cursada in cursadas:
         comisiones = [
@@ -242,9 +243,15 @@ def _estructura_materia(catedra):
 def materia_detalle(request, pk):
     exigir_gestion(request.user, "catedras")
     catedra = get_object_or_404(catedras_visibles(request.user), pk=pk)
+    cursadas = Cursada.objects.filter(catedra=catedra).order_by("-pk")
+    query = request.GET.copy()
+    query.pop("pagina", None)
+    pagina = Paginator(cursadas, 5).get_page(request.GET.get("pagina"))
     return render(request, "academico/materia_detalle.html", {
         "catedra": catedra,
-        "estructura": _estructura_materia(catedra),
+        "estructura": _estructura_materia(catedra, pagina),
+        "pagina": pagina,
+        "consulta": query.urlencode(),
         "alumnos_activos": Inscripcion.objects.filter(
             cursada__catedra=catedra, fecha_baja__isnull=True,
         ).count(),

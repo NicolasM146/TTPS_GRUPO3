@@ -23,11 +23,11 @@
         </div>
         <div class="indicador">
             <span class="indicador__valor">{{ catedra.anticipacion_minutos|default:"—" }}</span>
-            <span class="indicador__etiqueta">Minutos de anticipación mínima</span>
+            <span class="indicador__etiqueta">Minutos antes de la clase para pedir un SCT</span>
         </div>
         <div class="indicador">
             <span class="indicador__valor">{{ catedra.dias_apertura|default:"—" }}</span>
-            <span class="indicador__etiqueta">Días de apertura antes de la unidad</span>
+            <span class="indicador__etiqueta">Días antes para visualizar la unidad y habilitar SCT</span>
         </div>
         <div class="indicador">
             <span class="indicador__valor">{{ catedra.limite_sct_por_defecto|default:"—" }}</span>
@@ -50,6 +50,7 @@
                 <h3>Cursada {{ cursada.obj.periodo }}</h3>
                 <div class="cursada__acciones">
                     {% if es_admin %}
+                        <a class="boton boton--secundario" href="{% url 'SCT:materia_recurso_editar' catedra.pk 'cursadas' cursada.obj.pk %}">Editar cursada</a>
                         <a class="boton boton--secundario" href="{% url 'SCT:materia_recurso_nuevo' catedra.pk 'comisiones' %}?cursada={{ cursada.obj.pk }}">Nueva comisión</a>
                     {% endif %}
                     <a class="boton boton--secundario" href="{% url 'SCT:materia_recurso_nuevo' catedra.pk 'unidades' %}?cursada={{ cursada.obj.pk }}">Nueva unidad</a>
@@ -136,5 +137,6 @@
     {% empty %}
         <p class="estado-vacio">Esta cátedra todavía no tiene cursadas.{% if not es_admin %} Pedile a administración que cree la cursada y sus comisiones.{% endif %}</p>
     {% endfor %}
+    {% include 'usuarios/paginacion.html' %}
 </section>
 {% endblock %}

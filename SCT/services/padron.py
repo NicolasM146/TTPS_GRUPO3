@@ -2,6 +2,7 @@
 import csv
 import io
 import re
+import unicodedata
 
 from django.conf import settings
 from django.core.exceptions import PermissionDenied, ValidationError
@@ -11,6 +12,18 @@ from django.db.models import Q
 from SCT.models import Comision, Cursada, Inscripcion, PerfilUsuario
 from SCT.services.academico import catedras_visibles, perfil
 from SCT.services.usuarios import bloquear_catedras, crear_perfil, datos_publicables, inscribir, registrar
+
+
+# Solo letras (con tildes, ñ, ü) y espacios entre palabras: sin números ni símbolos.
+SOLO_LETRAS = re.compile(r"[^\W\d_]+(?:[ '\-][^\W\d_]+)*")
+
+
+def validar_nombre(valor, etiqueta):
+    """Devuelve el nombre normalizado o levanta ValidationError si tiene algo que no sea letra."""
+    texto = unicodedata.normalize("NFC", " ".join(valor.split()))
+    if not SOLO_LETRAS.fullmatch(texto):
+        raise ValidationError(f"{etiqueta} inválido: solo puede tener letras y espacios.")
+    return texto
 
 
 def exigir_padron(actor):
@@ -101,6 +114,8 @@ def importar_padron(actor, cursada_id, archivo):
                 fila = {k: v.strip() for k, v in fila.items()}
                 if not all(fila[k] for k in ("legajo", "apellido", "nombre", "correo", "comision")):
                     raise ValidationError("Faltan datos obligatorios.")
+                fila["apellido"] = validar_nombre(fila["apellido"], "Apellido")
+                fila["nombre"] = validar_nombre(fila["nombre"], "Nombre")
                 if fila["legajo"] in vistos:
                     raise ValidationError("Legajo repetido dentro del archivo.")
                 vistos.add(fila["legajo"])

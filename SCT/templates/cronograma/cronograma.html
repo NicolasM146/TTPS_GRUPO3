@@ -2,6 +2,14 @@
 {% block title %}Cronograma académico · SCT{% endblock %}
 {% block contenido_estudiante %}
 <header class="cronograma-encabezado">
+    <p class="saludo-alumno">
+        Hola,
+        {% if alumno.usuario.first_name %}
+            {{ alumno.usuario.first_name }}{% if alumno.legajo %} · Legajo {{ alumno.legajo }}{% endif %}
+        {% else %}
+            {{ alumno.legajo|default:alumno.usuario.username }}
+        {% endif %}
+    </p>
     <h1>Cronograma académico</h1>
     {% if materia %}
         <p class="materia-cronograma">{{ materia.catedra.nombre }} · {{ materia.periodo }}</p>

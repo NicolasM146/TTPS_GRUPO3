@@ -16,6 +16,7 @@ from django.test import Client, TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
+from SCT.forms.usuarios import ImportacionForm
 from SCT.models import (
     Actividad, CambioTransitorio, Catedra, Comision, Cursada, EventoAuditoria,
     Inscripcion, MembresiaDocente, PerfilUsuario, TipoActividad, TokenConfirmacion, Turno, Unidad,
@@ -314,6 +315,14 @@ class UsuariosTests(TestCase):
         self.assertEqual(r['procesados'], 0)
         self.assertFalse(PerfilUsuario.objects.filter(legajo='bad').exists())
         self.assertFalse(Comision.objects.filter(cursada=self.cursada, numero__lte=0).exists())
+
+    def test_importacion_muestra_primero_la_cursada_creada_mas_recientemente(self):
+        Cursada.objects.create(catedra=self.otra, periodo="2099")
+        mas_nueva = Cursada.objects.create(catedra=self.catedra, periodo="2025")
+
+        form = ImportacionForm(actor=self.admin)
+
+        self.assertEqual(form.fields["cursada"].queryset.first(), mas_nueva)
 
     def test_csv_crea_comisiones_faltantes_y_rechaza_no_positivas(self):
         r = self.importar(

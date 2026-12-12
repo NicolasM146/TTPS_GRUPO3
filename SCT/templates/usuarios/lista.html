@@ -77,7 +77,7 @@
                                     <p id="descripcion-reactivacion-{{ p.pk }}">La cuenta de {{ p.usuario.first_name }} {{ p.usuario.last_name }} volverá a estar disponible.</p>
                                     <div class="modal-confirmacion__acciones">
                                         <button class="boton boton--secundario" type="button" data-cerrar-modal="confirmar-reactivacion-{{ p.pk }}" autofocus>Cancelar</button>
-                                        <form method="post" action="{% url 'SCT:reactivar_usuario' p.pk %}">
+                                        <form method="post" action="{% url 'SCT:reactivar_usuario' p.pk %}" data-confirmacion-existente>
                                             {% csrf_token %}
                                             <button class="boton boton--reactivar" type="submit">Confirmar reactivación</button>
                                         </form>

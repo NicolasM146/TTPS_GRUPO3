@@ -73,7 +73,7 @@ class ImportacionForm(forms.Form):
         self.fields["cursada"].queryset = (
             Cursada.objects.filter(catedra__in=catedras_visibles(actor))
             .select_related("catedra")
-            .order_by("catedra__nombre", "-periodo", "pk")
+            .order_by("-periodo", "-pk")
         )
 
 
@@ -90,7 +90,12 @@ class FiltrosPadronForm(forms.Form):
     def __init__(self, *args, actor, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields["catedras"].queryset = catedras_visibles(actor).order_by("nombre", "pk")
-
+    
+    def catedras_filtradas(self):
+        """Cátedras a consultar: las elegidas o, si no hay ninguna, todas las visibles."""
+        elegidas = self.cleaned_data.get("catedras") if hasattr(self, "cleaned_data") else None
+        return elegidas if elegidas else self.fields["catedras"].queryset
+    
 class MotivoForm(forms.Form):
     motivo = forms.CharField(label="Motivo", max_length=1000, widget=forms.Textarea(attrs={"rows": 3}))
 

@@ -19,7 +19,9 @@ from SCT.models import (
     CambioTransitorio, IntentoFallidoSCT, Inscripcion, PerfilUsuario, Turno, TurnoComision,
 )
 from SCT.models.academico import EstadoCronograma
-from SCT.services.academico import _unidades_visibles, cupos, perfil
+from SCT.services.academico import (
+    _unidades_visibles, apertura_unidad, cupos, minutos_anticipacion_sct, perfil,
+)
 from SCT.services.usuarios import registrar
 
 Estado = CambioTransitorio.Estado
@@ -76,15 +78,12 @@ def origen_con_lugar(origen):
 
 def ventana_solicitud(catedra, unidad, turno):
     """(apertura, cierre) de la ventana de solicitud, o None si la política no está configurada."""
-    apertura = unidad.apertura_sct
-    if apertura is None and catedra.dias_apertura is not None:
-        apertura = timezone.make_aware(
-            datetime.combine(unidad.fecha_inicio, time.min),
-        ) - timedelta(days=catedra.dias_apertura)
-    if (catedra.anticipacion_minutos is None or apertura is None
+    apertura = apertura_unidad(catedra, unidad)
+    anticipacion = minutos_anticipacion_sct(catedra, unidad)
+    if (anticipacion is None or apertura is None
             or catedra.limite_sct_por_defecto is None):
         return None
-    cierre = turno.inicio - timedelta(minutes=catedra.anticipacion_minutos)
+    cierre = turno.inicio - timedelta(minutes=anticipacion)
     if unidad.cierre_sct:
         cierre = min(cierre, unidad.cierre_sct)
     return apertura, cierre
@@ -125,7 +124,7 @@ def _solicitar(user, alumno, turno_id):
     # Lo que el estudiante no puede ver no existe para él (se filtra en el backend).
     if inscripcion is None:
         raise Turno.DoesNotExist
-    visibles = {u.pk for u in _unidades_visibles([cursada.pk], timezone.localdate(ahora))}
+    visibles = {u.pk for u in _unidades_visibles([cursada.pk], ahora)}
     if unidad.pk not in visibles:
         raise Turno.DoesNotExist
     if turno.es_recuperacion and not TurnoComision.objects.filter(
@@ -197,7 +196,10 @@ def cancelar_sct_propio(user, sct_id):
     if cambio.estado != Estado.ACTIVO:
         raise ValidationError("Solo se pueden cancelar cambios activos.")
     catedra = cambio.actividad.unidad.cursada.catedra
-    limite = cambio.turno_destino.inicio - timedelta(minutes=catedra.anticipacion_minutos or 0)
+    unidad = cambio.actividad.unidad
+    limite = cambio.turno_destino.inicio - timedelta(
+        minutes=minutos_anticipacion_sct(catedra, unidad) or 0,
+    )
     if ahora >= limite:
         raise ValidationError("Ya no se puede cancelar: pasó el plazo mínimo de anticipación.")
     origen = cambio.turno_origen
@@ -244,7 +246,10 @@ def puede_cancelar(cambio, ahora=None):
     if cambio.estado != Estado.ACTIVO:
         return False
     catedra = cambio.actividad.unidad.cursada.catedra
-    return ahora < cambio.turno_destino.inicio - timedelta(minutes=catedra.anticipacion_minutos or 0)
+    unidad = cambio.actividad.unidad
+    return ahora < cambio.turno_destino.inicio - timedelta(
+        minutes=minutos_anticipacion_sct(catedra, unidad) or 0,
+    )
 
 
 def mis_cambios(user, desde=None, hasta=None):

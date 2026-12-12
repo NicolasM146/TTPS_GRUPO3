@@ -33,9 +33,12 @@
   La recuperación solo se devuelve al alumno cuya comisión está habilitada;
   un vínculo de elegibilidad no agrega asistentes regulares.
 - La apertura explícita de unidad prevalece; de lo contrario se calcula
-  desde la fecha local de inicio menos los días configurados. El cierre es el
-  mínimo entre cierre de unidad y anticipación al turno. Apertura inclusiva,
-  cierre exclusivo. Sin política completa no se indica disponibilidad SCT.
+  desde la fecha local de inicio menos los días configurados. Esa misma apertura
+  habilita la visualización de la unidad y el inicio de su ventana SCT. Se
+  muestran hasta dos unidades abiertas que no hayan terminado, y una unidad
+  vencida desaparece al día siguiente de su fecha final. El cierre SCT es el
+  mínimo entre cierre explícito de unidad y anticipación al turno. Apertura
+  inclusiva, cierre exclusivo. Sin política completa no se indica disponibilidad SCT.
 - La consulta de cupos cuenta inscripciones vigentes aunque el alumno todavía
   no haya activado su cuenta; descuenta salidas y suma entradas sin duplicar.
   Se aplica el menor entre plazas físicas y límite SCT restante.
@@ -558,3 +561,16 @@ Las marcadas **Pendiente de confirmar** dependen de otro módulo o de la cátedr
   se compensa con filas.
 - **Pruebas:** `test_formulario_asigna_varias_filas`, `test_una_fila_invalida_no_guarda_ninguna`,
   `test_pantalla_filtra_comisiones_unidades_y_turnos_por_materia` y afines en `tests_docentes.py`.
+
+## D35. Políticas SCT opcionales por unidad
+- **Problema:** las fechas absolutas de apertura/cierre en el alta de unidad no expresaban las
+  reglas de negocio que ya configura la cátedra: días de anticipación para mostrar/habilitar la
+  unidad y minutos antes de clase para pedir/cancelar un SCT.
+- **Decisión:** cada unidad puede definir opcionalmente esos dos valores como cantidades numéricas.
+  Si quedan vacíos, hereda la política de su cátedra. Los campos antiguos de fecha absoluta se
+  conservan para no descartar configuraciones guardadas antes de este cambio; los nuevos valores
+  numéricos tienen prioridad cuando se informan.
+- **Efecto:** visualización, solicitud y cancelación usan la política efectiva de la unidad. No se
+  requiere completar fechas de apertura/cierre al crear unidades nuevas.
+- **Pruebas:** `test_formulario_unidad_ofrece_limites_opcionales_heredables_de_catedra` y
+  `test_politica_opcional_de_unidad_sobrescribe_la_de_catedra`.

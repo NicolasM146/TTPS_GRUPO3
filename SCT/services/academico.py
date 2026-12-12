@@ -271,17 +271,49 @@ def cronograma_alumno(user, cursada_id=None):
     return cronograma_inscripciones(inscripciones_alumno(user), cursada_id)[1]
 
 
-def _unidades_visibles(cursadas, fecha):
-    """Devuelve las dos unidades más recientes liberadas de cada cursada."""
-    unidades = Unidad.objects.filter(cursada_id__in=cursadas).order_by("cursada_id", "numero")
+def apertura_unidad(catedra, unidad):
+    """Devuelve cuándo se habilita la unidad, aplicando primero su política opcional."""
+    if unidad.dias_anticipacion_visualizacion is not None:
+        return timezone.make_aware(
+            datetime.combine(unidad.fecha_inicio, time.min),
+        ) - timedelta(days=unidad.dias_anticipacion_visualizacion)
+    # Compatibilidad con unidades creadas antes del cambio, que guardan una fecha absoluta.
+    if unidad.apertura_sct is not None:
+        return unidad.apertura_sct
+    if catedra.dias_apertura is None:
+        return None
+    return timezone.make_aware(
+        datetime.combine(unidad.fecha_inicio, time.min),
+    ) - timedelta(days=catedra.dias_apertura)
+
+
+def minutos_anticipacion_sct(catedra, unidad):
+    """Devuelve el límite de solicitud/cancelación de la unidad o el de su cátedra."""
+    if unidad.anticipacion_minutos_sct is not None:
+        return unidad.anticipacion_minutos_sct
+    return catedra.anticipacion_minutos
+
+
+def _unidades_visibles(cursadas, ahora):
+    """Devuelve hasta dos unidades abiertas que todavía no terminaron."""
+    unidades = Unidad.objects.filter(cursada_id__in=cursadas).select_related(
+        "cursada__catedra",
+    ).order_by("cursada_id", "numero")
+    fecha = timezone.localdate(ahora)
     visibles = []
     for _, unidades_de_cursada in groupby(unidades, key=lambda unidad: unidad.cursada_id):
         habilitadas = []
+        anterior = None
         for unidad in unidades_de_cursada:
-            # El día de cierre ya se puede consultar la unidad siguiente.
-            if habilitadas and fecha < habilitadas[-1].fecha_fin:
-                break
-            habilitadas.append(unidad)
+            catedra = unidad.cursada.catedra
+            apertura = apertura_unidad(catedra, unidad)
+            abierta = ahora >= apertura if apertura is not None else (
+                fecha >= unidad.fecha_inicio
+                and (anterior is None or fecha >= anterior.fecha_fin)
+            )
+            if fecha <= unidad.fecha_fin and abierta:
+                habilitadas.append(unidad)
+            anterior = unidad
         visibles.extend(habilitadas[-2:])
     return visibles
 
@@ -294,7 +326,7 @@ def cronograma_inscripciones(inscripciones, cursada_id=None):
         inscripcion.cursada_id: inscripcion
         for inscripcion in inscripciones.select_related("comision")
     }
-    unidades = _unidades_visibles(por_cursada, timezone.localdate(ahora))
+    unidades = _unidades_visibles(por_cursada, ahora)
     turnos = Turno.objects.filter(
         actividad__unidad_id__in=[unidad.pk for unidad in unidades],
         estado="habilitado", actividad__estado="habilitado",
@@ -323,12 +355,9 @@ def cronograma_inscripciones(inscripciones, cursada_id=None):
             disponibles, habilitado = 0, False
             estado = "Turno pasado" if turno.fin <= ahora else "Turno en curso"
         else:
-            apertura = unidad.apertura_sct
-            if apertura is None and catedra.dias_apertura is not None:
-                apertura = timezone.make_aware(
-                    datetime.combine(unidad.fecha_inicio, time.min),
-                ) - timedelta(days=catedra.dias_apertura)
-            cierre = turno.inicio - timedelta(minutes=catedra.anticipacion_minutos or 0)
+            apertura = apertura_unidad(catedra, unidad)
+            anticipacion = minutos_anticipacion_sct(catedra, unidad)
+            cierre = turno.inicio - timedelta(minutes=anticipacion or 0)
             if unidad.cierre_sct:
                 cierre = min(cierre, unidad.cierre_sct)
             _, disponibles = cupos(turno)
@@ -336,7 +365,7 @@ def cronograma_inscripciones(inscripciones, cursada_id=None):
                 inscripcion=inscripcion, actividad=turno.actividad, estado="activo",
             ).exists()
             configurado = (
-                catedra.anticipacion_minutos is not None and apertura is not None
+                anticipacion is not None and apertura is not None
                 and catedra.limite_sct_por_defecto is not None
             )
             habilitado = configurado and apertura <= ahora < cierre and disponibles > 0 and not habitual and not existente

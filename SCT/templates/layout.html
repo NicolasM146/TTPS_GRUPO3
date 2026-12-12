@@ -2,7 +2,8 @@
 {% load static %}
 
 {% block extra_css %}
-    <link rel="stylesheet" href="{% static 'SCT/css/layout.css' %}?v=18">
+    <link rel="stylesheet" href="{% static 'SCT/css/layout.css' %}?v=19">
+    <link rel="stylesheet" href="{% static 'SCT/css/saludo-usuario.css' %}?v=3">
     {% block estilos_seccion %}{% endblock %}
 {% endblock %}
 
@@ -125,6 +126,10 @@
 
                 {% if url_cierre %}
                     {% if user.is_authenticated %}
+                        <div class="sesion-usuario">
+                        <span class="saludo-usuario">
+                            Hola, {% firstof user.first_name user.username %}{% if user.perfilusuario %} ({{ user.perfilusuario.get_rol_display }}){% endif %}
+                        </span>
                         <details class="sesion-demo menu-cuenta">
                             <summary class="boton boton--inverso menu-cuenta__boton">
                                 Mi cuenta <span aria-hidden="true">▾</span>
@@ -153,6 +158,7 @@
                                 </form>
                             </div>
                         </details>
+                        </div>
                     {% else %}
                         <form class="sesion-demo" method="post" action="{{ url_cierre }}" data-cierre-sesion>
                             {% csrf_token %}
@@ -177,5 +183,21 @@
         </nav>
     </header>
     <script src="{% static 'SCT/js/menu-navegacion.js' %}?v=1" defer></script>
+    <script src="{% static 'SCT/js/saludo-usuario.js' %}?v=1" defer></script>
     {% block contenido_layout %}{% endblock %}
+    <dialog id="confirmar-transaccion" class="modal-confirmacion"
+            aria-labelledby="titulo-confirmar-transaccion"
+            aria-describedby="mensaje-confirmar-transaccion">
+        <h2 id="titulo-confirmar-transaccion">¿Confirmás esta acción?</h2>
+        <p id="mensaje-confirmar-transaccion">¿Querés continuar?</p>
+        <div class="modal-confirmacion__acciones">
+            <button class="boton boton--secundario" type="button" data-cancelar-transaccion autofocus>
+                No, cancelar
+            </button>
+            <button class="boton boton--primario" type="button" data-aceptar-transaccion>
+                Sí, continuar
+            </button>
+        </div>
+    </dialog>
+    <script src="{% static 'SCT/js/confirmar-transacciones.js' %}?v=1" defer></script>
 {% endblock %}

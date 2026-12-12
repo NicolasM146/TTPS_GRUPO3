@@ -3,11 +3,11 @@
 {% block title %}{{ titulo }} · SCT{% endblock %}
 
 {% block gestion %}
-<section class="formulario-gestion">
+<section class="formulario-gestion formulario-gestion--confirmacion">
     <h1>{{ titulo }}</h1>
     {% for linea in resumen %}<p>{{ linea }}</p>{% endfor %}
     {% if advertencia %}<p role="note"><strong>Importante:</strong> {{ advertencia }}</p>{% endif %}
-    <form method="post">
+    <form method="post" data-confirmacion-existente>
         {% csrf_token %}
         {{ formulario.as_div }}
         <div class="formulario-acciones">

@@ -146,7 +146,19 @@ def cambiar_password(request):
 @require_safe
 def padron(request):
     form = FiltrosPadronForm(request.GET, actor=request.user)
-    inscripciones = pad.consultar_padron(request.user, form.cleaned_data) if form.is_valid() else Inscripcion.objects.none()
+    valido = form.is_valid()
+    sin_catedras = False
+    inscripciones = Inscripcion.objects.none()
+    if valido:
+        filtros = dict(form.cleaned_data)
+        if "f" in request.GET:
+            # El usuario ya usó el filtro: se respeta lo marcado; si no marcó ninguna, no hay resultados.
+            sin_catedras = not filtros["catedras"]
+        else:
+            # Primera visita: todas las cátedras visibles para el usuario.
+            filtros["catedras"] = form.fields["catedras"].queryset
+        if not sin_catedras:
+            inscripciones = pad.consultar_padron(request.user, filtros)
     alumnos = {}
     for inscripcion in inscripciones:
         alumno = alumnos.setdefault(inscripcion.alumno_id, {
@@ -181,6 +193,7 @@ def padron(request):
     } for alumno in pagina]
     return render(request, "usuarios/padron.html", {
         "formulario": form, "pagina": pagina, "consulta": query.urlencode(),
+        "sin_catedras": sin_catedras,
         "tabla_react": {"tipo": "padron", "filas": filas_react, "admin": es_admin,
                         "total": pagina.paginator.count},
     })

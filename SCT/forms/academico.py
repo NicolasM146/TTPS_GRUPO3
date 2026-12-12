@@ -4,6 +4,7 @@ from django import forms
 from django.core.exceptions import ValidationError
 from django.core.validators import MinValueValidator
 from django.db.models import Q
+from django.db.models.functions import Lower
 from django.utils import timezone
 
 from SCT.models import Actividad, Catedra, Comision, Cursada, Inscripcion, Turno, Unidad
@@ -26,11 +27,13 @@ class FormularioAcademico(forms.ModelForm):
             elif isinstance(campo, forms.DateField):
                 campo.widget = forms.DateInput(format="%Y-%m-%d", attrs={"type": "date"})
         etiquetas = {
-            "codigo": "Código", "anticipacion_minutos": "Anticipación mínima (minutos)",
-            "dias_apertura": "Días de apertura antes de la unidad",
+            "codigo": "Código",
+            "anticipacion_minutos": "Minutos antes de la clase para pedir un SCT",
+            "dias_apertura": "Días de anticipación para visualizar la unidad y habilitar SCT",
             "limite_sct_por_defecto": "Límite de ingresos SCT por defecto",
             "numero": "Número", "periodo": "Período académico", "cursada": "Cátedra",
-            "apertura_sct": "Apertura SCT (opcional)", "cierre_sct": "Cierre SCT (opcional)",
+            "anticipacion_minutos_sct": "Minutos antes de la clase para pedir un SCT (opcional)",
+            "dias_anticipacion_visualizacion": "Días de anticipación para visualizar la unidad y habilitar SCT (opcional)",
             "limite_sct": "Límite de ingresos SCT (opcional)",
         }
         for nombre, texto in etiquetas.items():
@@ -53,6 +56,21 @@ class FormularioAcademico(forms.ModelForm):
         if isinstance(self.instance, Catedra):
             for nombre in ("anticipacion_minutos", "dias_apertura", "limite_sct_por_defecto"):
                 self.fields[nombre].required = True
+            self.fields["anticipacion_minutos"].help_text = (
+                "El estudiante puede pedir un SCT hasta esta cantidad de minutos antes del inicio de la clase."
+            )
+            self.fields["dias_apertura"].help_text = (
+                "La unidad se muestra y su ventana de SCT abre esa cantidad de días antes del inicio."
+            )
+        if isinstance(self.instance, Unidad):
+            self.fields["anticipacion_minutos_sct"].help_text = (
+                "El estudiante puede pedir o cancelar un SCT hasta esta cantidad de minutos antes "
+                "del inicio de la clase. Si no se completa, se usa el valor de la cátedra."
+            )
+            self.fields["dias_anticipacion_visualizacion"].help_text = (
+                "La unidad se muestra y su ventana de SCT abre esa cantidad de días antes del inicio. "
+                "Si no se completa, se usa el valor de la cátedra."
+            )
         if isinstance(self.instance, Turno):
             self.fields["comisiones"].label = "Comisiones"
             self.fields["comisiones"].required = True
@@ -70,6 +88,18 @@ class FormularioAcademico(forms.ModelForm):
                 self.initial.update({
                     "dia": inicio.date(), "hora_inicio": inicio.time(), "hora_fin": fin.time(),
                 })
+
+    def clean_nombre(self):
+        nombre = self.cleaned_data["nombre"].strip()
+        if isinstance(self.instance, Catedra):
+            existentes = Catedra.objects.annotate(nombre_normalizado=Lower("nombre")).filter(
+                nombre_normalizado=nombre.lower(),
+            )
+            if self.instance.pk:
+                existentes = existentes.exclude(pk=self.instance.pk)
+            if existentes.exists():
+                raise ValidationError("Ya existe una cátedra con ese nombre.")
+        return nombre
 
     def clean(self):
         datos = super().clean()
@@ -168,7 +198,10 @@ CAMPOS = {
     "catedras": ["nombre", "codigo", "anticipacion_minutos", "dias_apertura", "limite_sct_por_defecto"],
     "cursadas": ["catedra", "periodo"],
     "comisiones": ["cursada", "numero"],
-    "unidades": ["cursada", "numero", "fecha_inicio", "fecha_fin", "apertura_sct", "cierre_sct"],
+    "unidades": [
+        "cursada", "numero", "fecha_inicio", "fecha_fin",
+        "anticipacion_minutos_sct", "dias_anticipacion_visualizacion",
+    ],
     "tipos": ["nombre", "descripcion"],
     "actividades": ["unidad", "tipo", "nombre"],
     "turnos": ["actividad", "dia", "hora_inicio", "hora_fin", "aula", "capacidad", "limite_sct", "comisiones"],

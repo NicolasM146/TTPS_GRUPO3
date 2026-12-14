@@ -1,6 +1,6 @@
 import React, { useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { FormControl, FormLabel, OutlinedInput, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, ThemeProvider, createTheme } from '@mui/material';
+import { FormControl, FormLabel, InputAdornment, OutlinedInput, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, ThemeProvider, createTheme } from '@mui/material';
 import Pill from './components/Pill';
 
 const tema = createTheme({
@@ -29,6 +29,7 @@ function Errores({ errores, id }) {
 function Campo({ campo, onChange, cuenta, archivo, onArchivoChange }) {
   const [archivoNombre, setArchivoNombre] = useState('');
   const [arrastrando, setArrastrando] = useState(false);
+  const [passwordVisible, setPasswordVisible] = useState(false);
   const archivoInput = useRef(null);
   const atributos = {
     id: campo.id,
@@ -134,6 +135,31 @@ function Campo({ campo, onChange, cuenta, archivo, onArchivoChange }) {
     );
   } else if (campo.tipo === 'textarea') {
     control = <OutlinedInput {...atributos} multiline rows={3} fullWidth value={campo.valor} onChange={onChange} />;
+  } else if (campo.tipo === 'password') {
+    control = (
+      <OutlinedInput
+        {...atributos}
+        fullWidth
+        inputProps={{ maxLength: campo.max_length || undefined }}
+        type={passwordVisible ? 'text' : 'password'}
+        autoComplete={campo.autocomplete || undefined}
+        value={campo.valor}
+        onChange={onChange}
+        endAdornment={
+          <InputAdornment position="end">
+            <button
+              className="boton-visibilidad-clave"
+              type="button"
+              aria-label={passwordVisible ? `Ocultar ${campo.etiqueta.toLowerCase()}` : `Ver ${campo.etiqueta.toLowerCase()}`}
+              aria-pressed={passwordVisible}
+              onClick={() => setPasswordVisible(visible => !visible)}
+            >
+              {passwordVisible ? 'Ocultar' : 'Ver'}
+            </button>
+          </InputAdornment>
+        }
+      />
+    );
   } else {
     control = (
       <OutlinedInput

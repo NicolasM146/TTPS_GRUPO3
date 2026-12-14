@@ -71,6 +71,18 @@ td a { display: inline-block; margin: 0 12px 8px 0; }
 .gestion .acciones-usuario { text-align: right; }
 .gestion .acciones-usuario-titulo { text-align: center; }
 .gestion .identidad-padron { text-align: center; vertical-align: middle; }
+.boton-visibilidad-clave {
+    min-height: 36px;
+    min-width: 68px;
+    border: 0;
+    border-radius: 4px;
+    background: transparent;
+    color: #006c64;
+    font: 700 14px/1 system-ui, sans-serif;
+    cursor: pointer;
+}
+.boton-visibilidad-clave:hover { background: #edf5f1; }
+.boton-visibilidad-clave:focus-visible { outline: 3px solid #006c64; outline-offset: 2px; }
 .lista-catedras-padron { display: flex; flex-wrap: nowrap; gap: 6px; white-space: nowrap; }
 .etiqueta-catedra-padron { display: inline-flex; align-items: center; min-height: 28px; padding: 3px 9px; border: 1px solid #c5d9d1; border-radius: 999px; background: #edf5f1; color: #24564c; font-size: 13px; line-height: 1.2; white-space: nowrap; }
 .gestion .acciones-usuario .boton { margin: 2px; }

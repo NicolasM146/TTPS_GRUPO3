@@ -47,8 +47,6 @@ def exigir_gestion(user, recurso):
     p = perfil(user)
     if p.rol not in (PerfilUsuario.Rol.ADMIN, PerfilUsuario.Rol.DOCENTE):
         raise PermissionDenied
-    if recurso in ("cursadas", "comisiones") and p.rol != PerfilUsuario.Rol.ADMIN:
-        raise PermissionDenied("Esta configuración corresponde a administración.")
 
 
 def catedras_visibles(user):

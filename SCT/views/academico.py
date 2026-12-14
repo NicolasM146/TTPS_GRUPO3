@@ -4,7 +4,7 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.paginator import Paginator
-from django.db.models import Count, Q
+from django.db.models import Case, Count, IntegerField, Q, Value, When
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -250,7 +250,14 @@ def _estructura_materia(catedra, cursadas=None):
 def materia_detalle(request, pk):
     exigir_gestion(request.user, "catedras")
     catedra = get_object_or_404(catedras_visibles(request.user), pk=pk)
-    cursadas = Cursada.objects.filter(catedra=catedra).order_by("-pk")
+    cursadas = Cursada.objects.filter(catedra=catedra).order_by(
+        Case(
+            When(desactivada_en__isnull=True, then=Value(0)),
+            default=Value(1),
+            output_field=IntegerField(),
+        ),
+        "-pk",
+    )
     query = request.GET.copy()
     query.pop("pagina", None)
     pagina = Paginator(cursadas, 5).get_page(request.GET.get("pagina"))
@@ -262,7 +269,6 @@ def materia_detalle(request, pk):
         "alumnos_activos": Inscripcion.objects.filter(
             cursada__catedra=catedra, fecha_baja__isnull=True,
         ).count(),
-        "es_admin": es_admin(request.user),
     })
 
 

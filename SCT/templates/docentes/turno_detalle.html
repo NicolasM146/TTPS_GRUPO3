@@ -3,31 +3,37 @@
 {% block title %}{{ turno.actividad.nombre }} · SCT{% endblock %}
 
 {% block gestion %}
-<p><a href="{% url 'SCT:docente_turnos' %}">← Volver a los turnos</a></p>
-<h1>{{ turno.actividad.nombre }}</h1>
-<p>
+<h1 class="turno-detalle-titulo">{{ turno.actividad.nombre }}</h1>
+<div class="turno-detalle-resumen">
+    <p>
     {{ turno.actividad.unidad.cursada.catedra.nombre }} · Unidad {{ turno.actividad.unidad.numero }} ·
     {{ turno.actividad.tipo.nombre }}{% if turno.es_recuperacion %} · Recuperación{% endif %}
-</p>
-<p>Turno: {{ turno.inicio|date:"l d/m/Y, H:i" }} a {{ turno.fin|date:"H:i" }} · {{ turno.aula }}</p>
-<p>Comisiones: {{ numeros|join:", " }} · Estado: {{ turno.get_estado_display }}</p>
-<p>
-    <strong>{{ total }}</strong> estudiante{{ total|pluralize }} esperado{{ total|pluralize }}
-    ({{ regulares|length }} regular{{ regulares|length|pluralize:",es" }},
-    {{ externos|length }} externo{{ externos|length|pluralize }}).
-</p>
+    </p>
+    <p>Turno: {{ turno.inicio|date:"l d/m/Y, H:i" }} a {{ turno.fin|date:"H:i" }} · {{ turno.aula }}</p>
+    <p>Comisiones: {{ numeros|join:", " }} · Estado: {{ turno.get_estado_display }}</p>
+</div>
 {% if turno.es_recuperacion %}
     <p>En recuperaciones solo se listan los estudiantes ingresados mediante SCT.</p>
 {% endif %}
 <div class="formulario-acciones turno-detalle-acciones">
-    <a class="boton boton--primario" href="{% url 'SCT:docente_exportar' turno.pk %}">Exportar listado (CSV)</a>
     {% if puede_suspender %}
         <a class="boton boton--peligro" href="{% url 'SCT:docente_turno_suspender' turno.pk %}">Suspender o cancelar turno</a>
         <a class="boton boton--peligro" href="{% url 'SCT:docente_actividad_suspender' turno.actividad_id %}">Suspender o cancelar actividad completa</a>
     {% endif %}
 </div>
 
-<h2>Estudiantes regulares ({{ regulares|length }})</h2>
+<div class="formulario-acciones turno-detalle-acciones turno-detalle-conteo">
+    <h2>
+        <strong>{{ total }}</strong> estudiante{{ total|pluralize }} esperado{{ total|pluralize }}
+        ({{ regulares|length }} regular{{ regulares|length|pluralize:",es" }},
+        {{ externos|length }} externo{{ externos|length|pluralize }}).
+    </h2>
+    <div class="turno-detalle-conteo__acciones">
+        <a class="boton boton--secundario" href="{% url 'SCT:docente_turnos' %}">← Volver a turnos</a>
+        <a class="boton boton--primario turno-detalle-resumen__exportar" href="{% url 'SCT:docente_exportar' turno.pk %}">Exportar listado (CSV)</a>
+    </div>
+</div>
+
 {% include 'docentes/_tabla_alumnos.html' with filas=regulares %}
 
 <h2>Estudiantes externos por SCT ({{ externos|length }})</h2>

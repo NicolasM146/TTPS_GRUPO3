@@ -198,9 +198,25 @@ class DetalleMateriaTests(TestCase):
         r = self.client.get(url)
         self.assertEqual(r.status_code, 200)
         self.assertContains(r, "Cursada 2026")
-        self.assertNotContains(r, "Nueva cursada")
+        self.assertContains(r, "Nueva cursada")
+        self.assertContains(r, "Editar cursada")
+        self.assertContains(r, "Nueva comisión")
+        self.assertContains(r, "Desactivar cursada")
         self.client.force_login(self.admin)
         self.assertContains(self.client.get(url), "Nueva cursada")
+
+    def test_cursadas_desactivadas_aparecen_al_final(self):
+        cursada_desactivada = Cursada.objects.create(
+            catedra=self.cat, periodo="2027", desactivada_en=timezone.now(),
+        )
+        self.client.force_login(self.doc)
+
+        respuesta = self.client.get(reverse("SCT:materia_detalle", args=[self.cat.pk]))
+
+        html = respuesta.content.decode()
+        activa_pos = html.index(f'id="cursada-{self.cursada.pk}"')
+        desactivada_pos = html.index(f'id="cursada-{cursada_desactivada.pk}"')
+        self.assertLess(activa_pos, desactivada_pos)
 
     def test_rf91_registrar_actividad_y_turno_con_auditoria(self):
         from SCT.models import Actividad, Turno
@@ -247,17 +263,57 @@ class DetalleMateriaTests(TestCase):
         self.assertEqual(actividad.estado, "cancelado")
         self.assertTrue(EventoAuditoria.objects.filter(operacion="RF09.2", entidad_id=actividad.pk).exists())
 
-    def test_docente_no_gestiona_cursadas_ni_comisiones(self):
+    def test_docente_gestiona_cursadas_y_comisiones_de_su_catedra(self):
         self.client.force_login(self.doc)
-        for recurso in ("cursadas", "comisiones"):
-            r = self.client.get(reverse("SCT:materia_recurso_nuevo", args=[self.cat.pk, recurso]))
-            self.assertEqual(r.status_code, 302)
-        self.client.force_login(self.admin)
-        r = self.client.post(reverse("SCT:materia_recurso_nuevo", args=[self.cat.pk, "comisiones"]), {
-            "cursada": self.cursada.pk, "numero": 2,
+        nueva_cursada_url = reverse("SCT:materia_recurso_nuevo", args=[self.cat.pk, "cursadas"])
+        self.assertEqual(self.client.get(nueva_cursada_url).status_code, 200)
+        r_cursada = self.client.post(nueva_cursada_url, {"periodo": "2027"})
+        nueva = Cursada.objects.get(catedra=self.cat, periodo="2027")
+        self.assertRedirects(
+            r_cursada,
+            reverse("SCT:materia_detalle", args=[self.cat.pk]) + f"#cursada-{nueva.pk}",
+            fetch_redirect_response=False,
+        )
+        editar_cursada_url = reverse(
+            "SCT:materia_recurso_editar", args=[self.cat.pk, "cursadas", nueva.pk],
+        )
+        self.assertEqual(self.client.get(editar_cursada_url).status_code, 200)
+        r_editar_cursada = self.client.post(
+            editar_cursada_url, {"periodo": "2027-2", "fecha_cierre": ""},
+        )
+        self.assertRedirects(
+            r_editar_cursada,
+            reverse("SCT:materia_detalle", args=[self.cat.pk]) + f"#cursada-{nueva.pk}",
+            fetch_redirect_response=False,
+        )
+        nueva.refresh_from_db()
+        self.assertEqual(nueva.periodo, "2027-2")
+
+        comisiones_url = reverse("SCT:materia_recurso_nuevo", args=[self.cat.pk, "comisiones"])
+        r_comision = self.client.post(comisiones_url + f"?cursada={nueva.pk}", {
+            "cursada": nueva.pk, "numero": 2,
         })
-        self.assertRedirects(r, reverse("SCT:materia_detalle", args=[self.cat.pk]) + f"#cursada-{self.cursada.pk}", fetch_redirect_response=False)
-        self.assertTrue(Comision.objects.filter(cursada=self.cursada, numero=2).exists())
+        self.assertRedirects(
+            r_comision,
+            reverse("SCT:materia_detalle", args=[self.cat.pk]) + f"#cursada-{nueva.pk}",
+            fetch_redirect_response=False,
+        )
+        creada = Comision.objects.get(cursada=nueva, numero=2)
+
+        url_editar = reverse("SCT:materia_recurso_editar", args=[self.cat.pk, "comisiones", creada.pk])
+        r_editar = self.client.post(url_editar, {"cursada": nueva.pk, "numero": 3})
+        self.assertRedirects(
+            r_editar,
+            reverse("SCT:materia_detalle", args=[self.cat.pk]) + f"#cursada-{nueva.pk}",
+            fetch_redirect_response=False,
+        )
+        creada.refresh_from_db()
+        self.assertEqual(creada.numero, 3)
+
+        otro_docente_url = reverse("SCT:materia_recurso_nuevo", args=[self.cat_ajena.pk, "cursadas"])
+        self.client.force_login(self.otro_doc)
+        self.assertEqual(self.client.get(otro_docente_url).status_code, 200)
+        self.assertEqual(self.client.get(nueva_cursada_url).status_code, 404)
 
     def test_comision_rechaza_numero_no_positivo(self):
         self.client.force_login(self.admin)
@@ -431,8 +487,12 @@ class DesactivarCursadaTests(TestCase):
         self.client.force_login(self.doc)
         r_doc = self.client.get(detalle)
         self.assertContains(r_doc, "Nueva unidad")
-        self.assertNotContains(r_doc, "Desactivar cursada")
-        self.assertEqual(self.client.post(desactivar).status_code, 302)
+        self.assertContains(r_doc, "Desactivar cursada")
+        r_confirmacion = self.client.post(desactivar)
+        self.assertEqual(r_confirmacion.status_code, 200)
+        self.assertContains(r_confirmacion, "Segunda confirmación")
+        self.cursada_vigente.refresh_from_db()
+        self.assertIsNone(self.cursada_vigente.desactivada_en)
 
         self.client.force_login(self.admin)
         r_adm = self.client.get(detalle)
@@ -440,6 +500,23 @@ class DesactivarCursadaTests(TestCase):
         self.assertIn("Nueva unidad", html)
         self.assertIn("Desactivar cursada", html)
         self.assertLess(html.index("Nueva unidad"), html.index("Desactivar cursada"))
+
+    def test_docente_puede_desactivar_cursada_de_su_catedra(self):
+        detalle = reverse("SCT:materia_detalle", args=[self.cat.pk])
+        desactivar = reverse("SCT:materia_cursada_desactivar", args=[self.cat.pk, self.cursada_vigente.pk])
+        self.client.force_login(self.doc)
+
+        respuesta = self.client.post(desactivar, {"confirmacion_anticipada": "1"})
+
+        self.assertRedirects(
+            respuesta, f"{detalle}#cursada-{self.cursada_vigente.pk}", fetch_redirect_response=False,
+        )
+        self.cursada_vigente.refresh_from_db()
+        self.assertIsNotNone(self.cursada_vigente.desactivada_en)
+        self.assertTrue(EventoAuditoria.objects.filter(
+            operacion="desactivar_cursada", actor=self.doc,
+            entidad="cursada", entidad_id=self.cursada_vigente.pk,
+        ).exists())
 
     def test_desactivar_antes_de_fecha_cierre_requiere_doble_confirmacion(self):
         self.client.force_login(self.admin)

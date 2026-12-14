@@ -40,9 +40,7 @@
 <section class="materia-cronograma" aria-labelledby="cronograma-materia">
     <div class="materia-seccion__cabecera">
         <h2 id="cronograma-materia">Cronograma</h2>
-        {% if es_admin %}
-            <a class="boton boton--primario" href="{% url 'SCT:materia_recurso_nuevo' catedra.pk 'cursadas' %}">Nueva cursada</a>
-        {% endif %}
+        <a class="boton boton--primario" href="{% url 'SCT:materia_recurso_nuevo' catedra.pk 'cursadas' %}">Nueva cursada</a>
     </div>
 
     {% for cursada in estructura %}
@@ -60,13 +58,10 @@
                 </div>
                 {% if not cursada.obj.desactivada_en %}
                     <div class="cursada__acciones">
-                        {% if es_admin %}
-                            <a class="boton boton--secundario" href="{% url 'SCT:materia_recurso_editar' catedra.pk 'cursadas' cursada.obj.pk %}">Editar cursada</a>
-                            <a class="boton boton--secundario" href="{% url 'SCT:materia_recurso_nuevo' catedra.pk 'comisiones' %}?cursada={{ cursada.obj.pk }}">Nueva comisión</a>
-                        {% endif %}
+                        <a class="boton boton--secundario" href="{% url 'SCT:materia_recurso_editar' catedra.pk 'cursadas' cursada.obj.pk %}">Editar cursada</a>
+                        <a class="boton boton--secundario" href="{% url 'SCT:materia_recurso_nuevo' catedra.pk 'comisiones' %}?cursada={{ cursada.obj.pk }}">Nueva comisión</a>
                         <a class="boton boton--secundario" href="{% url 'SCT:materia_recurso_nuevo' catedra.pk 'unidades' %}?cursada={{ cursada.obj.pk }}">Nueva unidad</a>
-                        {% if es_admin %}
-                            <form class="cursada__desactivar-form"
+                        <form class="cursada__desactivar-form"
                                   method="post"
                                   action="{% url 'SCT:materia_cursada_desactivar' catedra.pk cursada.obj.pk %}"
                                   data-confirmacion-titulo="{% if cursada.cierre_pasado %}¿Desactivar cursada finalizada?{% else %}La cursada aún no termina{% endif %}"
@@ -82,8 +77,7 @@
                                 {% else %}
                                     <button class="boton boton--peligro" type="submit">Desactivar cursada</button>
                                 {% endif %}
-                            </form>
-                        {% endif %}
+                        </form>
                     </div>
                 {% endif %}
             </div>
@@ -96,9 +90,7 @@
                             <li class="comision-chip">
                                 <span class="comision-chip__numero">Comisión {{ c.obj.numero }}</span>
                                 <span class="comision-chip__alumnos">{{ c.alumnos }} alumno{{ c.alumnos|pluralize }}</span>
-                                {% if es_admin %}
-                                    <a class="comision-chip__editar" href="{% url 'SCT:materia_recurso_editar' catedra.pk 'comisiones' c.obj.pk %}">Editar</a>
-                                {% endif %}
+                                <a class="comision-chip__editar" href="{% url 'SCT:materia_recurso_editar' catedra.pk 'comisiones' c.obj.pk %}">Editar</a>
                             </li>
                         {% endfor %}
                     </ul>
@@ -169,7 +161,7 @@
             </div>
         </article>
     {% empty %}
-        <p class="estado-vacio">Esta cátedra todavía no tiene cursadas.{% if not es_admin %} Pedile a administración que cree la cursada y sus comisiones.{% endif %}</p>
+        <p class="estado-vacio">Esta cátedra todavía no tiene cursadas. Podés crear una nueva desde esta pantalla.</p>
     {% endfor %}
     {% include 'usuarios/paginacion.html' %}
 </section>

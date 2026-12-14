@@ -55,6 +55,7 @@ def alertas_cupo(config=None, ahora=None):
         Turno.objects.filter(
             inicio__gte=ahora, inicio__lte=hasta, estado='habilitado',
             actividad__estado='habilitado',
+            actividad__unidad__cursada__desactivada_en__isnull=True,
         )
         .select_related('actividad__tipo', 'actividad__unidad__cursada__catedra')
         .prefetch_related('comisiones')

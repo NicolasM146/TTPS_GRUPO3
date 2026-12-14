@@ -6,6 +6,12 @@
 <section class="formulario-gestion">
     <h1>{{ titulo }}</h1>
     {% if subtitulo %}<p>{{ subtitulo }}</p>{% endif %}
+    {% if url_tipo_actividad %}
+        <p class="formulario-ayuda-accion">
+            ¿No encontrás el tipo que necesitás?
+            <a href="{{ url_tipo_actividad }}">Crear tipo de actividad</a>
+        </p>
+    {% endif %}
     <form method="post">
         {% csrf_token %}
         {% if volver_turnos %}

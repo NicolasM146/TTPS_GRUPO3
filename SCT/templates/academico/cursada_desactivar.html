@@ -1,0 +1,58 @@
+{% extends 'usuarios/base.html' %}
+
+{% block title %}Desactivar cursada · SCT{% endblock %}
+
+{% block gestion %}
+<section class="formulario-gestion formulario-gestion--confirmacion">
+    <h1>Desactivar cursada</h1>
+    <p><strong>Cursada {{ cursada.periodo }}</strong> · {{ catedra.nombre }}</p>
+    {% if error %}
+        <p role="alert" class="errorlist">{{ error }}</p>
+    {% endif %}
+    {% if cursada.desactivada_en %}
+        <p>Esta cursada ya está desactivada y no aparece en los listados operativos.</p>
+        <div class="formulario-acciones">
+            <a class="boton boton--primario" href="{{ url_volver }}">Volver a la cátedra</a>
+        </div>
+    {% elif cierre_pasado %}
+        <p>
+            La cursada ya superó su fecha de cierre ({{ cursada.fecha_cierre|date:"d/m/Y" }}).
+            Al desactivarla dejará de aparecer en los listados para importar padrón, crear turnos, asignar docentes o inscribir alumnos.
+        </p>
+        <form method="post" data-confirmacion-existente>
+            {% csrf_token %}
+            <div class="formulario-acciones">
+                <a class="boton boton--secundario" href="{{ url_volver }}">Cancelar</a>
+                <button class="boton boton--advertencia" type="submit">Desactivar cursada</button>
+            </div>
+        </form>
+    {% elif necesita_segunda %}
+        <p role="alert" class="errorlist">
+            Segunda confirmación: esta cursada aún no termina{% if cursada.fecha_cierre %} (fecha de cierre: {{ cursada.fecha_cierre|date:"d/m/Y" }}){% endif %}.
+            Si confirmás nuevamente, se desactivará de forma inmediata.
+        </p>
+        <form method="post" data-confirmacion-existente>
+            {% csrf_token %}
+            <input type="hidden" name="confirmacion_anticipada" value="1">
+            <div class="formulario-acciones">
+                <a class="boton boton--secundario" href="{{ url_volver }}">Cancelar</a>
+                <button class="boton boton--peligro-solid" type="submit">Confirmar desactivación anticipada</button>
+            </div>
+        </form>
+    {% else %}
+        <p>
+            Atención: la cursada aún no termina{% if cursada.fecha_cierre %} (fecha de cierre: {{ cursada.fecha_cierre|date:"d/m/Y" }}){% endif %}.
+            Si la desactivás ahora dejará de aparecer en los listados para importar padrón, crear turnos, asignar docentes o inscribir alumnos.
+            Por seguridad, te pediremos una segunda confirmación en el siguiente paso.
+        </p>
+        <form method="post" data-confirmacion-existente>
+            {% csrf_token %}
+            <input type="hidden" name="confirmacion_anticipada" value="0">
+            <div class="formulario-acciones">
+                <a class="boton boton--secundario" href="{{ url_volver }}">Cancelar</a>
+                <button class="boton boton--peligro-solid" type="submit">Continuar con la desactivación</button>
+            </div>
+        </form>
+    {% endif %}
+</section>
+{% endblock %}

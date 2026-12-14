@@ -574,3 +574,14 @@ Las marcadas **Pendiente de confirmar** dependen de otro módulo o de la cátedr
   requiere completar fechas de apertura/cierre al crear unidades nuevas.
 - **Pruebas:** `test_formulario_unidad_ofrece_limites_opcionales_heredables_de_catedra` y
   `test_politica_opcional_de_unidad_sobrescribe_la_de_catedra`.
+
+## D36. Los minutos de anticipación solo limitan la cancelación de un SCT
+- **Problema:** RF02 describe un plazo mínimo de anticipación para solicitar o cancelar, pero la
+  cátedra pidió que ese parámetro se use únicamente para cancelar un SCT propio.
+- **Decisión:** la ventana de solicitud abre con los días de apertura de la unidad y cierra al
+  inicio del turno (o antes si la unidad define `cierre_sct`). El plazo de minutos ya no interviene
+  en la solicitud; solo se aplica al cancelar un SCT (RF13) y en la indicación de la pantalla.
+- **Efecto:** una cátedra puede configurar una anticipación alta sin bloquear nuevas solicitudes.
+  Las etiquetas de cátedra y unidad ahora dicen "para cancelar un SCT".
+- **Pruebas:** `test_la_anticipacion_no_limita_la_solicitud`, `test_fuera_de_plazo`,
+  `test_puede_cancelar_depende_del_plazo`.

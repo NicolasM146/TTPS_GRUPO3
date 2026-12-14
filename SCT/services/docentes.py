@@ -56,6 +56,10 @@ def asignar_docentes(actor, docente_id, comision_ids, unidad_ids, modalidad, tur
         raise ValidationError("Docente, comisión o unidad inexistente.")
     if len(comisiones) != len(comision_ids) or len(unidades) != len(unidad_ids):
         raise ValidationError("Docente, comisión o unidad inexistente.")
+    if any(c.cursada.desactivada_en is not None for c in comisiones) or any(
+        u.cursada.desactivada_en is not None for u in unidades
+    ):
+        raise ValidationError("No se pueden asignar docentes a una cursada desactivada.")
     turno = None
     if turno_id:
         try:

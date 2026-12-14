@@ -18,6 +18,7 @@ ACCIONES = {
     'crear_catedra': 'Alta de cátedra',
     'editar_catedra': 'Edición de cátedra',
     'eliminar_catedra': 'Baja de cátedra',
+    'desactivar_cursada': 'Desactivación de cursada',
     'RF03': 'Activación de cuenta',
     'RF03_solicitud': 'Solicitud de registro de alumno',
     'reenvio_activacion': 'Reenvío de activación',

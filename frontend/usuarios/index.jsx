@@ -83,8 +83,8 @@ function Campo({ campo, onChange, cuenta, archivo, onArchivoChange }) {
     const seleccionada = opciones.find(opcion => opcion.valor === campo.valor);
     control = (
       <details className="selector-multiple selector-importacion">
-        <summary id={campo.id} aria-label="Cátedra" aria-describedby={campo.descripcion || undefined}>
-          {seleccionada ? seleccionada.etiqueta : 'Seleccioná una cátedra'}
+        <summary id={campo.id} aria-label="Cursada" aria-describedby={campo.descripcion || undefined}>
+          {seleccionada ? seleccionada.etiqueta : 'Seleccioná una cursada'}
         </summary>
         <div className="selector-multiple__opciones">
           {opciones.length ? opciones.map(opcion => (

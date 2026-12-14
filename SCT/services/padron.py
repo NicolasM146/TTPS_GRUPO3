@@ -99,6 +99,8 @@ def importar_padron(actor, cursada_id, archivo):
     cursada = Cursada.objects.select_related("catedra").get(pk=cursada_id)
     if not catedras_visibles(actor).filter(pk=cursada.catedra_id).exists():
         raise PermissionDenied
+    if cursada.desactivada_en is not None:
+        raise ValidationError("No se puede importar padrón en una cursada desactivada.")
     filas = leer_csv(archivo)
     resultado = {
         "procesados": 0, "creados": 0, "actualizados": 0, "sin_cambios": 0,

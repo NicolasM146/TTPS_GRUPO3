@@ -145,11 +145,11 @@ class SolicitudTests(BaseCambios):
         self.assertEqual(CambioTransitorio.objects.filter(estado="activo").count(), 1)
         self.assertEqual(self.intentos(), ["sin_cupo"])
 
-    def test_fuera_de_ventana_por_anticipacion(self):
+    def test_la_anticipacion_no_limita_la_solicitud(self):
         Catedra.objects.filter(pk=self.catedra.pk).update(anticipacion_minutos=60 * 24 * 10)
-        with self.assertRaises(ValidationError):
-            self.solicitar()
-        self.assertEqual(self.intentos(), ["fuera_de_ventana"])
+        cambio = self.solicitar()
+        self.assertEqual(cambio.estado, "activo")
+        self.assertEqual(self.intentos(), [])
 
     def test_fuera_de_ventana_porque_todavia_no_abrio(self):
         hoy = timezone.localdate()
@@ -167,7 +167,7 @@ class SolicitudTests(BaseCambios):
             self.solicitar()
 
     def test_politica_sin_configurar(self):
-        Catedra.objects.filter(pk=self.catedra.pk).update(anticipacion_minutos=None)
+        Catedra.objects.filter(pk=self.catedra.pk).update(dias_apertura=None)
         with self.assertRaisesMessage(ValidationError, "política"):
             self.solicitar()
         self.assertEqual(self.intentos(), ["fuera_de_ventana"])

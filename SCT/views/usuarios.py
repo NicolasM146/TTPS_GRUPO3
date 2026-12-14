@@ -20,7 +20,7 @@ from SCT.forms.usuarios import (
     AccesoForm, BajaInscripcionForm, CuentaForm, FiltrosPadronForm, ImportacionForm, MotivoForm,
     PasswordForm, RecuperacionForm, RegistroForm,
 )
-from SCT.models import Inscripcion, MembresiaDocente, PerfilUsuario
+from SCT.models import Comision, Inscripcion, MembresiaDocente, PerfilUsuario
 from SCT.services import autenticacion as auth, padron as pad, usuarios as cuentas
 from SCT.services.academico import perfil
 
@@ -40,7 +40,12 @@ def restringida(admin=False):
 
 
 def destino(user):
-    return "SCT:cronograma" if perfil(user).rol == "alumno" else "SCT:padron"
+    rol = perfil(user).rol
+    if rol == PerfilUsuario.Rol.ALUMNO:
+        return "SCT:cronograma"
+    if rol == PerfilUsuario.Rol.ADMIN:
+        return "SCT:usuarios"
+    return "SCT:docente_turnos"
 
 
 def pantalla_form(request, titulo, formulario, **contexto):
@@ -257,6 +262,10 @@ def cuenta(request, pk=None, crear_alumno=False):
         inicial["comisiones"] = p.inscripcion_set.filter(fecha_baja__isnull=True).values_list("comision_id", flat=True)
         inicial["catedras"] = MembresiaDocente.objects.filter(docente=p).values_list("catedra_id", flat=True)
     form = CuentaForm(request.POST or None, initial=inicial)
+    if p:
+        form.fields["comisiones"].queryset = Comision.objects.filter(
+            Q(cursada__desactivada_en__isnull=True) | Q(pk__in=inicial["comisiones"]),
+        ).select_related("cursada__catedra")
     if not p or p.rol != PerfilUsuario.Rol.ALUMNO:
         form.fields.pop("motivo_baja", None)
     if crear_alumno:

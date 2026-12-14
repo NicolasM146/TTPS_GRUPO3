@@ -23,6 +23,13 @@
         observador.observe(document.body, { childList: true, subtree: true });
     }
 
+    const limpiarPendiente = () => {
+        if (pendiente?.formulario) {
+            delete pendiente.formulario.dataset.confirmacionPaso;
+        }
+        pendiente = null;
+    };
+
     document.addEventListener('submit', (evento) => {
         const formulario = evento.target;
         if (!(formulario instanceof HTMLFormElement) || formulario.method !== 'post') return;
@@ -36,6 +43,7 @@
             || document.body.classList.contains('pagina-acceso')) return;
 
         evento.preventDefault();
+        delete formulario.dataset.confirmacionPaso;
         pendiente = { formulario, submitter: evento.submitter };
         titulo.textContent = formulario.dataset.confirmacionTitulo || '¿Confirmás esta acción?';
         mensaje.textContent = formulario.dataset.confirmacionMensaje
@@ -44,15 +52,34 @@
     });
 
     cancelar.addEventListener('click', () => {
-        pendiente = null;
+        limpiarPendiente();
         dialogo.close();
     });
 
     aceptar.addEventListener('click', () => {
         const envio = pendiente;
-        pendiente = null;
+        if (!envio?.formulario.isConnected) {
+            limpiarPendiente();
+            dialogo.close();
+            return;
+        }
+        if (
+            envio.formulario.dataset.confirmacionDobleMensaje
+            && envio.formulario.dataset.confirmacionPaso !== '2'
+        ) {
+            envio.formulario.dataset.confirmacionPaso = '2';
+            titulo.textContent = envio.formulario.dataset.confirmacionDobleTitulo || '¿Confirmás por segunda vez?';
+            mensaje.textContent = envio.formulario.dataset.confirmacionDobleMensaje;
+            cancelar.focus({ preventScroll: true });
+            return;
+        }
+        limpiarPendiente();
         dialogo.close();
-        if (!envio?.formulario.isConnected || !envio.formulario.reportValidity()) return;
+        if (!envio.formulario.reportValidity()) return;
+        const campoAnticipada = envio.formulario.querySelector('input[name="confirmacion_anticipada"]');
+        if (campoAnticipada) {
+            campoAnticipada.value = '1';
+        }
         envio.formulario.dataset.confirmacionAprobada = 'true';
         if (envio.submitter?.form === envio.formulario) {
             envio.formulario.requestSubmit(envio.submitter);
@@ -62,6 +89,6 @@
     });
 
     dialogo.addEventListener('cancel', () => {
-        pendiente = null;
+        limpiarPendiente();
     });
 })();

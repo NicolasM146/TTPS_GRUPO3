@@ -78,7 +78,7 @@ class AcademicoTests(TestCase):
         self.assertContains(cronograma, 'id="confirmar-transaccion"')
         self.assertContains(cronograma, 'data-confirmacion-titulo="¿Solicitar este cambio de turno?"')
         self.client.force_login(self.admin)
-        self.assertRedirects(self.client.get(reverse("SCT:inicio")), reverse("SCT:padron"))
+        self.assertRedirects(self.client.get(reverse("SCT:inicio")), reverse("SCT:usuarios"))
 
     def test_superusuario_sin_perfil_no_recibe_permisos(self):
         tecnico = get_user_model().objects.create_superuser("root", "root@example.com", "clave-prueba")
@@ -249,7 +249,7 @@ class AcademicoTests(TestCase):
 
         self.assertEqual(
             form.fields["anticipacion_minutos_sct"].label,
-            "Minutos antes de la clase para pedir un SCT (opcional)",
+            "Minutos antes de la clase para cancelar un SCT (opcional)",
         )
         self.assertEqual(
             form.fields["dias_anticipacion_visualizacion"].label,
@@ -274,7 +274,7 @@ class AcademicoTests(TestCase):
             apertura,
             timezone.make_aware(datetime.combine(unidad.fecha_inicio, time.min)) - timedelta(days=14),
         )
-        self.assertEqual(ventana[1], self.turnos[0].inicio - timedelta(minutes=15))
+        self.assertEqual(ventana[1], self.turnos[0].inicio)
 
     def test_politica_de_unidad_vacia_hereda_de_catedra(self):
         unidad = self.actividad.unidad
@@ -287,7 +287,7 @@ class AcademicoTests(TestCase):
             apertura,
             timezone.make_aware(datetime.combine(unidad.fecha_inicio, time.min)) - timedelta(days=7),
         )
-        self.assertEqual(ventana[1], self.turnos[0].inicio - timedelta(minutes=60))
+        self.assertEqual(ventana[1], self.turnos[0].inicio)
 
     def test_detalle_pagina_cursadas_con_las_mas_nuevas_primero(self):
         catedra = self.cursada.catedra

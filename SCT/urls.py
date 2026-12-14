@@ -42,6 +42,7 @@ urlpatterns = [
     path('materias/<int:pk>/<slug:recurso>/nuevo/', academico.materia_recurso, name='materia_recurso_nuevo'),
     path('materias/<int:pk>/<slug:recurso>/<int:obj_pk>/editar/', academico.materia_recurso, name='materia_recurso_editar'),
     path('materias/<int:pk>/actividades/<int:obj_pk>/eliminar/', academico.materia_actividad_eliminar, name='materia_actividad_eliminar'),
+    path('materias/<int:pk>/cursadas/<int:obj_pk>/desactivar/', academico.materia_cursada_desactivar, name='materia_cursada_desactivar'),
     path('materias/<int:pk>/eliminar/', academico.eliminar_materia, name='eliminar_materia'),
     path('demo/ingresar/', acceso_demo.ingresar, name='ingresar_demo'),
     path('demo/salir/', acceso_demo.salir, name='salir_demo'),

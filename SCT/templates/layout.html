@@ -59,11 +59,11 @@
                                 Cambios
                             </a>
                             {% with n=request.resolver_match.url_name %}
-                            <details class="menu-listados{% if n == 'padron' or n == 'baja_inscripcion' or n == 'crear_alumno' or n == 'materias' or n == 'crear_materia' or n == 'editar_materia' or n == 'eliminar_materia' or n == 'materia_detalle' or n == 'materia_recurso_nuevo' or n == 'materia_recurso_editar' or n == 'materia_actividad_eliminar' or n == 'usuarios' or n == 'crear_usuario' or n == 'editar_usuario' or n == 'desactivar_usuario' %} menu-listados--activo{% endif %}">
+                            <details class="menu-listados{% if n == 'padron' or n == 'baja_inscripcion' or n == 'crear_alumno' or n == 'materias' or n == 'crear_materia' or n == 'editar_materia' or n == 'eliminar_materia' or n == 'materia_detalle' or n == 'materia_recurso_nuevo' or n == 'materia_recurso_editar' or n == 'materia_actividad_eliminar' or n == 'materia_cursada_desactivar' or n == 'usuarios' or n == 'crear_usuario' or n == 'editar_usuario' or n == 'desactivar_usuario' %} menu-listados--activo{% endif %}">
                                 <summary class="menu-listados__boton">Listados <span aria-hidden="true">▾</span></summary>
                                 <div class="menu-cuenta__panel menu-listados__panel">
                                     <a class="menu-cuenta__item" href="{% url 'SCT:materias' %}"
-                                       {% if n == 'materias' or n == 'crear_materia' or n == 'editar_materia' or n == 'eliminar_materia' or n == 'materia_detalle' or n == 'materia_recurso_nuevo' or n == 'materia_recurso_editar' or n == 'materia_actividad_eliminar' %}aria-current="page"{% endif %}>
+                                       {% if n == 'materias' or n == 'crear_materia' or n == 'editar_materia' or n == 'eliminar_materia' or n == 'materia_detalle' or n == 'materia_recurso_nuevo' or n == 'materia_recurso_editar' or n == 'materia_actividad_eliminar' or n == 'materia_cursada_desactivar' %}aria-current="page"{% endif %}>
                                         Cátedras
                                     </a>
                                     {% if user.perfilusuario.rol == 'administrador' %}
@@ -128,7 +128,7 @@
                     {% if user.is_authenticated %}
                         <div class="sesion-usuario">
                         <span class="saludo-usuario">
-                            Hola, {% firstof user.first_name user.username %}{% if user.perfilusuario %} ({{ user.perfilusuario.get_rol_display }}){% endif %}
+                            Hola, {% firstof user.first_name user.username %}
                         </span>
                         <details class="sesion-demo menu-cuenta">
                             <summary class="boton boton--inverso menu-cuenta__boton">
@@ -199,5 +199,5 @@
             </button>
         </div>
     </dialog>
-    <script src="{% static 'SCT/js/confirmar-transacciones.js' %}?v=1" defer></script>
+    <script src="{% static 'SCT/js/confirmar-transacciones.js' %}?v=2" defer></script>
 {% endblock %}

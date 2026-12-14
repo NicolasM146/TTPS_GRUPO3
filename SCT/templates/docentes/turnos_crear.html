@@ -3,29 +3,107 @@
 {% block title %}Crear · Turnos y actividades{% endblock %}
 
 {% block gestion %}
-<h1>Crear turnos/actividades/unidades</h1>
-<p>Elegí la cátedra para habilitar las opciones de creación.</p>
+<header class="crear-turno-encabezado">
+    <div>
+        <p class="crear-turno-eyebrow">Turnos y actividades</p>
+        <h1>Crear en el cronograma</h1>
+        <p class="crear-turno-intro">
+            Elegí una cátedra y después el tipo de registro que querés agregar.
+            Cada opción respeta las comisiones, unidades y turnos de esa cátedra.
+        </p>
+    </div>
+    <a class="boton boton--secundario" href="{% url 'SCT:docente_turnos' %}">Volver a turnos</a>
+</header>
 
 {% if catedras_disponibles %}
-    <form class="usuarios-busqueda turnos-crear-selector" method="get">
-        {{ formulario.as_div }}
-        <button class="boton boton--primario" type="submit">Elegir cátedra</button>
-        <a class="boton boton--secundario" href="{% url 'SCT:docente_turnos' %}">Volver a turnos</a>
-    </form>
+    <section class="crear-turno-paso" aria-labelledby="paso-catedra">
+        <span class="crear-turno-paso__numero" aria-hidden="true">1</span>
+        <div class="crear-turno-paso__cuerpo">
+            <h2 id="paso-catedra">Elegí la cátedra</h2>
+            <p>Las opciones de creación se habilitan para la cátedra seleccionada.</p>
+            <form class="turnos-crear-selector" method="get">
+                {{ formulario.as_div }}
+                <button class="boton boton--primario" type="submit">Continuar</button>
+            </form>
+        </div>
+    </section>
 {% else %}
-    <p role="status">Pedile a administración que te asigne una cátedra para gestionar su cronograma.</p>
+    <section class="crear-turno-vacio" role="status">
+        <h2>Sin cátedras asignadas</h2>
+        <p>Pedile a administración que te asigne una cátedra para gestionar su cronograma.</p>
+        <a class="boton boton--secundario" href="{% url 'SCT:docente_turnos' %}">Volver a turnos</a>
+    </section>
 {% endif %}
 
 {% if catedra %}
-    <section class="turnos-opciones-creacion" aria-labelledby="titulo-opciones-creacion">
-        <h2 id="titulo-opciones-creacion">{{ catedra.nombre }}</h2>
-        <a class="boton boton--primario" href="{% url 'SCT:materia_recurso_nuevo' catedra.pk 'actividades' %}?desde=turnos">Crear actividad</a>
-        <a class="boton boton--primario" href="{% url 'SCT:materia_recurso_nuevo' catedra.pk 'turnos' %}?desde=turnos">Crear turno</a>
-        <a class="boton boton--secundario" href="{% url 'SCT:materia_recuperacion_nuevo' catedra.pk %}?desde=turnos">Crear recuperación</a>
-        <a class="boton boton--secundario" href="{% url 'SCT:materia_recurso_nuevo' catedra.pk 'unidades' %}?desde=turnos">Crear unidad</a>
-        {% if es_admin %}
-            <a class="boton boton--secundario" href="{% url 'SCT:docente_tipo_actividad_nuevo' %}?catedra={{ catedra.pk }}">Crear tipo de actividad</a>
-        {% endif %}
+    <section class="crear-turno-paso" aria-labelledby="paso-opciones">
+        <span class="crear-turno-paso__numero" aria-hidden="true">2</span>
+        <div class="crear-turno-paso__cuerpo">
+            <h2 id="paso-opciones">¿Qué querés crear en {{ catedra.nombre }}?</h2>
+            <p>Elegí una tarjeta para abrir el formulario correspondiente.</p>
+
+            <div class="crear-turno-opciones">
+                <a class="crear-turno-opcion" href="{% url 'SCT:materia_recurso_nuevo' catedra.pk 'actividades' %}?desde=turnos">
+                    <span class="crear-turno-opcion__icono" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                            <rect x="3" y="4" width="18" height="17" rx="3"></rect>
+                            <path d="M8 2v4M16 2v4M3 10h18M8 14h3M8 17h6"></path>
+                        </svg>
+                    </span>
+                    <h3>Actividad</h3>
+                    <p>Agrupa los turnos de una unidad y un tipo de actividad.</p>
+                    <span class="crear-turno-opcion__accion">Crear actividad</span>
+                </a>
+
+                <a class="crear-turno-opcion" href="{% url 'SCT:materia_recurso_nuevo' catedra.pk 'turnos' %}?desde=turnos">
+                    <span class="crear-turno-opcion__icono" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                            <circle cx="12" cy="12" r="9"></circle>
+                            <path d="M12 7v5l3.5 2"></path>
+                        </svg>
+                    </span>
+                    <h3>Turno</h3>
+                    <p>Define fecha, horario, aula, cupo y comisiones de una actividad.</p>
+                    <span class="crear-turno-opcion__accion">Crear turno</span>
+                </a>
+
+                <a class="crear-turno-opcion" href="{% url 'SCT:materia_recuperacion_nuevo' catedra.pk %}?desde=turnos">
+                    <span class="crear-turno-opcion__icono" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M4 4v6h6"></path>
+                            <path d="M4.5 15a8 8 0 1 0 1.7-8.4L4 10"></path>
+                        </svg>
+                    </span>
+                    <h3>Recuperación</h3>
+                    <p>Turno especial restringido a las comisiones afectadas.</p>
+                    <span class="crear-turno-opcion__accion">Crear recuperación</span>
+                </a>
+
+                <a class="crear-turno-opcion" href="{% url 'SCT:materia_recurso_nuevo' catedra.pk 'unidades' %}?desde=turnos">
+                    <span class="crear-turno-opcion__icono" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M12 3 3 8l9 5 9-5-9-5Z"></path>
+                            <path d="m3 13 9 5 9-5M3 18l9 5 9-5"></path>
+                        </svg>
+                    </span>
+                    <h3>Unidad</h3>
+                    <p>Abre un período del cronograma con sus fechas y ventana SCT.</p>
+                    <span class="crear-turno-opcion__accion">Crear unidad</span>
+                </a>
+
+                <a class="crear-turno-opcion" href="{% url 'SCT:docente_tipo_actividad_nuevo' %}?catedra={{ catedra.pk }}">
+                        <span class="crear-turno-opcion__icono" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8Z"></path>
+                                <circle cx="7.5" cy="7.5" r="1.2"></circle>
+                            </svg>
+                        </span>
+                        <h3>Tipo de actividad</h3>
+                        <p>Crea una categoría reutilizable como TP, TdD1 o TdD2.</p>
+                        <span class="crear-turno-opcion__accion">Crear tipo de actividad</span>
+                </a>
+            </div>
+        </div>
     </section>
 {% endif %}
 {% endblock %}

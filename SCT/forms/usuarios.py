@@ -44,7 +44,7 @@ class CuentaForm(forms.Form):
     legajo = forms.RegexField(regex=r"\A[0-9]+/[0-9]+\Z", max_length=30, required=False,
                               error_messages={"invalid": "Ingresá el legajo con el formato 25853/6."})
     catedras = forms.ModelMultipleChoiceField(label="Cátedras del docente", queryset=Catedra.objects.all(), required=False)
-    comisiones = forms.ModelMultipleChoiceField(label="Comisiones del estudiante (una por cátedra)", queryset=Comision.objects.select_related("cursada__catedra"), required=False,
+    comisiones = forms.ModelMultipleChoiceField(label="Comisiones del estudiante (una por cátedra)", queryset=Comision.objects.filter(cursada__desactivada_en__isnull=True).select_related("cursada__catedra"), required=False,
                                                help_text="Desmarcá las comisiones de las cátedras que ya no correspondan. Las bajas conservan el historial.")
     motivo_baja = forms.CharField(
         label="Motivo de las bajas", required=False, max_length=1000,
@@ -64,14 +64,17 @@ class CuentaForm(forms.Form):
 
 
 class ImportacionForm(forms.Form):
-    cursada = forms.ModelChoiceField(label="Cátedra", queryset=Cursada.objects.none(), empty_label="Seleccioná una cátedra")
+    cursada = forms.ModelChoiceField(label="Cursada", queryset=Cursada.objects.none(), empty_label="Seleccioná una cursada")
     archivo = forms.FileField(label="Padrón CSV", widget=forms.ClearableFileInput(attrs={"accept": ".csv"}),
                               help_text="UTF-8, separado por coma o punto y coma. Columnas: legajo, apellido, nombre, correo/email, comision. DNI opcional. Las comisiones que no existan se crean automáticamente con el número indicado.")
 
     def __init__(self, *args, actor, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields["cursada"].queryset = (
-            Cursada.objects.filter(catedra__in=catedras_visibles(actor))
+            Cursada.objects.filter(
+                catedra__in=catedras_visibles(actor),
+                desactivada_en__isnull=True,
+            )
             .select_related("catedra")
             .order_by("-periodo", "-pk")
         )

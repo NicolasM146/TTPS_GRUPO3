@@ -2,6 +2,7 @@ from django.core.exceptions import ValidationError
 from django.core.validators import MinValueValidator
 from django.db import models
 from django.db.models.functions import Lower
+from django.utils import timezone
 
 from .usuarios import PerfilUsuario
 
@@ -28,6 +29,18 @@ class Cursada(models.Model):
 
     catedra = models.ForeignKey(Catedra, on_delete=models.PROTECT)
     periodo = models.CharField(max_length=30)
+    fecha_cierre = models.DateField(null=True, blank=True)
+    desactivada_en = models.DateTimeField(null=True, blank=True)
+
+    @property
+    def esta_activa(self):
+        return self.desactivada_en is None
+
+    def cierre_pasado(self, hoy=None):
+        """Indica si la fecha de cierre configurada ya quedó atrás."""
+        if self.fecha_cierre is None:
+            return False
+        return (hoy or timezone.localdate()) > self.fecha_cierre
 
     class Meta:
         constraints = [

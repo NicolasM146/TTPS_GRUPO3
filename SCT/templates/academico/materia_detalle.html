@@ -1,4 +1,5 @@
 {% extends 'usuarios/base.html' %}
+{% load static %}
 
 {% block title %}{{ catedra.nombre }} · SCT{% endblock %}
 
@@ -23,7 +24,7 @@
         </div>
         <div class="indicador">
             <span class="indicador__valor">{{ catedra.anticipacion_minutos|default:"—" }}</span>
-            <span class="indicador__etiqueta">Minutos antes de la clase para pedir un SCT</span>
+            <span class="indicador__etiqueta">Minutos antes de la clase para cancelar un SCT</span>
         </div>
         <div class="indicador">
             <span class="indicador__valor">{{ catedra.dias_apertura|default:"—" }}</span>
@@ -45,20 +46,50 @@
     </div>
 
     {% for cursada in estructura %}
-        <article class="cursada" id="cursada-{{ cursada.obj.pk }}">
+        <article class="cursada{% if cursada.obj.desactivada_en %} cursada--desactivada{% endif %}" id="cursada-{{ cursada.obj.pk }}">
             <div class="cursada__cabecera">
-                <h3>Cursada {{ cursada.obj.periodo }}</h3>
-                <div class="cursada__acciones">
-                    {% if es_admin %}
-                        <a class="boton boton--secundario" href="{% url 'SCT:materia_recurso_editar' catedra.pk 'cursadas' cursada.obj.pk %}">Editar cursada</a>
-                        <a class="boton boton--secundario" href="{% url 'SCT:materia_recurso_nuevo' catedra.pk 'comisiones' %}?cursada={{ cursada.obj.pk }}">Nueva comisión</a>
+                <div class="cursada__titulo">
+                    <h3>Cursada {{ cursada.obj.periodo }}</h3>
+                    {% if cursada.obj.desactivada_en %}
+                        <span class="nivel nivel--neutro">Desactivada</span>
+                    {% elif cursada.cierre_pasado %}
+                        <span class="nivel nivel--advertencia">Cierre: {{ cursada.obj.fecha_cierre|date:"d/m/Y" }} · Finalizada</span>
+                    {% elif cursada.obj.fecha_cierre %}
+                        <span class="cursada__cierre">Cierre: {{ cursada.obj.fecha_cierre|date:"d/m/Y" }}</span>
                     {% endif %}
-                    <a class="boton boton--secundario" href="{% url 'SCT:materia_recurso_nuevo' catedra.pk 'unidades' %}?cursada={{ cursada.obj.pk }}">Nueva unidad</a>
                 </div>
+                {% if not cursada.obj.desactivada_en %}
+                    <div class="cursada__acciones">
+                        {% if es_admin %}
+                            <a class="boton boton--secundario" href="{% url 'SCT:materia_recurso_editar' catedra.pk 'cursadas' cursada.obj.pk %}">Editar cursada</a>
+                            <a class="boton boton--secundario" href="{% url 'SCT:materia_recurso_nuevo' catedra.pk 'comisiones' %}?cursada={{ cursada.obj.pk }}">Nueva comisión</a>
+                        {% endif %}
+                        <a class="boton boton--secundario" href="{% url 'SCT:materia_recurso_nuevo' catedra.pk 'unidades' %}?cursada={{ cursada.obj.pk }}">Nueva unidad</a>
+                        {% if es_admin %}
+                            <form class="cursada__desactivar-form"
+                                  method="post"
+                                  action="{% url 'SCT:materia_cursada_desactivar' catedra.pk cursada.obj.pk %}"
+                                  data-confirmacion-titulo="{% if cursada.cierre_pasado %}¿Desactivar cursada finalizada?{% else %}La cursada aún no termina{% endif %}"
+                                  data-confirmacion-mensaje="{% if cursada.cierre_pasado %}La cursada «{{ cursada.obj.periodo }}» ya pasó su fecha de cierre ({{ cursada.obj.fecha_cierre|date:'d/m/Y' }}). Al desactivarla dejará de aparecer en los listados para importar padrón, crear turnos o inscribir alumnos.{% else %}La cursada «{{ cursada.obj.periodo }}» aún no termina{% if cursada.obj.fecha_cierre %} (fecha de cierre: {{ cursada.obj.fecha_cierre|date:'d/m/Y' }}){% endif %}. Si la desactivás ahora dejará de aparecer en los listados para importar padrón, crear turnos, asignar docentes o inscribir alumnos. ¿Querés continuar?{% endif %}"
+                                  {% if not cursada.cierre_pasado %}
+                                      data-confirmacion-doble-titulo="Confirmar desactivación anticipada"
+                                      data-confirmacion-doble-mensaje="Segunda confirmación: la cursada «{{ cursada.obj.periodo }}» todavía no terminó. ¿Confirmás definitivamente que querés desactivarla?"
+                                  {% endif %}>
+                                {% csrf_token %}
+                                <input type="hidden" name="confirmacion_anticipada" value="0">
+                                {% if cursada.cierre_pasado %}
+                                    <button class="boton boton--advertencia" type="submit">La cursada ya terminó · Desactivar cursada</button>
+                                {% else %}
+                                    <button class="boton boton--peligro" type="submit">Desactivar cursada</button>
+                                {% endif %}
+                            </form>
+                        {% endif %}
+                    </div>
+                {% endif %}
             </div>
 
-            <div class="cursada__comisiones">
-                <h4>Comisiones</h4>
+            <details class="cursada__comisiones">
+                <summary><h4>Comisiones ({{ cursada.comisiones|length }})</h4></summary>
                 {% if cursada.comisiones %}
                     <ul class="lista-comisiones">
                         {% for c in cursada.comisiones %}
@@ -74,7 +105,7 @@
                 {% else %}
                     <p class="estado-vacio">Sin comisiones.</p>
                 {% endif %}
-            </div>
+            </details>
 
             <div class="cursada__unidades">
                 <h4>Unidades y actividades</h4>
@@ -102,28 +133,31 @@
                                     </div>
                                 </div>
 
-                                <ul class="lista-turnos-materia">
-                                    {% for t in a.turnos_habituales %}
-                                        <li class="turno-fila">
-                                            <span class="turno-fila__horario">{{ t.obj.inicio|date:"d/m/Y H:i" }}–{{ t.obj.fin|date:"H:i" }}</span>
-                                            <span class="turno-fila__detalle">{{ t.obj.aula }} · Cupo {{ t.obj.capacidad }} · Com. {{ t.comisiones|join:", " }}</span>
-                                            <span class="nivel {% if t.obj.estado == 'habilitado' %}nivel--ok{% elif t.obj.estado == 'suspendido' %}nivel--advertencia{% else %}nivel--critica{% endif %}">{{ t.obj.get_estado_display }}</span>
-                                            <a class="turno-fila__editar" href="{% url 'SCT:materia_recurso_editar' catedra.pk 'turnos' t.obj.pk %}">Editar turno</a>
-                                        </li>
-                                    {% endfor %}
-                                    {% for t in a.turnos_recuperacion %}
-                                        <li class="turno-fila turno-fila--recuperacion">
-                                            <span class="nivel nivel--advertencia">Recuperación</span>
-                                            <span class="turno-fila__horario">{{ t.obj.inicio|date:"d/m/Y H:i" }}–{{ t.obj.fin|date:"H:i" }}</span>
-                                            <span class="turno-fila__detalle">{{ t.obj.aula }} · Cupo {{ t.obj.capacidad }} · Comisiones habilitadas: {{ t.comisiones|join:", " }}</span>
-                                            <span class="nivel {% if t.obj.estado == 'habilitado' %}nivel--ok{% elif t.obj.estado == 'suspendido' %}nivel--advertencia{% else %}nivel--critica{% endif %}">{{ t.obj.get_estado_display }}</span>
-                                            <a class="turno-fila__editar" href="{% url 'SCT:materia_recurso_editar' catedra.pk 'turnos' t.obj.pk %}">Editar</a>
-                                        </li>
-                                    {% endfor %}
-                                    {% if not a.turnos_habituales and not a.turnos_recuperacion %}
-                                        <li class="estado-vacio">Sin turnos cargados.</li>
-                                    {% endif %}
-                                </ul>
+                                <details class="actividad__turnos">
+                                    <summary class="actividad__turnos-resumen">Ver turnos ({{ a.turnos|length }})</summary>
+                                    <ul class="lista-turnos-materia">
+                                        {% for t in a.turnos_habituales %}
+                                            <li class="turno-fila">
+                                                <span class="turno-fila__horario">{{ t.obj.inicio|date:"d/m/Y H:i" }}–{{ t.obj.fin|date:"H:i" }}</span>
+                                                <span class="turno-fila__detalle">{{ t.obj.aula }} · Cupo {{ t.obj.capacidad }} · Com. {{ t.comisiones|join:", " }}</span>
+                                                <span class="nivel {% if t.obj.estado == 'habilitado' %}nivel--ok{% elif t.obj.estado == 'suspendido' %}nivel--advertencia{% else %}nivel--critica{% endif %}">{{ t.obj.get_estado_display }}</span>
+                                                <a class="turno-fila__editar" href="{% url 'SCT:materia_recurso_editar' catedra.pk 'turnos' t.obj.pk %}">Editar turno</a>
+                                            </li>
+                                        {% endfor %}
+                                        {% for t in a.turnos_recuperacion %}
+                                            <li class="turno-fila turno-fila--recuperacion">
+                                                <span class="nivel nivel--advertencia">Recuperación</span>
+                                                <span class="turno-fila__horario">{{ t.obj.inicio|date:"d/m/Y H:i" }}–{{ t.obj.fin|date:"H:i" }}</span>
+                                                <span class="turno-fila__detalle">{{ t.obj.aula }} · Cupo {{ t.obj.capacidad }} · Comisiones habilitadas: {{ t.comisiones|join:", " }}</span>
+                                                <span class="nivel {% if t.obj.estado == 'habilitado' %}nivel--ok{% elif t.obj.estado == 'suspendido' %}nivel--advertencia{% else %}nivel--critica{% endif %}">{{ t.obj.get_estado_display }}</span>
+                                                <a class="turno-fila__editar" href="{% url 'SCT:materia_recurso_editar' catedra.pk 'turnos' t.obj.pk %}">Editar</a>
+                                            </li>
+                                        {% endfor %}
+                                        {% if not a.turnos_habituales and not a.turnos_recuperacion %}
+                                            <li class="estado-vacio">Sin turnos cargados.</li>
+                                        {% endif %}
+                                    </ul>
+                                </details>
                             </div>
                         {% empty %}
                             <p class="estado-vacio">Sin actividades en esta unidad.</p>
@@ -139,4 +173,9 @@
     {% endfor %}
     {% include 'usuarios/paginacion.html' %}
 </section>
+{% endblock %}
+
+{% block extra_js %}
+    {{ block.super }}
+    <script defer src="{% static 'SCT/js/desplegables-ancla.js' %}?v=1"></script>
 {% endblock %}

@@ -47,7 +47,7 @@ def exigir_gestion(user, recurso):
     p = perfil(user)
     if p.rol not in (PerfilUsuario.Rol.ADMIN, PerfilUsuario.Rol.DOCENTE):
         raise PermissionDenied
-    if recurso in ("cursadas", "comisiones", "tipos") and p.rol != PerfilUsuario.Rol.ADMIN:
+    if recurso in ("cursadas", "comisiones") and p.rol != PerfilUsuario.Rol.ADMIN:
         raise PermissionDenied("Esta configuración corresponde a administración.")
 
 
@@ -58,8 +58,19 @@ def catedras_visibles(user):
     if p.rol == PerfilUsuario.Rol.DOCENTE:
         return Catedra.objects.filter(membresiadocente__docente=p).distinct()
     return Catedra.objects.filter(
-        cursada__inscripcion__alumno=p, cursada__inscripcion__fecha_baja__isnull=True,
+        cursada__inscripcion__alumno=p,
+        cursada__inscripcion__fecha_baja__isnull=True,
+        cursada__desactivada_en__isnull=True,
     ).distinct()
+
+
+FILTROS_CURSADA_ACTIVA = {
+    Cursada: {"desactivada_en__isnull": True},
+    Comision: {"cursada__desactivada_en__isnull": True},
+    Unidad: {"cursada__desactivada_en__isnull": True},
+    Actividad: {"unidad__cursada__desactivada_en__isnull": True},
+    Turno: {"actividad__unidad__cursada__desactivada_en__isnull": True},
+}
 
 
 def alcance(user, modelo):
@@ -72,6 +83,25 @@ def alcance(user, modelo):
     if modelo == TipoActividad:
         return modelo.objects.all()
     return modelo.objects.filter(**{rutas[modelo] + "__in": ids})
+
+
+def alcance_activo(user, modelo):
+    """Registros en el alcance del usuario cuya cursada sigue activa."""
+    qs = alcance(user, modelo)
+    filtro = FILTROS_CURSADA_ACTIVA.get(modelo)
+    return qs.filter(**filtro) if filtro else qs
+
+
+def cursada_de(obj):
+    if isinstance(obj, Cursada):
+        return obj
+    if isinstance(obj, (Comision, Unidad)):
+        return obj.cursada
+    if isinstance(obj, Actividad):
+        return obj.unidad.cursada
+    if isinstance(obj, Turno):
+        return obj.actividad.unidad.cursada
+    return None
 
 
 def catedra_de(obj):
@@ -187,6 +217,11 @@ def guardar(user, recurso, form):
         or (catedra and not catedras_visibles(user).filter(pk=catedra.pk).exists())
     ):
         raise PermissionDenied
+    cursada = cursada_de(obj)
+    if nuevo and not isinstance(obj, Cursada) and cursada and cursada.desactivada_en is not None:
+        raise ValidationError("No se pueden crear registros en una cursada desactivada.")
+    if not nuevo and isinstance(obj, Cursada) and anterior.desactivada_en is not None:
+        raise ValidationError("No se puede modificar una cursada desactivada.")
     antes = instantanea(anterior) if anterior else None
     obj.full_clean(exclude=["comisiones"] if isinstance(obj, Turno) else None)
     obj.save()
@@ -251,7 +286,9 @@ def inscripciones_alumno(user):
     p = perfil(user)
     if p.rol != PerfilUsuario.Rol.ALUMNO:
         raise PermissionDenied
-    return Inscripcion.objects.filter(alumno=p, fecha_baja__isnull=True)
+    return Inscripcion.objects.filter(
+        alumno=p, fecha_baja__isnull=True, cursada__desactivada_en__isnull=True,
+    )
 
 
 def inscripciones_demo():
@@ -356,18 +393,14 @@ def cronograma_inscripciones(inscripciones, cursada_id=None):
             estado = "Turno pasado" if turno.fin <= ahora else "Turno en curso"
         else:
             apertura = apertura_unidad(catedra, unidad)
-            anticipacion = minutos_anticipacion_sct(catedra, unidad)
-            cierre = turno.inicio - timedelta(minutes=anticipacion or 0)
+            cierre = turno.inicio
             if unidad.cierre_sct:
                 cierre = min(cierre, unidad.cierre_sct)
             _, disponibles = cupos(turno)
             existente = CambioTransitorio.objects.filter(
                 inscripcion=inscripcion, actividad=turno.actividad, estado="activo",
             ).exists()
-            configurado = (
-                anticipacion is not None and apertura is not None
-                and catedra.limite_sct_por_defecto is not None
-            )
+            configurado = apertura is not None and catedra.limite_sct_por_defecto is not None
             habilitado = configurado and apertura <= ahora < cierre and disponibles > 0 and not habitual and not existente
             estado = (
                 "Turno habitual" if habitual else
@@ -430,3 +463,17 @@ def eliminar_catedra(user, catedra):
         entidad_id=catedra_id,
         antes=antes,
     )
+
+
+@transaction.atomic
+def desactivar_cursada(user, pk):
+    """Desactiva una cursada para que deje de ofrecerse en listados operativos."""
+    exigir_gestion(user, "cursadas")
+    cursada = alcance(user, Cursada).select_for_update().get(pk=pk)
+    if cursada.desactivada_en is not None:
+        raise ValidationError("La cursada ya está desactivada.")
+    antes = instantanea(cursada)
+    cursada.desactivada_en = timezone.now()
+    cursada.save(update_fields=["desactivada_en"])
+    auditar(user, cursada, "desactivar_cursada", antes=antes, despues=instantanea(cursada))
+    return cursada

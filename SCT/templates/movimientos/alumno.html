@@ -23,7 +23,7 @@
     <a class="boton boton--secundario" href="{% url 'SCT:padron' %}">Volver al padrón</a>
 </form>
 <div class="tabla-scroll" role="region" aria-label="Movimientos de cambios transitorios" tabindex="0">
-    <table class="tabla-movimientos tabla-con-leyenda">
+    <table class="tabla-movimientos tabla-con-leyenda" data-resumen="1">
         <caption>{{ pagina.paginator.count }} movimiento{{ pagina.paginator.count|pluralize }}</caption>
         <thead>
             <tr>

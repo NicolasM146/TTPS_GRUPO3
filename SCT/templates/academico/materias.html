@@ -27,7 +27,7 @@
                 <th scope="col">Cátedra</th>
                 <th scope="col">Código</th>
                 <th scope="col">Alumnos activos</th>
-                <th scope="col">Minutos antes de clase para pedir un SCT</th>
+                <th scope="col">Minutos antes de clase para cancelar un SCT</th>
                 <th scope="col">Visualización y SCT (días antes)</th>
                 <th scope="col">Cupo SCT defecto</th>
                 <th scope="col">Acciones</th>
@@ -43,11 +43,13 @@
                     <td>{{ catedra.dias_apertura|default:"—" }}</td>
                     <td>{{ catedra.limite_sct_por_defecto|default:"—" }}</td>
                     <td>
-                        <a class="boton boton--primario" href="{% url 'SCT:materia_detalle' catedra.pk %}">Ver Detalles</a>
-                        <a class="boton boton--secundario" href="{% url 'SCT:editar_materia' catedra.pk %}">Editar</a>
-                        {% if es_admin %}
-                            <a class="boton boton--peligro" href="{% url 'SCT:eliminar_materia' catedra.pk %}">Eliminar</a>
-                        {% endif %}
+                        <div class="acciones-fila">
+                            <a class="boton boton--primario" href="{% url 'SCT:materia_detalle' catedra.pk %}">Ver Detalles</a>
+                            <a class="boton boton--secundario" href="{% url 'SCT:editar_materia' catedra.pk %}">Editar</a>
+                            {% if es_admin %}
+                                <a class="boton boton--peligro" href="{% url 'SCT:eliminar_materia' catedra.pk %}">Eliminar</a>
+                            {% endif %}
+                        </div>
                     </td>
                 </tr>
             {% empty %}

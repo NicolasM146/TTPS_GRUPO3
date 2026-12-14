@@ -214,7 +214,7 @@ class UsuariosTests(TestCase):
 
     def test_login_tres_roles_y_errores_genericos(self):
         self.activar()
-        for u, identificador, destino in [(self.alumno, '10001/1', 'SCT:cronograma'), (self.docente, 'docente@example.com', 'SCT:padron'), (self.admin, 'admin@example.com', 'SCT:padron')]:
+        for u, identificador, destino in [(self.alumno, '10001/1', 'SCT:cronograma'), (self.docente, 'docente@example.com', 'SCT:docente_turnos'), (self.admin, 'admin@example.com', 'SCT:usuarios')]:
             r = self.client.post(reverse('SCT:inicio'), {'identificador': identificador, 'password': CLAVE})
             self.assertRedirects(r, reverse(destino))
             self.assertIn(SESSION_KEY, self.client.session)

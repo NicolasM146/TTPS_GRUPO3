@@ -77,13 +77,15 @@ def origen_con_lugar(origen):
 
 
 def ventana_solicitud(catedra, unidad, turno):
-    """(apertura, cierre) de la ventana de solicitud, o None si la política no está configurada."""
+    """(apertura, cierre) de la ventana de solicitud, o None si la política no está configurada.
+
+    La solicitud se permite hasta el inicio del turno (o el cierre de la unidad si es
+    anterior). Los minutos de anticipación solo limitan la cancelación de un SCT.
+    """
     apertura = apertura_unidad(catedra, unidad)
-    anticipacion = minutos_anticipacion_sct(catedra, unidad)
-    if (anticipacion is None or apertura is None
-            or catedra.limite_sct_por_defecto is None):
+    if apertura is None or catedra.limite_sct_por_defecto is None:
         return None
-    cierre = turno.inicio - timedelta(minutes=anticipacion)
+    cierre = turno.inicio
     if unidad.cierre_sct:
         cierre = min(cierre, unidad.cierre_sct)
     return apertura, cierre
@@ -122,7 +124,7 @@ def _solicitar(user, alumno, turno_id):
         alumno=alumno, cursada=cursada, fecha_baja__isnull=True,
     ).first()
     # Lo que el estudiante no puede ver no existe para él (se filtra en el backend).
-    if inscripcion is None:
+    if inscripcion is None or cursada.desactivada_en is not None:
         raise Turno.DoesNotExist
     visibles = {u.pk for u in _unidades_visibles([cursada.pk], ahora)}
     if unidad.pk not in visibles:

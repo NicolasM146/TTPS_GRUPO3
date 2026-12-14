@@ -381,7 +381,7 @@ class VistasTests(BaseDocentes):
         self.assertContains(r, "Crear turno")
         self.assertContains(r, "Crear recuperación")
         self.assertContains(r, "Crear unidad")
-        self.assertNotContains(r, "Crear tipo de actividad")
+        self.assertContains(r, "Crear tipo de actividad")
         self.assertContains(
             r, reverse("SCT:materia_recurso_nuevo", args=[self.catedra.pk, "unidades"]) + "?desde=turnos",
         )
@@ -460,12 +460,31 @@ class VistasTests(BaseDocentes):
         )
         self.assertTrue(TipoActividad.objects.filter(nombre="Seminario").exists())
 
-    def test_docente_no_puede_crear_tipo_de_actividad_global(self):
+    def test_admin_ve_el_acceso_a_crear_tipo_en_las_altas_academicas(self):
+        self.entrar(self.admin)
+        esperado = reverse("SCT:docente_tipo_actividad_nuevo") + f"?catedra={self.catedra.pk}"
+        for recurso in ("unidades", "actividades", "turnos"):
+            with self.subTest(recurso=recurso):
+                respuesta = self.client.get(
+                    reverse("SCT:materia_recurso_nuevo", args=[self.catedra.pk, recurso]),
+                )
+                self.assertContains(respuesta, "Crear tipo de actividad")
+                self.assertContains(respuesta, esperado)
+
+    def test_docente_ve_el_acceso_a_crear_tipo_en_las_altas_academicas(self):
+        self.entrar(self.doc1)
+        for recurso in ("unidades", "actividades", "turnos"):
+            with self.subTest(recurso=recurso):
+                respuesta = self.client.get(
+                    reverse("SCT:materia_recurso_nuevo", args=[self.catedra.pk, recurso]),
+                )
+                self.assertContains(respuesta, "Crear tipo de actividad")
+
+    def test_docente_no_puede_crear_tipo_de_actividad_sin_catedra(self):
         self.entrar(self.doc1)
         url = reverse("SCT:docente_tipo_actividad_nuevo")
         respuesta = self.client.get(url)
-        self.assertIn(respuesta.status_code, (302, 403))
-        self.assertNotEqual(respuesta.status_code, 200)
+        self.assertRedirects(respuesta, reverse("SCT:padron"), fetch_redirect_response=False)
 
     def test_docente_no_lista_ni_crea_en_catedra_ajena(self):
         turno_ajeno = self.crear_turno_fuera_de_alcance()

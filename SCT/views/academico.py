@@ -18,8 +18,9 @@ from SCT.models import (
     Actividad, Catedra, Comision, Cursada, Inscripcion, PerfilUsuario, Turno, Unidad,
 )
 from SCT.services.academico import (
-    MODELOS, catedras_visibles, cronograma_inscripciones, eliminar_actividad, eliminar_catedra,
-    es_admin, exigir_gestion, guardar, guardar_catedra, inscripciones_alumno, perfil,
+    FILTROS_CURSADA_ACTIVA, MODELOS, catedras_visibles, cronograma_inscripciones,
+    desactivar_cursada, eliminar_actividad, eliminar_catedra, es_admin, exigir_gestion,
+    guardar, guardar_catedra, inscripciones_alumno, perfil,
 )
 from SCT.views.usuarios import restringida
 
@@ -200,6 +201,7 @@ def _estructura_materia(catedra, cursadas=None):
     """Cursadas → comisiones y unidades → actividades → turnos de una cátedra."""
     if cursadas is None:
         cursadas = Cursada.objects.filter(catedra=catedra)
+    hoy = timezone.localdate()
     resultado = []
     for cursada in cursadas:
         comisiones = [
@@ -233,7 +235,12 @@ def _estructura_materia(catedra, cursadas=None):
                     "turnos_recuperacion": [turno for turno in turnos if turno["obj"].es_recuperacion],
                 })
             unidades.append({"obj": unidad, "actividades": actividades})
-        resultado.append({"obj": cursada, "comisiones": comisiones, "unidades": unidades})
+        resultado.append({
+            "obj": cursada,
+            "comisiones": comisiones,
+            "unidades": unidades,
+            "cierre_pasado": cursada.cierre_pasado(hoy),
+        })
     return resultado
 
 
@@ -296,6 +303,9 @@ def _padre_del_contexto(request, recurso, catedra, instancia):
         return getattr(instancia, campo)
     filtro = RESTRICCION_CAMPOS[(recurso, campo)]
     candidatos = modelo.objects.filter(**{filtro: catedra})
+    filtro_activa = FILTROS_CURSADA_ACTIVA.get(modelo)
+    if filtro_activa:
+        candidatos = candidatos.filter(**filtro_activa)
     pedido = request.GET.get(campo)
     if pedido and pedido.isdigit():
         elegido = candidatos.filter(pk=int(pedido)).first()
@@ -367,12 +377,18 @@ def materia_recurso(request, pk, recurso, obj_pk=None, recuperacion=False):
         if recurso == "turnos"
         else f"{'Editar' if instancia else 'Nuevo/a'} {singular}"
     )
+    url_tipo_actividad = None
+    if recurso in ("unidades", "actividades", "turnos"):
+        url_tipo_actividad = (
+            f"{reverse('SCT:docente_tipo_actividad_nuevo')}?catedra={catedra.pk}"
+        )
     return render(request, "academico/materia_form.html", {
         "titulo": titulo,
         "subtitulo": " · ".join(contexto),
         "formulario": form,
         "editando": instancia is not None and instancia.pk is not None,
         "volver_turnos": volver_turnos,
+        "url_tipo_actividad": url_tipo_actividad,
         "url_cancelar": _volver(
             catedra,
             _ancla(instancia) if instancia is not None and instancia.pk else ancla_padre,
@@ -380,13 +396,15 @@ def materia_recurso(request, pk, recurso, obj_pk=None, recuperacion=False):
     })
 
 
-@restringida(admin=True)
+@restringida()
 @never_cache
 @require_http_methods(["GET", "POST"])
 def tipo_actividad_nuevo(request):
     exigir_gestion(request.user, "tipos")
     catedra_id = request.GET.get("catedra") or request.POST.get("catedra")
     catedra = catedras_visibles(request.user).filter(pk=catedra_id).first() if catedra_id else None
+    if not es_admin(request.user) and catedra is None:
+        raise PermissionDenied("Seleccioná una cátedra asignada para crear el tipo de actividad.")
     formulario_tipo = formulario("tipos")(request.POST or None, user=request.user)
     url_volver = reverse("SCT:docente_turnos_crear")
     if catedra:
@@ -433,5 +451,41 @@ def materia_actividad_eliminar(request, pk, obj_pk):
         "actividad": actividad,
         "turnos": Turno.objects.filter(actividad=actividad).count(),
         "url_volver": _volver(catedra, f"actividad-{actividad.pk}"),
+        "error": error,
+    })
+
+
+@login_required
+@never_cache
+@require_http_methods(["GET", "POST"])
+def materia_cursada_desactivar(request, pk, obj_pk):
+    exigir_gestion(request.user, "cursadas")
+    catedra = get_object_or_404(catedras_visibles(request.user), pk=pk)
+    cursada = get_object_or_404(Cursada, pk=obj_pk, catedra=catedra)
+    cierre_pasado = cursada.cierre_pasado()
+    necesita_segunda = False
+    error = None
+    if request.method == "POST":
+        if cursada.desactivada_en is not None:
+            error = "Esta cursada ya está desactivada."
+        elif not cierre_pasado and request.POST.get("confirmacion_anticipada") != "1":
+            necesita_segunda = True
+        else:
+            try:
+                desactivar_cursada(request.user, cursada.pk)
+            except ValidationError as exc:
+                error = exc.messages[0]
+            else:
+                messages.success(
+                    request,
+                    f"Cursada «{cursada.periodo}» desactivada. Ya no aparecerá en los listados operativos.",
+                )
+                return redirect(_volver(catedra, f"cursada-{cursada.pk}"))
+    return render(request, "academico/cursada_desactivar.html", {
+        "catedra": catedra,
+        "cursada": cursada,
+        "cierre_pasado": cierre_pasado,
+        "necesita_segunda": necesita_segunda,
+        "url_volver": _volver(catedra, f"cursada-{cursada.pk}"),
         "error": error,
     })

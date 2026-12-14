@@ -6,7 +6,7 @@ from SCT.forms.academico import etiqueta
 from SCT.models import (
     AsignacionDocente, Catedra, Comision, MembresiaDocente, PerfilUsuario, TipoActividad, Turno, Unidad,
 )
-from SCT.services.academico import alcance, catedras_visibles
+from SCT.services.academico import alcance, alcance_activo, catedras_visibles
 
 
 class FiltroTurnosForm(forms.Form):
@@ -29,8 +29,13 @@ class FiltroTurnosForm(forms.Form):
 
     def __init__(self, *args, user, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields["catedra"].queryset = catedras_visibles(user).order_by("nombre", "pk")
-        self.fields["unidad"].queryset = alcance(user, Unidad).select_related(
+        self.fields["catedra"].queryset = (
+            catedras_visibles(user)
+            .filter(cursada__desactivada_en__isnull=True)
+            .distinct()
+            .order_by("nombre", "pk")
+        )
+        self.fields["unidad"].queryset = alcance_activo(user, Unidad).select_related(
             "cursada__catedra").order_by("cursada__catedra__nombre", "numero")
         self.fields["unidad"].label_from_instance = etiqueta
         self.fields["tipo"].queryset = alcance(user, TipoActividad).order_by("nombre")
@@ -51,7 +56,12 @@ class SelectorCatedraForm(forms.Form):
 
     def __init__(self, *args, user, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields["catedra"].queryset = catedras_visibles(user).order_by("nombre", "pk")
+        self.fields["catedra"].queryset = (
+            catedras_visibles(user)
+            .filter(cursada__desactivada_en__isnull=True)
+            .distinct()
+            .order_by("nombre", "pk")
+        )
 
 
 class SelectConDatos(forms.Select):
@@ -113,12 +123,20 @@ class FilaAsignacionForm(forms.Form):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields["catedra"].queryset = Catedra.objects.order_by("nombre", "pk")
+        self.fields["catedra"].queryset = (
+            Catedra.objects.filter(cursada__desactivada_en__isnull=True)
+            .distinct()
+            .order_by("nombre", "pk")
+        )
 
-        comisiones = list(Comision.objects.select_related("cursada").order_by(
+        comisiones = list(Comision.objects.filter(
+            cursada__desactivada_en__isnull=True,
+        ).select_related("cursada").order_by(
             "cursada__catedra__nombre", "-cursada__periodo", "numero",
         ))
-        self.fields["comision"].queryset = Comision.objects.select_related("cursada").order_by(
+        self.fields["comision"].queryset = Comision.objects.filter(
+            cursada__desactivada_en__isnull=True,
+        ).select_related("cursada").order_by(
             "cursada__catedra__nombre", "-cursada__periodo", "numero",
         )
         self.fields["comision"].label_from_instance = lambda c: f"Comisión {c.numero} · {c.cursada.periodo}"
@@ -126,10 +144,14 @@ class FilaAsignacionForm(forms.Form):
             str(c.pk): {"data-catedra": c.cursada.catedra_id} for c in comisiones
         }
 
-        unidades = list(Unidad.objects.select_related("cursada").order_by(
+        unidades = list(Unidad.objects.filter(
+            cursada__desactivada_en__isnull=True,
+        ).select_related("cursada").order_by(
             "cursada__catedra__nombre", "-cursada__periodo", "numero",
         ))
-        self.fields["unidad"].queryset = Unidad.objects.select_related("cursada").order_by(
+        self.fields["unidad"].queryset = Unidad.objects.filter(
+            cursada__desactivada_en__isnull=True,
+        ).select_related("cursada").order_by(
             "cursada__catedra__nombre", "-cursada__periodo", "numero",
         )
         self.fields["unidad"].label_from_instance = lambda u: f"Unidad {u.numero} · {u.cursada.periodo}"
@@ -137,10 +159,14 @@ class FilaAsignacionForm(forms.Form):
             str(u.pk): {"data-catedra": u.cursada.catedra_id} for u in unidades
         }
 
-        turnos = list(Turno.objects.select_related(
+        turnos = list(Turno.objects.filter(
+            actividad__unidad__cursada__desactivada_en__isnull=True,
+        ).select_related(
             "actividad__unidad__cursada",
         ).prefetch_related("comisiones").order_by("-inicio"))
-        self.fields["turno"].queryset = Turno.objects.select_related(
+        self.fields["turno"].queryset = Turno.objects.filter(
+            actividad__unidad__cursada__desactivada_en__isnull=True,
+        ).select_related(
             "actividad__unidad__cursada",
         ).prefetch_related("comisiones").order_by("-inicio")
         self.fields["turno"].label_from_instance = self._etiqueta_turno
@@ -209,7 +235,7 @@ class ExcepcionalForm(forms.Form):
 
     def __init__(self, *args, actor, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields["turno"].queryset = alcance(actor, Turno).filter(
+        self.fields["turno"].queryset = alcance_activo(actor, Turno).filter(
             estado="habilitado", actividad__estado="habilitado", inicio__gt=timezone.now(),
         ).select_related(
             "actividad__unidad__cursada__catedra",

@@ -183,6 +183,8 @@ def crear_sct_excepcional(actor, inscripcion_id, turno_destino_id, justificacion
         "alumno__usuario", "comision",
     ).filter(pk=inscripcion_id).first()
     actividad = destino.actividad
+    if actividad.unidad.cursada.desactivada_en is not None:
+        raise ValidationError("No se pueden registrar cambios en una cursada desactivada.")
     if (inscripcion is None or inscripcion.fecha_baja
             or inscripcion.cursada_id != actividad.unidad.cursada_id):
         raise ValidationError("La inscripción no está vigente en la cátedra del turno.")

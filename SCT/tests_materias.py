@@ -360,3 +360,247 @@ class DetalleMateriaTests(TestCase):
 
         url_nueva = reverse("SCT:materia_recurso_nuevo", args=[self.cat.pk, "actividades"]) + f"?unidad={self.unidad.pk}"
         self.assertContains(self.client.get(url_nueva), f'href="{detalle}#unidad-{self.unidad.pk}"')
+
+
+class DesactivarCursadaTests(TestCase):
+    def setUp(self):
+        from datetime import timedelta
+        from SCT.models import Actividad, TipoActividad, Turno, TurnoComision, Unidad
+
+        User = get_user_model()
+        self.admin = User.objects.create_user("adm_cur", "adm_cur@example.com", "Clave123!")
+        PerfilUsuario.objects.create(
+            usuario=self.admin, rol=PerfilUsuario.Rol.ADMIN, correo="adm_cur@example.com",
+        )
+        self.doc = User.objects.create_user("doc_cur", "doc_cur@example.com", "Clave123!")
+        self.p_doc = PerfilUsuario.objects.create(
+            usuario=self.doc, rol=PerfilUsuario.Rol.DOCENTE, correo="doc_cur@example.com",
+        )
+        self.alu = User.objects.create_user("alu_cur", "alu_cur@example.com", "Clave123!")
+        self.p_alu = PerfilUsuario.objects.create(
+            usuario=self.alu, rol=PerfilUsuario.Rol.ALUMNO, correo="alu_cur@example.com", legajo="88001/1",
+        )
+
+        self.cat = Catedra.objects.create(
+            nombre="Anatomía", codigo="ANA-01",
+            anticipacion_minutos=60, dias_apertura=7, limite_sct_por_defecto=5,
+        )
+        self.cat_otra = Catedra.objects.create(
+            nombre="Biología", codigo="BIO-02",
+            anticipacion_minutos=60, dias_apertura=7, limite_sct_por_defecto=5,
+        )
+        MembresiaDocente.objects.create(docente=self.p_doc, catedra=self.cat)
+        MembresiaDocente.objects.create(docente=self.p_doc, catedra=self.cat_otra)
+
+        self.hoy = timezone.localdate()
+        self.cursada_vigente = Cursada.objects.create(
+            catedra=self.cat, periodo="2026-2C", fecha_cierre=self.hoy + timedelta(days=15),
+        )
+        self.cursada_terminada = Cursada.objects.create(
+            catedra=self.cat_otra, periodo="2026-1C", fecha_cierre=self.hoy - timedelta(days=2),
+        )
+        self.com_vigente = Comision.objects.create(cursada=self.cursada_vigente, numero=1)
+        self.com_terminada = Comision.objects.create(cursada=self.cursada_terminada, numero=1)
+        self.uni_vigente = Unidad.objects.create(
+            cursada=self.cursada_vigente, numero=1,
+            fecha_inicio=self.hoy, fecha_fin=self.hoy + timedelta(days=20),
+        )
+        self.uni_terminada = Unidad.objects.create(
+            cursada=self.cursada_terminada, numero=1,
+            fecha_inicio=self.hoy - timedelta(days=30), fecha_fin=self.hoy - timedelta(days=2),
+        )
+        tipo = TipoActividad.objects.create(nombre="Teórico")
+        self.act_vigente = Actividad.objects.create(unidad=self.uni_vigente, tipo=tipo, nombre="Act Vigente")
+        self.act_terminada = Actividad.objects.create(unidad=self.uni_terminada, tipo=tipo, nombre="Act Terminada")
+        inicio_futuro = timezone.now() + timedelta(days=5)
+        self.turno_vigente = Turno.objects.create(
+            actividad=self.act_vigente, inicio=inicio_futuro, fin=inicio_futuro + timedelta(hours=2),
+            aula="A1", capacidad=30,
+        )
+        TurnoComision.objects.create(turno=self.turno_vigente, comision=self.com_vigente, tipo_vinculo="habitual")
+        self.turno_terminada = Turno.objects.create(
+            actividad=self.act_terminada, inicio=inicio_futuro, fin=inicio_futuro + timedelta(hours=2),
+            aula="A2", capacidad=30,
+        )
+        TurnoComision.objects.create(turno=self.turno_terminada, comision=self.com_terminada, tipo_vinculo="habitual")
+
+    def test_permisos_y_ubicacion_del_boton_desactivar_cursada(self):
+        detalle = reverse("SCT:materia_detalle", args=[self.cat.pk])
+        desactivar = reverse("SCT:materia_cursada_desactivar", args=[self.cat.pk, self.cursada_vigente.pk])
+
+        self.client.force_login(self.doc)
+        r_doc = self.client.get(detalle)
+        self.assertContains(r_doc, "Nueva unidad")
+        self.assertNotContains(r_doc, "Desactivar cursada")
+        self.assertEqual(self.client.post(desactivar).status_code, 302)
+
+        self.client.force_login(self.admin)
+        r_adm = self.client.get(detalle)
+        html = r_adm.content.decode()
+        self.assertIn("Nueva unidad", html)
+        self.assertIn("Desactivar cursada", html)
+        self.assertLess(html.index("Nueva unidad"), html.index("Desactivar cursada"))
+
+    def test_desactivar_antes_de_fecha_cierre_requiere_doble_confirmacion(self):
+        self.client.force_login(self.admin)
+        detalle = reverse("SCT:materia_detalle", args=[self.cat.pk])
+        r = self.client.get(detalle)
+        self.assertContains(r, "Desactivar cursada")
+        self.assertNotContains(r, "La cursada ya terminó")
+        self.assertContains(r, "data-confirmacion-doble-mensaje=")
+        self.assertContains(r, "aún no termina")
+
+        url = reverse("SCT:materia_cursada_desactivar", args=[self.cat.pk, self.cursada_vigente.pk])
+        # Primer POST sin segunda confirmación no desactiva y muestra la segunda confirmación.
+        r1 = self.client.post(url, {"confirmacion_anticipada": "0"})
+        self.assertEqual(r1.status_code, 200)
+        self.assertContains(r1, "Segunda confirmación")
+        self.cursada_vigente.refresh_from_db()
+        self.assertIsNone(self.cursada_vigente.desactivada_en)
+
+        # Segundo POST con confirmación anticipada desactiva y audita.
+        r2 = self.client.post(url, {"confirmacion_anticipada": "1"})
+        self.assertRedirects(
+            r2, f"{detalle}#cursada-{self.cursada_vigente.pk}", fetch_redirect_response=False,
+        )
+        self.cursada_vigente.refresh_from_db()
+        self.assertIsNotNone(self.cursada_vigente.desactivada_en)
+        self.assertTrue(EventoAuditoria.objects.filter(
+            operacion="desactivar_cursada", entidad="cursada", entidad_id=self.cursada_vigente.pk,
+        ).exists())
+
+        r_post = self.client.get(detalle)
+        self.assertContains(r_post, "Desactivada")
+        self.assertNotContains(r_post, "Desactivar cursada")
+        self.assertNotContains(r_post, "Nueva unidad")
+
+    def test_cursada_con_cierre_pasado_incita_en_boton_y_desactiva_directo(self):
+        self.client.force_login(self.admin)
+        detalle = reverse("SCT:materia_detalle", args=[self.cat_otra.pk])
+        r = self.client.get(detalle)
+        self.assertContains(r, "La cursada ya terminó · Desactivar cursada")
+        self.assertContains(r, "boton--advertencia")
+        self.assertNotContains(r, "data-confirmacion-doble-mensaje=")
+
+        url = reverse("SCT:materia_cursada_desactivar", args=[self.cat_otra.pk, self.cursada_terminada.pk])
+        r_post = self.client.post(url)
+        self.assertRedirects(
+            r_post, f"{detalle}#cursada-{self.cursada_terminada.pk}", fetch_redirect_response=False,
+        )
+        self.cursada_terminada.refresh_from_db()
+        self.assertIsNotNone(self.cursada_terminada.desactivada_en)
+
+    def test_cursada_desactivada_desaparece_de_listados_operativos(self):
+        from datetime import timedelta
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        from SCT.forms.academico import formulario
+        from SCT.forms.docentes import ExcepcionalForm, FilaAsignacionForm, SelectorCatedraForm
+        from SCT.forms.usuarios import CuentaForm, ImportacionForm
+        from SCT.services.academico import desactivar_cursada, guardar
+        from SCT.services.docentes import asignar_docentes
+        from SCT.services.estadisticas import cursadas as cursadas_estadisticas
+        from SCT.services.padron import importar_padron
+
+        Inscripcion.objects.create(alumno=self.p_alu, cursada=self.cursada_terminada, comision=self.com_terminada)
+        desactivar_cursada(self.admin, self.cursada_terminada.pk)
+
+        form_imp = ImportacionForm(actor=self.admin)
+        self.assertNotIn(self.cursada_terminada, form_imp.fields["cursada"].queryset)
+        self.assertIn(self.cursada_vigente, form_imp.fields["cursada"].queryset)
+
+        archivo = SimpleUploadedFile(
+            "padron.csv",
+            b"legajo,apellido,nombre,correo,comision\n88002/1,Perez,Juan,juan@example.com,1\n",
+            content_type="text/csv",
+        )
+        with self.assertRaisesMessage(ValidationError, "desactivada"):
+            importar_padron(self.admin, self.cursada_terminada.pk, archivo)
+
+        form_selector = SelectorCatedraForm(user=self.admin)
+        self.assertNotIn(self.cat_otra, form_selector.fields["catedra"].queryset)
+        self.assertIn(self.cat, form_selector.fields["catedra"].queryset)
+
+        form_unidad = formulario("unidades")(user=self.admin)
+        self.assertNotIn(self.cursada_terminada, form_unidad.fields["cursada"].queryset)
+        self.assertIn(self.cursada_vigente, form_unidad.fields["cursada"].queryset)
+
+        form_act = formulario("actividades")(user=self.admin)
+        self.assertNotIn(self.uni_terminada, form_act.fields["unidad"].queryset)
+        self.assertIn(self.uni_vigente, form_act.fields["unidad"].queryset)
+
+        form_turno = formulario("turnos")(user=self.admin)
+        self.assertNotIn(self.act_terminada, form_turno.fields["actividad"].queryset)
+        self.assertIn(self.act_vigente, form_turno.fields["actividad"].queryset)
+        self.assertNotIn(self.com_terminada, form_turno.fields["comisiones"].queryset)
+        self.assertIn(self.com_vigente, form_turno.fields["comisiones"].queryset)
+
+        form_asig = FilaAsignacionForm()
+        self.assertNotIn(self.cat_otra, form_asig.fields["catedra"].queryset)
+        self.assertNotIn(self.com_terminada, form_asig.fields["comision"].queryset)
+        self.assertNotIn(self.uni_terminada, form_asig.fields["unidad"].queryset)
+        self.assertNotIn(self.turno_terminada, form_asig.fields["turno"].queryset)
+        with self.assertRaisesMessage(ValidationError, "desactivada"):
+            asignar_docentes(
+                self.admin, self.p_doc.pk, [self.com_terminada.pk], [self.uni_terminada.pk], "fija",
+            )
+
+        form_exc = ExcepcionalForm(actor=self.admin)
+        self.assertNotIn(self.turno_terminada, form_exc.fields["turno"].queryset)
+        self.assertIn(self.turno_vigente, form_exc.fields["turno"].queryset)
+
+        form_cuenta = CuentaForm()
+        self.assertNotIn(self.com_terminada, form_cuenta.fields["comisiones"].queryset)
+        self.assertIn(self.com_vigente, form_cuenta.fields["comisiones"].queryset)
+
+        # Editar un alumno ya inscripto en cursada desactivada conserva su comisión sin exigir baja.
+        self.client.force_login(self.admin)
+        r_edit_alu = self.client.get(reverse("SCT:editar_usuario", args=[self.p_alu.pk]))
+        self.assertIn(self.com_terminada, r_edit_alu.context["formulario"].fields["comisiones"].queryset)
+
+        # Crear unidad directamente por servicio en cursada desactivada falla.
+        form_unidad_invalida = formulario("unidades")(
+            {
+                "cursada": self.cursada_terminada.pk, "numero": 2,
+                "fecha_inicio": self.hoy, "fecha_fin": self.hoy + timedelta(days=5),
+            },
+            user=self.admin,
+        )
+        self.assertFalse(form_unidad_invalida.is_valid())
+        with self.assertRaises(ValidationError):
+            guardar(self.admin, "unidades", form_unidad_invalida)
+
+        # Estadísticas históricas conservan la cursada desactivada.
+        self.assertIn(self.cursada_terminada, cursadas_estadisticas())
+
+        # Editar cursada permite fijar fecha_cierre opcional.
+        self.client.post(
+            reverse("SCT:materia_recurso_editar", args=[self.cat.pk, "cursadas", self.cursada_vigente.pk]),
+            {"periodo": "2026-2C", "fecha_cierre": (self.hoy - timedelta(days=1)).strftime("%Y-%m-%d")},
+        )
+        self.cursada_vigente.refresh_from_db()
+        self.assertTrue(self.cursada_vigente.cierre_pasado(self.hoy))
+
+    def test_cursada_sin_fecha_cierre_requiere_doble_confirmacion_y_flujo_get_post(self):
+        cursada_sin_fecha = Cursada.objects.create(catedra=self.cat, periodo="2027-Anual")
+        self.client.force_login(self.admin)
+        detalle = reverse("SCT:materia_detalle", args=[self.cat.pk])
+        r_det = self.client.get(detalle)
+        self.assertContains(r_det, "Cursada 2027-Anual")
+        url = reverse("SCT:materia_cursada_desactivar", args=[self.cat.pk, cursada_sin_fecha.pk])
+
+        r_get = self.client.get(url)
+        self.assertEqual(r_get.status_code, 200)
+        self.assertContains(r_get, "aún no termina")
+        self.assertContains(r_get, "Continuar con la desactivación")
+
+        r_paso1 = self.client.post(url, {"confirmacion_anticipada": "0"})
+        self.assertEqual(r_paso1.status_code, 200)
+        self.assertContains(r_paso1, "Segunda confirmación")
+        cursada_sin_fecha.refresh_from_db()
+        self.assertIsNone(cursada_sin_fecha.desactivada_en)
+
+        r_paso2 = self.client.post(url, {"confirmacion_anticipada": "1"})
+        self.assertRedirects(r_paso2, f"{detalle}#cursada-{cursada_sin_fecha.pk}", fetch_redirect_response=False)
+        cursada_sin_fecha.refresh_from_db()
+        self.assertIsNotNone(cursada_sin_fecha.desactivada_en)
+

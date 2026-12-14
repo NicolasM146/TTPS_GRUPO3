@@ -60,6 +60,8 @@ def inscribir(p, comision):
         return actual
     if Inscripcion.objects.filter(alumno=p, cursada=comision.cursada).exists():
         raise ValidationError("Existe una baja previa en esta cátedra. Requiere revisión administrativa.")
+    if comision.cursada.desactivada_en is not None:
+        raise ValidationError("No se puede inscribir alumnos en una cursada desactivada.")
     i = Inscripcion(alumno=p, cursada=comision.cursada, comision=comision)
     i.full_clean()
     i.save()

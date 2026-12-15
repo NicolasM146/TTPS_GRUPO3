@@ -2,8 +2,8 @@
 {% load static %}
 
 {% block extra_css %}
-    <link rel="stylesheet" href="{% static 'SCT/css/layout.css' %}?v=19">
-    <link rel="stylesheet" href="{% static 'SCT/css/saludo-usuario.css' %}?v=3">
+    <link rel="stylesheet" href="{% static 'SCT/css/layout.css' %}?v=20">
+    <link rel="stylesheet" href="{% static 'SCT/css/saludo-usuario.css' %}?v=4">
     {% block estilos_seccion %}{% endblock %}
 {% endblock %}
 
@@ -135,6 +135,7 @@
                                 Mi cuenta <span aria-hidden="true">▾</span>
                             </summary>
                             <div class="menu-cuenta__panel">
+                                <p class="menu-cuenta__perfil">Hola, {% firstof user.first_name user.username %}</p>
                                 <a class="menu-cuenta__item"
                                    href="{% url 'SCT:cambiar_password' %}"
                                    {% if request.resolver_match.url_name == 'cambiar_password' %}aria-current="page"{% endif %}>
@@ -182,7 +183,7 @@
             </div>
         </nav>
     </header>
-    <script src="{% static 'SCT/js/menu-navegacion.js' %}?v=1" defer></script>
+    <script src="{% static 'SCT/js/menu-navegacion.js' %}?v=2" defer></script>
     <script src="{% static 'SCT/js/saludo-usuario.js' %}?v=1" defer></script>
     {% block contenido_layout %}{% endblock %}
     <dialog id="confirmar-transaccion" class="modal-confirmacion"
@@ -199,5 +200,5 @@
             </button>
         </div>
     </dialog>
-    <script src="{% static 'SCT/js/confirmar-transacciones.js' %}?v=2" defer></script>
+    <script src="{% static 'SCT/js/confirmar-transacciones.js' %}?v=3" defer></script>
 {% endblock %}

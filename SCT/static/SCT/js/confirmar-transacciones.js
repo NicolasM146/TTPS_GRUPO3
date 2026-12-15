@@ -30,6 +30,15 @@
         pendiente = null;
     };
 
+    // El aceptar es rojo por defecto (acciones destructivas). Las confirmaciones
+    // que no destruyen nada —p. ej. solicitar un cambio de turno— pueden pedir
+    // el tono primario con data-confirmacion-tono="primario".
+    const aplicarTono = (tono) => {
+        const primario = tono === 'primario';
+        aceptar.classList.toggle('boton--primario', primario);
+        aceptar.classList.toggle('boton--peligro-solid', !primario);
+    };
+
     document.addEventListener('submit', (evento) => {
         const formulario = evento.target;
         if (!(formulario instanceof HTMLFormElement) || formulario.method !== 'post') return;
@@ -48,6 +57,7 @@
         titulo.textContent = formulario.dataset.confirmacionTitulo || '¿Confirmás esta acción?';
         mensaje.textContent = formulario.dataset.confirmacionMensaje
             || `Se enviará la acción «${evento.submitter?.textContent.trim() || 'Continuar'}». ¿Querés seguir?`;
+        aplicarTono(formulario.dataset.confirmacionTono);
         if (!dialogo.open) dialogo.showModal();
     });
 

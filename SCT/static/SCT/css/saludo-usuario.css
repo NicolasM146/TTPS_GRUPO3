@@ -25,3 +25,18 @@
 }
 /* Red de seguridad: saludo.js lo oculta si igual se superpone. Debe ir al final. */
 .saludo-usuario--oculto { display: none; }
+
+/* Cuando el saludo no está visible en la barra (pantallas chicas), el nombre del
+   perfil aparece al desplegar el menú "Mi cuenta". */
+.menu-cuenta__perfil { display: none; }
+@media (max-width: 1199px) {
+    .menu-cuenta__perfil {
+        display: block;
+        margin: 0;
+        padding: 10px 12px 9px;
+        border-bottom: 1px solid var(--sct-borde);
+        color: var(--sct-texto-suave);
+        font: 700 14px/1.4 system-ui, sans-serif;
+        overflow-wrap: anywhere;
+    }
+}

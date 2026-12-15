@@ -288,8 +288,14 @@ h1, h2, h3, h4 { line-height: 1.2; }
         color: #fff;
     }
 
-    html.menu-navegacion-abierto,
-    html.menu-navegacion-abierto body { overflow: hidden; }
+    /* Bloqueo de scroll con el menú lateral abierto.
+       `overflow: hidden` en body lo convertiría en scrollport: la barra sticky
+       dejaría de seguir al viewport y se iría con el documento, mientras que el
+       panel (position: fixed) se quedaba suelto, sin poder cerrarse.
+       En el raíz se usa hidden (se propaga al viewport) y en body `clip`,
+       que corta el desbordamiento sin crear un contenedor de scroll. */
+    html.menu-navegacion-abierto { overflow: hidden; }
+    html.menu-navegacion-abierto body { overflow: clip; }
 }
 
 @media (max-width: 380px) {

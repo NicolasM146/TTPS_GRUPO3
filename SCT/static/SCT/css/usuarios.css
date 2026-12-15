@@ -53,6 +53,8 @@ th, td { padding: 14px 12px; border-bottom: 1px solid #dee5e3; vertical-align: t
 th { font-size: 14px; font-weight: 600; }
 td a { display: inline-block; margin: 0 12px 8px 0; }
 .paginacion { justify-content: center; margin-top: 20px; }
+/* En vista móvil se ocultan los saltos a la primera y la última página. */
+@media (max-width: 900px) { .paginacion .paginacion__extremo { display: none; } }
 .resultado-importacion { box-sizing: border-box; max-width: 560px; margin: 32px auto; text-align: center; }
 @media(max-width: 640px) { .gestion { padding: 16px; } h1 { font-size: 24px; } .formulario-gestion, .resultado-importacion { margin: 24px auto; } .filtros > div { flex-basis: 40%; } .enlaces-acceso a { min-height: 44px; display: flex; align-items: center; } }
 

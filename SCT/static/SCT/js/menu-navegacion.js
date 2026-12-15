@@ -16,4 +16,12 @@ if (controlMenuNavegacion) {
             document.querySelector(".menu-navegacion__boton")?.focus();
         }
     });
+    // Cierre al tocar fuera del menú: si la barra quedó fuera de pantalla,
+    // el botón "Menú" no sería alcanzable para cerrarlo.
+    document.addEventListener("click", (evento) => {
+        if (!controlMenuNavegacion.checked) return;
+        if (evento.target.closest?.(".menu-navegacion")) return;
+        controlMenuNavegacion.checked = false;
+        sincronizarBloqueoDesplazamiento();
+    });
 }

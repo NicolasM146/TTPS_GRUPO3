@@ -200,7 +200,7 @@ RESTRICCION_CAMPOS = {
 }
 
 
-def _estructura_materia(catedra, cursadas=None, estado_turno="habilitado"):
+def _estructura_materia(catedra, cursadas=None):
     """Cursadas → comisiones y unidades → actividades → turnos de una cátedra."""
     if cursadas is None:
         cursadas = Cursada.objects.filter(catedra=catedra)
@@ -233,10 +233,7 @@ def _estructura_materia(catedra, cursadas=None, estado_turno="habilitado"):
                     }
                     for turno in Turno.objects.filter(actividad=actividad).order_by("inicio")
                 ]
-                turnos = [
-                    t for t in turnos_todos
-                    if not estado_turno or t["obj"].estado == estado_turno
-                ]
+                turnos = turnos_todos
                 actividades.append({
                     "obj": actividad,
                     "turnos": turnos,
@@ -274,12 +271,10 @@ def materia_detalle(request, pk):
     return render(request, "academico/materia_detalle.html", {
         "catedra": catedra,
         "estructura": _estructura_materia(
-            catedra, pagina, request.GET.get("estado_turno", "habilitado"),
+            catedra, pagina,
         ),
         "pagina": pagina,
         "consulta": query.urlencode(),
-        "estados_turno": EstadoCronograma.choices,
-        "filtro_estado_turno": request.GET.get("estado_turno", "habilitado"),
         "alumnos_activos": Inscripcion.objects.filter(
             cursada__catedra=catedra, fecha_baja__isnull=True,
         ).count(),

@@ -343,6 +343,43 @@ class VistasTests(BaseDocentes):
         self.assertEqual(r.status_code, 200)
         self.assertEqual({t.pk for t in r.context["pagina"]}, {self.turno_a.pk, self.turno_b.pk})
 
+    def test_listado_inicial_abre_en_el_proximo_turno(self):
+        self.entrar(self.admin)
+        for dias in range(12):
+            crear_turno(
+                self.actividad,
+                timezone.now() - timedelta(days=30 - dias),
+                f"Aula pasada {dias}",
+                [self.com1],
+            )
+
+        r = self.client.get(reverse("SCT:docente_turnos"))
+
+        self.assertEqual(r.context["pagina"].number, 2)
+        self.assertIn(self.turno_a, r.context["pagina"].object_list)
+        self.assertIn(self.turno_b, r.context["pagina"].object_list)
+
+    def test_listado_sin_turnos_proximos_abre_en_la_ultima_pagina(self):
+        self.entrar(self.admin)
+        pasado = timezone.now() - timedelta(days=30)
+        Turno.objects.filter(pk__in=[self.turno_a.pk, self.turno_b.pk]).update(
+            inicio=pasado,
+            fin=pasado + timedelta(hours=2),
+        )
+        for dias in range(11):
+            crear_turno(
+                self.actividad,
+                pasado - timedelta(days=dias + 1),
+                f"Aula pasada {dias}",
+                [self.com1],
+            )
+
+        r = self.client.get(reverse("SCT:docente_turnos"))
+
+        pagina = r.context["pagina"]
+        self.assertEqual(pagina.number, pagina.paginator.num_pages)
+        self.assertEqual(pagina.number, 2)
+
     def test_docente_sin_asignaciones_ve_todos_los_turnos_de_su_catedra(self):
         self.entrar(self.doc2)
         r = self.client.get(reverse("SCT:docente_turnos"))

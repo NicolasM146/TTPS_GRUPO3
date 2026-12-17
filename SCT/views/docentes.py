@@ -70,7 +70,22 @@ def turnos(request):
         qs = qs.filter(actividad__tipo=tipo)
     if hasta:
         qs = qs.filter(inicio__date__lte=hasta)
-    pagina = Paginator(qs.order_by("inicio", "pk"), 12).get_page(request.GET.get("pagina"))
+    qs = qs.order_by("inicio", "pk")
+    paginador = Paginator(qs, 12)
+    pagina_solicitada = request.GET.get("pagina")
+    if pagina_solicitada:
+        pagina = paginador.get_page(pagina_solicitada)
+    else:
+        proximo = qs.filter(inicio__gte=timezone.now()).first()
+        if proximo is None:
+            numero_pagina = paginador.num_pages
+        else:
+            anteriores = qs.filter(
+                Q(inicio__lt=proximo.inicio)
+                | Q(inicio=proximo.inicio, pk__lt=proximo.pk)
+            ).count()
+            numero_pagina = (anteriores // paginador.per_page) + 1
+        pagina = paginador.get_page(numero_pagina)
     for turno in pagina:
         turno.numeros = _numeros_comisiones(turno)
         turno.catedra_id = turno.actividad.unidad.cursada.catedra_id

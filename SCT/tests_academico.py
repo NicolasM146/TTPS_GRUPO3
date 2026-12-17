@@ -864,6 +864,17 @@ class AcademicoTests(TestCase):
         self.assertIn("actividad está cancelada", motivo_no_editar_turno(turno))
         self.assertIn("actividad está cancelada", motivo_no_eliminar_turno(turno))
 
+    def test_turno_pasado_se_muestra_como_finalizado_sin_cambiar_estado_guardado(self):
+        turno = self.turnos[1]
+        turno.inicio = timezone.now() - timedelta(minutes=1)
+        turno.fin = timezone.now() + timedelta(hours=1)
+        turno.save(update_fields=["inicio", "fin"])
+
+        turno.refresh_from_db()
+        self.assertEqual(turno.estado, "habilitado")
+        self.assertEqual(turno.estado_visible, "finalizado")
+        self.assertEqual(turno.estado_visible_etiqueta, "Finalizado")
+
     def test_regulares_pendientes_de_activar_tambien_ocupan_cupo(self):
         self.alumno.usuario.is_active = False
         self.alumno.usuario.save()

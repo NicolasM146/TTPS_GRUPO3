@@ -10,7 +10,7 @@
     {{ turno.actividad.tipo.nombre }}{% if turno.es_recuperacion %} <span class="nivel nivel--recuperacion">Recuperación</span>{% endif %}
     </p>
     <p>Turno: {{ turno.inicio|date:"l d/m/Y, H:i" }} a {{ turno.fin|date:"H:i" }} · {{ turno.aula }}</p>
-    <p>Comisiones: {{ numeros|join:", " }} · Estado: {{ turno.get_estado_display }}</p>
+    <p>Comisiones: {{ numeros|join:", " }} · Estado: {{ turno.estado_visible_etiqueta }}</p>
 </div>
 {% if turno.es_recuperacion %}
     <p>En recuperaciones solo se listan los estudiantes ingresados mediante SCT.</p>

@@ -59,7 +59,7 @@
             </button>
         </div>
     </form>
-    {% if edicion_turno and estado_turno != 'cancelado' %}
+    {% if edicion_turno and estado_turno != 'cancelado' and estado_turno != 'finalizado' %}
         <section class="turno-estado-acciones" aria-labelledby="titulo-estado-turno">
             <h2 id="titulo-estado-turno">Estado del turno</h2>
             <p>

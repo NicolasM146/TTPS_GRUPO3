@@ -461,7 +461,7 @@ def materia_recurso(request, pk, recurso, obj_pk=None, recuperacion=False):
         "motivo_bloqueo": motivo_bloqueo,
         "es_turno": recurso == "turnos",
         "edicion_turno": edicion_turno,
-        "estado_turno": instancia.estado if edicion_turno else None,
+        "estado_turno": instancia.estado_visible if edicion_turno else None,
         "estado_accion_error": estado_accion_error,
         "motivo_estado_valor": motivo_estado_valor,
         "actividad_turno": instancia.actividad.nombre if edicion_turno else None,

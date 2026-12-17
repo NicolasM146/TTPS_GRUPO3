@@ -3,11 +3,20 @@
     {% if fila.non_field_errors %}<div class="errorlist" role="alert">{{ fila.non_field_errors }}</div>{% endif %}
     <div class="fila-asignacion__campos">
         {% for campo in fila.visible_fields %}
+            {% if campo.name != 'comision_todas' and campo.name != 'unidad_todas' %}
             <div class="fila-asignacion__campo" data-campo="{{ campo.name }}">
                 {{ campo.label_tag }}
                 {{ campo }}
                 {{ campo.errors }}
+                {% if campo.name == 'comision' %}
+                    <div class="selector-asignacion__todas">{{ fila.comision_todas }}<label for="{{ fila.comision_todas.id_for_label }}">Seleccionar todas</label></div>
+                    {{ fila.comision_todas.errors }}
+                {% elif campo.name == 'unidad' %}
+                    <div class="selector-asignacion__todas">{{ fila.unidad_todas }}<label for="{{ fila.unidad_todas.id_for_label }}">Seleccionar todas</label></div>
+                    {{ fila.unidad_todas.errors }}
+                {% endif %}
             </div>
+            {% endif %}
         {% endfor %}
         {% for oculto in fila.hidden_fields %}{{ oculto }}{% endfor %}
     </div>

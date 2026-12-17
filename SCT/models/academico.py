@@ -122,6 +122,7 @@ class EstadoCronograma(models.TextChoices):
     HABILITADO = "habilitado", "Habilitado"
     SUSPENDIDO = "suspendido", "Suspendido"
     CANCELADO = "cancelado", "Cancelado"
+    FINALIZADO = "finalizado", "Finalizado"
 
 
 class Actividad(models.Model):
@@ -143,6 +144,17 @@ class Turno(models.Model):
                               default=EstadoCronograma.HABILITADO)
     es_recuperacion = models.BooleanField(default=False)
     comisiones = models.ManyToManyField(Comision, through="TurnoComision")
+
+    @property
+    def estado_visible(self):
+        """Estado mostrado al usuario, sin persistir un estado temporal."""
+        if self.estado == EstadoCronograma.HABILITADO and self.inicio <= timezone.now():
+            return EstadoCronograma.FINALIZADO
+        return self.estado
+
+    @property
+    def estado_visible_etiqueta(self):
+        return dict(EstadoCronograma.choices)[self.estado_visible]
 
     class Meta:
         constraints = [

@@ -10,5 +10,15 @@
         var abrir = mensaje.hidden;
         mensaje.hidden = !abrir;
         boton.setAttribute('aria-expanded', String(abrir));
+        if (abrir) {
+            if (boton._cierreMotivo) {
+                window.clearTimeout(boton._cierreMotivo);
+            }
+            boton._cierreMotivo = window.setTimeout(function () {
+                mensaje.hidden = true;
+                boton.setAttribute('aria-expanded', 'false');
+                boton._cierreMotivo = null;
+            }, 4000);
+        }
     });
 })();

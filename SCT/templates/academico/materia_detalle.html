@@ -133,7 +133,7 @@
                                             <li class="turno-fila">
                                                 <span class="turno-fila__horario">{{ t.obj.inicio|date:"d/m/Y H:i" }}–{{ t.obj.fin|date:"H:i" }}</span>
                                                 <span class="turno-fila__detalle">{{ t.obj.aula }} · Cupo {{ t.obj.capacidad }} · Com. {{ t.comisiones|join:", " }}</span>
-                                                <span class="nivel {% if t.obj.estado == 'habilitado' %}nivel--ok{% elif t.obj.estado == 'suspendido' %}nivel--advertencia{% else %}nivel--critica{% endif %}">{{ t.obj.get_estado_display }}</span>
+                                                <span class="nivel {% if t.obj.estado_visible == 'habilitado' %}nivel--ok{% elif t.obj.estado_visible == 'suspendido' %}nivel--advertencia{% elif t.obj.estado_visible == 'finalizado' %}nivel--neutro{% else %}nivel--critica{% endif %}">{{ t.obj.estado_visible_etiqueta }}</span>
                                                 {% if t.motivo_no_editar %}
                                                     <button class="turno-fila__editar boton boton--secundario boton--edicion-bloqueada" type="button"
                                                             data-motivo-edicion aria-expanded="false"
@@ -150,7 +150,7 @@
                                                 <span class="nivel nivel--recuperacion">Recuperación</span>
                                                 <span class="turno-fila__horario">{{ t.obj.inicio|date:"d/m/Y H:i" }}–{{ t.obj.fin|date:"H:i" }}</span>
                                                 <span class="turno-fila__detalle">{{ t.obj.aula }} · Cupo {{ t.obj.capacidad }} · Comisiones habilitadas: {{ t.comisiones|join:", " }}</span>
-                                                <span class="nivel {% if t.obj.estado == 'habilitado' %}nivel--ok{% elif t.obj.estado == 'suspendido' %}nivel--advertencia{% else %}nivel--critica{% endif %}">{{ t.obj.get_estado_display }}</span>
+                                                <span class="nivel {% if t.obj.estado_visible == 'habilitado' %}nivel--ok{% elif t.obj.estado_visible == 'suspendido' %}nivel--advertencia{% elif t.obj.estado_visible == 'finalizado' %}nivel--neutro{% else %}nivel--critica{% endif %}">{{ t.obj.estado_visible_etiqueta }}</span>
                                                 {% if t.motivo_no_editar %}
                                                     <button class="turno-fila__editar boton boton--secundario boton--edicion-bloqueada" type="button"
                                                             data-motivo-edicion aria-expanded="false"

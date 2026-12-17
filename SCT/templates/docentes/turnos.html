@@ -38,7 +38,7 @@
                     </td>
                     <td>{{ turno.numeros|join:", " }}</td>
                     <td>{{ turno.aula }}</td>
-                    <td><span class="nivel {% if turno.estado == 'habilitado' %}nivel--ok{% elif turno.estado == 'suspendido' %}nivel--advertencia{% else %}nivel--critica{% endif %}">{{ turno.get_estado_display }}</span></td>
+                    <td><span class="nivel {% if turno.estado_visible == 'habilitado' %}nivel--ok{% elif turno.estado_visible == 'suspendido' %}nivel--advertencia{% elif turno.estado_visible == 'finalizado' %}nivel--neutro{% else %}nivel--critica{% endif %}">{{ turno.estado_visible_etiqueta }}</span></td>
                     <td>
                         <div class="acciones-fila">
                             <a class="boton boton--secundario" href="{% url 'SCT:docente_turno' turno.pk %}">Ver</a>
@@ -69,5 +69,5 @@
 {% block extra_js %}
     {{ block.super }}
     <script defer src="{% static 'SCT/js/filtros-turnos.js' %}?v=1"></script>
-    <script defer src="{% static 'SCT/js/motivo-edicion.js' %}?v=1"></script>
+    <script defer src="{% static 'SCT/js/motivo-edicion.js' %}?v=2"></script>
 {% endblock %}

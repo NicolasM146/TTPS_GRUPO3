@@ -150,21 +150,23 @@ class DocenteAsignacionForm(forms.Form):
 
 
 class FilaAsignacionForm(forms.Form):
-    """Una fila: materia → comisiones → unidades (+ modalidad y, si es rotativa, el turno).
+    """Una fila: cursada → comisiones → unidades (+ modalidad y, si es rotativa, el turno).
 
     Las reglas de negocio las valida el servicio; acá se comprueba además que lo elegido
-    pertenezca a la materia de la fila, aunque el navegador no filtre las opciones.
+    pertenezca a la cursada de la fila, aunque el navegador no filtre las opciones.
     """
-    catedra = forms.ModelChoiceField(label="Materia", queryset=Catedra.objects.none(),
-                                     empty_label=SELECCIONAR)
+    catedra = forms.ModelChoiceField(label="Cursada", queryset=Cursada.objects.none(),
+                                     empty_label=SELECCIONAR, widget=SelectConDatos)
     comision = forms.ModelMultipleChoiceField(
         label="Comisiones", queryset=Comision.objects.none(),
-        widget=CheckboxSelectConDatos(attrs={"class": "selector-asignacion"}),
+        required=False, widget=CheckboxSelectConDatos(attrs={"class": "selector-asignacion"}),
     )
+    comision_todas = forms.BooleanField(label="Agregar a todas las comisiones", required=False)
     unidad = forms.ModelMultipleChoiceField(
         label="Unidades temáticas", queryset=Unidad.objects.none(),
-        widget=CheckboxSelectConDatos(attrs={"class": "selector-asignacion"}),
+        required=False, widget=CheckboxSelectConDatos(attrs={"class": "selector-asignacion"}),
     )
+    unidad_todas = forms.BooleanField(label="Agregar a todas las unidades", required=False)
     modalidad = forms.ChoiceField(label="Modalidad", choices=AsignacionDocente.Modalidad.choices,
                                   initial=AsignacionDocente.Modalidad.FIJA)
     turno = forms.ModelChoiceField(
@@ -175,10 +177,25 @@ class FilaAsignacionForm(forms.Form):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields["catedra"].queryset = (
-            Catedra.objects.filter(cursada__desactivada_en__isnull=True)
-            .distinct()
-            .order_by("nombre", "pk")
+            Cursada.objects.filter(desactivada_en__isnull=True)
+            .select_related("catedra")
+            .order_by("catedra__nombre", "-periodo", "pk")
         )
+        self.fields["catedra"].label_from_instance = lambda c: f"{c.catedra.nombre} · {c.periodo}"
+        self.fields["catedra"].widget.datos = {
+            str(c.pk): {"data-catedra": c.catedra_id}
+            for c in self.fields["catedra"].queryset
+        }
+        # Compatibilidad con POST antiguos que enviaban el ID de la cátedra.
+        if self.is_bound:
+            clave = self.add_prefix("catedra")
+            valor = self.data.get(clave)
+            if valor and not self.fields["catedra"].queryset.filter(pk=valor).exists():
+                candidatas = self.fields["catedra"].queryset.filter(catedra_id=valor)
+                if candidatas.count() == 1:
+                    datos = self.data.copy()
+                    datos[clave] = str(candidatas.get().pk)
+                    self.data = datos
 
         comisiones = list(Comision.objects.filter(
             cursada__desactivada_en__isnull=True,
@@ -188,11 +205,11 @@ class FilaAsignacionForm(forms.Form):
         self.fields["comision"].queryset = Comision.objects.filter(
             cursada__desactivada_en__isnull=True,
         ).select_related("cursada").order_by(
-            "cursada__catedra__nombre", "-cursada__periodo", "numero",
+            "-cursada__periodo", "numero",
         )
-        self.fields["comision"].label_from_instance = lambda c: f"Comisión {c.numero} · {c.cursada.periodo}"
+        self.fields["comision"].label_from_instance = lambda c: f"Comisión {c.numero}"
         self.fields["comision"].widget.datos = {
-            str(c.pk): {"data-catedra": c.cursada.catedra_id} for c in comisiones
+            str(c.pk): {"data-cursada": c.cursada_id} for c in comisiones
         }
 
         unidades = list(Unidad.objects.filter(
@@ -203,11 +220,11 @@ class FilaAsignacionForm(forms.Form):
         self.fields["unidad"].queryset = Unidad.objects.filter(
             cursada__desactivada_en__isnull=True,
         ).select_related("cursada").order_by(
-            "cursada__catedra__nombre", "-cursada__periodo", "numero",
+            "-cursada__periodo", "numero",
         )
-        self.fields["unidad"].label_from_instance = lambda u: f"Unidad {u.numero} · {u.cursada.periodo}"
+        self.fields["unidad"].label_from_instance = lambda u: f"Unidad {u.numero}"
         self.fields["unidad"].widget.datos = {
-            str(u.pk): {"data-catedra": u.cursada.catedra_id} for u in unidades
+            str(u.pk): {"data-cursada": u.cursada_id} for u in unidades
         }
 
         turnos = list(Turno.objects.filter(
@@ -224,6 +241,7 @@ class FilaAsignacionForm(forms.Form):
         self.fields["turno"].widget.datos = {
             str(t.pk): {
                 "data-catedra": t.actividad.unidad.cursada.catedra_id,
+                "data-cursada": t.actividad.unidad.cursada_id,
                 "data-unidad": t.actividad.unidad_id,
                 "data-comisiones": ",".join(str(c.pk) for c in t.comisiones.all()),
             } for t in turnos
@@ -261,14 +279,25 @@ class FilaAsignacionForm(forms.Form):
 
     def clean(self):
         datos = super().clean()
-        catedra, turno = datos.get("catedra"), datos.get("turno")
+        cursada, turno = datos.get("catedra"), datos.get("turno")
         modalidad = datos.get("modalidad")
         comisiones = list(datos.get("comision") or [])
         unidades = list(datos.get("unidad") or [])
-        if catedra and any(c.cursada.catedra_id != catedra.pk for c in comisiones):
-            self.add_error("comision", "La comisión no pertenece a la materia elegida.")
-        if catedra and any(u.cursada.catedra_id != catedra.pk for u in unidades):
-            self.add_error("unidad", "La unidad no pertenece a la materia elegida.")
+        if cursada:
+            if datos.get("comision_todas"):
+                comisiones = list(self.fields["comision"].queryset.filter(cursada=cursada))
+                datos["comision"] = comisiones
+            if datos.get("unidad_todas"):
+                unidades = list(self.fields["unidad"].queryset.filter(cursada=cursada))
+                datos["unidad"] = unidades
+        if cursada and any(c.cursada_id != cursada.pk for c in comisiones):
+            self.add_error("comision", "La comisión no pertenece a la cursada elegida.")
+        if cursada and any(u.cursada_id != cursada.pk for u in unidades):
+            self.add_error("unidad", "La unidad no pertenece a la cursada elegida.")
+        if cursada and not comisiones:
+            self.add_error("comision", "Seleccioná al menos una comisión o agregá todas.")
+        if cursada and not unidades:
+            self.add_error("unidad", "Seleccioná al menos una unidad o agregá todas.")
         cursadas = {c.cursada_id for c in comisiones} | {u.cursada_id for u in unidades}
         if len(cursadas) > 1:
             self.add_error("unidad", "La unidad y la comisión deben ser de la misma cursada.")

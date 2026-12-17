@@ -1,4 +1,4 @@
-/* Asignación de docentes (RF22): filas materia → comisiones → unidades (+ modalidad y turno). */
+/* Asignación de docentes (RF22): filas cursada → comisiones → unidades (+ modalidad y turno). */
 (function () {
     'use strict';
     var contenedor = document.querySelector('[data-filas]');
@@ -9,7 +9,7 @@
     var docente = document.querySelector('select[name="docente"]');
     var aviso = document.querySelector('[data-aviso-docente]');
 
-    // Materias en las que el docente elegido está dado de alta (null si no hay docente).
+    // Cátedras en las que el docente elegido está dado de alta (null si no hay docente).
     function materiasDelDocente() {
         if (!docente || !docente.value) { return null; }
         var opcion = docente.options[docente.selectedIndex];
@@ -62,14 +62,14 @@
     function actualizar(fila) {
         var selectCatedra = campo(fila, 'catedra');
         var materias = materiasDelDocente();
-        filtrar(selectCatedra, function (o) { return !!materias && materias.indexOf(o.value) !== -1; });
+        filtrar(selectCatedra, function (o) { return !!materias && materias.indexOf(o.dataset.catedra) !== -1; });
         selectCatedra.disabled = !materias || materias.length === 0;
-        var catedra = selectCatedra.value;
+        var cursada = selectCatedra.value;
         var turno = campo(fila, 'turno');
         var rotativa = campo(fila, 'modalidad').value === 'rotativa';
 
-        filtrarCasillas(fila, 'comision', function (c) { return c.dataset.catedra === catedra; });
-        filtrarCasillas(fila, 'unidad', function (u) { return u.dataset.catedra === catedra; });
+        filtrarCasillas(fila, 'comision', function (c) { return c.dataset.cursada === cursada; });
+        filtrarCasillas(fila, 'unidad', function (u) { return u.dataset.cursada === cursada; });
         var comisiones = elegidos(fila, 'comision');
         var unidades = elegidos(fila, 'unidad');
 
@@ -78,13 +78,24 @@
         if (!rotativa) { turno.value = ''; }
         filtrar(turno, function (o) {
             var delTurno = (o.dataset.comisiones || '').split(',');
-            return o.dataset.catedra === catedra
+            return o.dataset.cursada === cursada
                 && unidades.length === 1
                 && o.dataset.unidad === unidades[0]
                 && comisiones.length > 0
                 && comisiones.every(function (c) { return delTurno.indexOf(c) !== -1; });
         });
-        turno.disabled = !rotativa || !catedra || unidades.length !== 1 || comisiones.length === 0;
+        turno.disabled = !rotativa || !cursada || unidades.length !== 1 || comisiones.length === 0;
+    }
+
+    function ubicarControlesTodas(fila) {
+        ['comision', 'unidad'].forEach(function (nombre) {
+            var widget = fila.querySelector('[data-campo="' + nombre + '"] .selector-asignacion');
+            var todas = fila.querySelector('[data-campo="' + nombre + '"] .selector-asignacion__todas');
+            if (widget && todas) {
+                todas.classList.add('selector-asignacion__todos');
+                widget.insertBefore(todas, widget.firstChild);
+            }
+        });
     }
 
     // Django espera índices consecutivos: se renumeran al agregar o quitar filas.
@@ -107,6 +118,7 @@
             if (quitar) { quitar.hidden = filas.length === 1; }
         });
         total.value = filas.length;
+        Array.prototype.forEach.call(filas, ubicarControlesTodas);
     }
 
     function agregar() {
@@ -119,7 +131,16 @@
 
     contenedor.addEventListener('change', function (evento) {
         var fila = evento.target.closest('[data-fila]');
-        if (fila) { actualizar(fila); }
+        if (!fila) { return; }
+        ['comision', 'unidad'].forEach(function (nombre) {
+            var seleccionar = campo(fila, nombre + '_todas');
+            if (evento.target !== seleccionar) { return; }
+            var disponibles = campos(fila, nombre).filter(function (casilla) { return !casilla.disabled; });
+            var quitarTodas = disponibles.length > 0 && disponibles.every(function (casilla) { return casilla.checked; });
+            disponibles.forEach(function (casilla) { casilla.checked = !quitarTodas; });
+            seleccionar.checked = quitarTodas ? false : disponibles.length > 0;
+        });
+        actualizar(fila);
     });
     contenedor.addEventListener('click', function (evento) {
         var boton = evento.target.closest('[data-quitar-fila]');
@@ -147,6 +168,7 @@
     });
 
     renumerar();
+    Array.prototype.forEach.call(contenedor.querySelectorAll('[data-fila]'), ubicarControlesTodas);
     avisar();
     Array.prototype.forEach.call(contenedor.querySelectorAll('[data-fila]'), actualizar);
 })();

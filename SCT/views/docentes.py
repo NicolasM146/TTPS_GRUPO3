@@ -106,7 +106,8 @@ def turno_detalle(request, pk):
         "turno": turno, "numeros": _numeros_comisiones(turno),
         "regulares": regulares, "externos": externos,
         "total": len(regulares) + len(externos),
-        "puede_suspender": turno.estado != "cancelado" and turno.fin > timezone.now(),
+        "puede_suspender": turno.estado_visible not in ("cancelado", "finalizado")
+                           and turno.fin > timezone.now(),
     })
 
 

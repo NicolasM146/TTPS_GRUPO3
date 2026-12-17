@@ -5,13 +5,13 @@
 
 {% block estilos_seccion %}
     {{ block.super }}
-    <link rel="stylesheet" href="{% static 'SCT/css/asignaciones.css' %}?v=3">
+    <link rel="stylesheet" href="{% static 'SCT/css/asignaciones.css' %}?v=4">
 {% endblock %}
 
 {% block gestion %}
 <section class="formulario-gestion formulario-asignacion">
     <h1>Asignación de docentes</h1>
-    <p>Elegí el docente y cargá una fila por cada asignación: <strong>materia → comisiones → unidades temáticas</strong>. En una misma fila podés marcar varias comisiones y varias unidades; se crea una asignación por cada combinación. Usá <strong>+</strong> para agregar más filas.</p>
+    <p>Elegí el docente y cargá una fila por cada asignación: <strong>cursada → comisiones → unidades temáticas</strong>. Al elegir una cursada solo aparecen sus comisiones y unidades; podés marcar varias o usar <strong>Agregar a todas</strong>. Se crea una asignación por cada combinación. Usá <strong>+</strong> para agregar más filas.</p>
 
     <details class="ayuda-modalidad">
         <summary>¿Qué diferencia hay entre fija y rotativa?</summary>
@@ -95,5 +95,5 @@
 
 {% block extra_js %}
     {{ block.super }}
-    <script defer src="{% static 'SCT/js/asignaciones.js' %}?v=4"></script>
+    <script defer src="{% static 'SCT/js/asignaciones.js' %}?v=5"></script>
 {% endblock %}

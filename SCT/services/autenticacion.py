@@ -54,10 +54,40 @@ def permitir_intento(ambito, valor):
 
 
 def permitir_peticion(request, ambito, identificador):
-    # Se ignoran cabeceras de proxy manipulables; dos límites independientes.
-    por_ip = permitir_intento(ambito + "_ip", request.META.get("REMOTE_ADDR", ""))
-    por_cuenta = permitir_intento(ambito + "_cuenta", identificador)
-    return por_ip and por_cuenta
+    return permitir_intento(ambito + "_cuenta", identificador)
+
+
+def _clave_limite_login(valor):
+    return hashlib.sha256(("login_cuenta:" + valor.strip().lower()).encode()).hexdigest()
+
+
+@transaction.atomic
+def login_permitido(identificador):
+    ahora = timezone.now()
+    clave = _clave_limite_login(identificador)
+    limite, _ = LimiteIntentos.objects.select_for_update().get_or_create(clave=clave, defaults={"inicio": ahora})
+    if limite.inicio + timedelta(seconds=900) <= ahora:
+        limite.inicio, limite.cantidad = ahora, 0
+        limite.save(update_fields=["inicio", "cantidad"])
+    return limite.cantidad < 5
+
+
+@transaction.atomic
+def registrar_fallo_login(identificador):
+    ahora = timezone.now()
+    clave = _clave_limite_login(identificador)
+    limite, _ = LimiteIntentos.objects.select_for_update().get_or_create(clave=clave, defaults={"inicio": ahora})
+    if limite.inicio + timedelta(seconds=900) <= ahora:
+        limite.inicio, limite.cantidad = ahora, 0
+    limite.cantidad += 1
+    limite.save(update_fields=["inicio", "cantidad"])
+    return limite.cantidad >= 5
+
+
+@transaction.atomic
+def reiniciar_intentos_login(identificador):
+    clave = _clave_limite_login(identificador)
+    LimiteIntentos.objects.filter(clave=clave).update(inicio=timezone.now(), cantidad=0)
 
 
 def _enviar(correo, enlace):

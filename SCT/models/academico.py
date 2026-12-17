@@ -148,9 +148,13 @@ class Turno(models.Model):
     @property
     def estado_visible(self):
         """Estado mostrado al usuario, sin persistir un estado temporal."""
-        if self.estado == EstadoCronograma.HABILITADO and self.inicio <= timezone.now():
+        if self.actividad.estado != EstadoCronograma.HABILITADO:
+            return self.actividad.estado
+        if self.estado != EstadoCronograma.HABILITADO:
+            return self.estado
+        if self.fin <= timezone.now():
             return EstadoCronograma.FINALIZADO
-        return self.estado
+        return EstadoCronograma.HABILITADO
 
     @property
     def estado_visible_etiqueta(self):

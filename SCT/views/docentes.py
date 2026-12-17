@@ -21,6 +21,8 @@ from SCT.forms.docentes import (
 from SCT.models import (
     Actividad, AsignacionDocente, CambioTransitorio, Inscripcion, Turno, TurnoComision,
 )
+from SCT.models.academico import EstadoCronograma
+from SCT.services.academico import motivo_no_eliminar_turno
 from SCT.services import docentes as doc
 from SCT.services.docentes import ErrorAsignacionFilas
 from SCT.services import sct_admin as adm
@@ -57,6 +59,10 @@ def turnos(request):
         catedra = form.cleaned_data["catedra"]
         unidad = form.cleaned_data["unidad"]
         tipo = form.cleaned_data["tipo"]
+    estado_turno = request.GET.get("estado", "habilitado")
+    estados_validos = {valor for valor, _ in EstadoCronograma.choices}
+    if estado_turno not in estados_validos:
+        estado_turno = "habilitado"
     qs = doc.turnos_del_docente(request.user).select_related(
         "actividad__tipo", "actividad__unidad__cursada__catedra",
     ).prefetch_related("turnocomision_set__comision")
@@ -70,32 +76,50 @@ def turnos(request):
         qs = qs.filter(actividad__tipo=tipo)
     if hasta:
         qs = qs.filter(inicio__date__lte=hasta)
+    ahora = timezone.now()
+    if estado_turno == EstadoCronograma.FINALIZADO:
+        qs = qs.filter(
+            Q(estado=EstadoCronograma.FINALIZADO)
+            | Q(actividad__estado=EstadoCronograma.FINALIZADO)
+            | Q(
+                estado=EstadoCronograma.HABILITADO,
+                actividad__estado=EstadoCronograma.HABILITADO,
+                fin__lte=ahora,
+            )
+        )
+    elif estado_turno == EstadoCronograma.HABILITADO:
+        qs = qs.filter(
+            estado=EstadoCronograma.HABILITADO,
+            actividad__estado=EstadoCronograma.HABILITADO,
+            fin__gt=ahora,
+        )
+    elif estado_turno in (EstadoCronograma.SUSPENDIDO, EstadoCronograma.CANCELADO):
+        qs = qs.filter(
+            Q(estado=estado_turno) | Q(actividad__estado=estado_turno)
+        )
+    else:
+        qs = qs.filter(estado=estado_turno)
     qs = qs.order_by("inicio", "pk")
     paginador = Paginator(qs, 12)
     pagina_solicitada = request.GET.get("pagina")
     if pagina_solicitada:
         pagina = paginador.get_page(pagina_solicitada)
     else:
-        proximo = qs.filter(inicio__gte=timezone.now()).first()
-        if proximo is None:
-            numero_pagina = paginador.num_pages
-        else:
-            anteriores = qs.filter(
-                Q(inicio__lt=proximo.inicio)
-                | Q(inicio=proximo.inicio, pk__lt=proximo.pk)
-            ).count()
-            numero_pagina = (anteriores // paginador.per_page) + 1
-        pagina = paginador.get_page(numero_pagina)
+        pagina = paginador.get_page(1)
     for turno in pagina:
         turno.numeros = _numeros_comisiones(turno)
         turno.catedra_id = turno.actividad.unidad.cursada.catedra_id
+        turno.actividad_estado = turno.actividad.estado
         turno.motivo_no_editar = motivo_no_editar_turno(turno)
+        turno.motivo_no_eliminar = motivo_no_eliminar_turno(turno)
     consulta = request.GET.copy()
     consulta.pop("pagina", None)
     return render(request, "docentes/turnos.html", {
         "formulario": form, "pagina": pagina, "consulta": consulta.urlencode(), "desde": desde,
         "es_admin": es_admin(request.user),
         "catedras_disponibles": form.fields["catedra"].queryset.exists(),
+        "estado_turno": estado_turno,
+        "estados_turno": EstadoCronograma.choices,
     })
 
 
@@ -278,7 +302,28 @@ def suspender_turno(request, pk):
     except Turno.DoesNotExist:
         raise Http404
     form = SuspensionForm(request.POST or None)
+    if turno.estado == EstadoCronograma.SUSPENDIDO:
+        if request.method == "POST" and form.is_valid():
+            turno.estado = EstadoCronograma.HABILITADO
+            turno.save(update_fields=["estado"])
+            messages.success(request, "El turno fue rehabilitado.")
+            return redirect("SCT:docente_turnos")
+        form.fields["motivo"].required = False
+        form.initial["motivo"] = ""
+        return render(request, "docentes/accion.html", {
+            "titulo": "Rehabilitar turno",
+            "resumen": [
+                f"Actividad: {turno.actividad.nombre} · {turno.actividad.unidad.cursada.catedra.nombre}",
+                f"Turno: {_hora(turno.inicio)} · {turno.aula}",
+                f"Estado actual: {turno.get_estado_display()}",
+            ],
+            "formulario": form, "boton": "Rehabilitar", "volver": "SCT:docente_turnos",
+            "rehabilitar": True,
+        })
     if request.method == "POST" and form.is_valid():
+        if form.cleaned_data["estado"] != EstadoCronograma.SUSPENDIDO:
+            form.add_error(None, "La única suspensión disponible es Suspender.")
+            return render(request, "docentes/accion.html", {"titulo": "Suspender turno", "formulario": form})
         try:
             resultado = adm.suspender_turno_y_cancelar_sct(
                 request.user, pk, form.cleaned_data["estado"], form.cleaned_data["motivo"],
@@ -289,7 +334,7 @@ def suspender_turno(request, pk):
             _avisar_suspension(request, resultado)
             return redirect("SCT:docente_turnos")
     return render(request, "docentes/accion.html", {
-        "titulo": "Suspender o cancelar turno",
+        "titulo": "Suspender turno",
         "resumen": [
             f"Actividad: {turno.actividad.nombre} · {turno.actividad.unidad.cursada.catedra.nombre}",
             f"Turno: {_hora(turno.inicio)} · {turno.aula}",
@@ -299,12 +344,14 @@ def suspender_turno(request, pk):
                        "automáticamente los cambios transitorios que iban hacia él.",
         "formulario": form, "boton": "Confirmar", "peligro": True, "volver": "SCT:docente_turnos",
         "mostrar_botones_estado": True, "estado_actual": turno.estado,
+        "opciones_suspension": True,
+        "actividad_id": turno.actividad_id,
         "titulo_suspender": "¿Suspender el turno?",
         "mensaje_suspender": "El turno quedará suspendido y se cancelarán los SCT activos "
                              "que iban hacia él.",
-        "titulo_cancelar": "¿Cancelar el turno?",
-        "mensaje_cancelar": "El turno quedará cancelado y se cancelarán los SCT activos "
-                            "que iban hacia él.",
+        "titulo_suspender_actividad": "¿Suspender la actividad completa?",
+        "mensaje_suspender_actividad": "Todos los turnos de la actividad quedarán suspendidos "
+                                       "y se cancelarán sus SCT activos.",
     })
 
 
@@ -316,6 +363,23 @@ def suspender_actividad(request, pk):
     except Actividad.DoesNotExist:
         raise Http404
     form = SuspensionForm(request.POST or None)
+    if actividad.estado == EstadoCronograma.SUSPENDIDO:
+        if request.method == "POST" and form.is_valid():
+            actividad.estado = EstadoCronograma.HABILITADO
+            actividad.save(update_fields=["estado"])
+            messages.success(request, "La actividad completa fue rehabilitada.")
+            return redirect("SCT:docente_turnos")
+        form.fields["motivo"].required = False
+        form.initial["motivo"] = ""
+        return render(request, "docentes/accion.html", {
+            "titulo": "Rehabilitar actividad completa",
+            "resumen": [
+                f"Actividad: {actividad.nombre} · {actividad.unidad.cursada.catedra.nombre} · Unidad {actividad.unidad.numero}",
+                f"Estado actual: {actividad.get_estado_display()}",
+            ],
+            "formulario": form, "boton": "Rehabilitar", "volver": "SCT:docente_turnos",
+            "rehabilitar": True,
+        })
     if request.method == "POST" and form.is_valid():
         try:
             resultado = adm.suspender_actividad_y_cancelar_sct(
@@ -327,7 +391,7 @@ def suspender_actividad(request, pk):
             _avisar_suspension(request, resultado)
             return redirect("SCT:docente_turnos")
     return render(request, "docentes/accion.html", {
-        "titulo": "Suspender o cancelar actividad completa",
+        "titulo": "Suspender actividad completa",
         "resumen": [
             f"Actividad: {actividad.nombre} · {actividad.unidad.cursada.catedra.nombre} · Unidad {actividad.unidad.numero}",
             f"Estado actual: {actividad.get_estado_display()}",
@@ -339,9 +403,6 @@ def suspender_actividad(request, pk):
         "titulo_suspender": "¿Suspender la actividad completa?",
         "mensaje_suspender": "La actividad y todos sus turnos quedarán suspendidos; se cancelarán "
                              "sus SCT activos.",
-        "titulo_cancelar": "¿Cancelar la actividad completa?",
-        "mensaje_cancelar": "La actividad y todos sus turnos quedarán cancelados; se cancelarán "
-                            "sus SCT activos.",
     })
 
 

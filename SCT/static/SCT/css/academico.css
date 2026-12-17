@@ -243,6 +243,7 @@ small { display: block; margin-top: 7px; color: #5a6f68; }
     background: #efe7fb;
     color: #5b3a99;
 }
+.boton--accion-bloqueada { opacity: .45; cursor: not-allowed; pointer-events: none; }
 .turno-cupo {
     color: #23634f;
     font-size: 14px;

@@ -43,6 +43,16 @@
         <a class="boton boton--primario" href="{% url 'SCT:materia_recurso_nuevo' catedra.pk 'cursadas' %}">Nueva cursada</a>
     </div>
 
+    <form method="get" class="filtro-turnos" aria-label="Filtrar turnos por estado">
+        <label for="estado-turno">Estado de los turnos</label>
+        <select id="estado-turno" name="estado_turno" onchange="this.form.submit()">
+            <option value="habilitado" {% if filtro_estado_turno == 'habilitado' %}selected{% endif %}>Habilitado</option>
+            {% for valor, etiqueta in estados_turno %}
+                {% if valor != 'habilitado' and valor != 'finalizado' %}<option value="{{ valor }}" {% if filtro_estado_turno == valor %}selected{% endif %}>{{ etiqueta }}</option>{% endif %}
+            {% endfor %}
+            <option value="" {% if not filtro_estado_turno %}selected{% endif %}>Todos los estados</option>
+        </select>
+    </form>
     {% for cursada in estructura %}
         <article class="cursada{% if cursada.obj.desactivada_en %} cursada--desactivada{% endif %}" id="cursada-{{ cursada.obj.pk }}">
             <div class="cursada__cabecera">
@@ -134,14 +144,18 @@
                                                 <span class="turno-fila__horario">{{ t.obj.inicio|date:"d/m/Y H:i" }}–{{ t.obj.fin|date:"H:i" }}</span>
                                                 <span class="turno-fila__detalle">{{ t.obj.aula }} · Cupo {{ t.obj.capacidad }} · Com. {{ t.comisiones|join:", " }}</span>
                                                 <span class="nivel {% if t.obj.estado_visible == 'habilitado' %}nivel--ok{% elif t.obj.estado_visible == 'suspendido' %}nivel--advertencia{% elif t.obj.estado_visible == 'finalizado' %}nivel--neutro{% else %}nivel--critica{% endif %}">{{ t.obj.estado_visible_etiqueta }}</span>
-                                                {% if t.motivo_no_editar %}
+                                                {% if t.obj.estado != 'habilitado' or t.motivo_no_editar %}
                                                     <button class="turno-fila__editar boton boton--secundario boton--edicion-bloqueada" type="button"
-                                                            data-motivo-edicion aria-expanded="false"
-                                                            aria-controls="motivo-edicion-turno-{{ t.obj.pk }}"
-                                                            title="{{ t.motivo_no_editar }}">Editar turno</button>
-                                                    <p class="motivo-edicion" id="motivo-edicion-turno-{{ t.obj.pk }}" role="alert" hidden>{{ t.motivo_no_editar }}</p>
+                                                            disabled aria-disabled="true" title="{{ t.motivo_no_editar|default:'Solo se pueden editar turnos habilitados.' }}">Editar turno</button>
                                                 {% else %}
                                                     <a class="turno-fila__editar" href="{% url 'SCT:materia_recurso_editar' catedra.pk 'turnos' t.obj.pk %}">Editar turno</a>
+                                                {% endif %}
+                                                {% if t.obj.estado_visible == 'habilitado' %}
+                                                    <a class="boton boton--advertencia" href="{% url 'SCT:docente_turno_suspender' t.obj.pk %}">Suspender</a>
+                                                {% else %}
+                                                    <button class="boton boton--advertencia boton--accion-bloqueada" type="button"
+                                                            disabled aria-disabled="true"
+                                                            title="Solo se pueden suspender turnos habilitados.">Suspender</button>
                                                 {% endif %}
                                             </li>
                                         {% endfor %}
@@ -151,14 +165,18 @@
                                                 <span class="turno-fila__horario">{{ t.obj.inicio|date:"d/m/Y H:i" }}–{{ t.obj.fin|date:"H:i" }}</span>
                                                 <span class="turno-fila__detalle">{{ t.obj.aula }} · Cupo {{ t.obj.capacidad }} · Comisiones habilitadas: {{ t.comisiones|join:", " }}</span>
                                                 <span class="nivel {% if t.obj.estado_visible == 'habilitado' %}nivel--ok{% elif t.obj.estado_visible == 'suspendido' %}nivel--advertencia{% elif t.obj.estado_visible == 'finalizado' %}nivel--neutro{% else %}nivel--critica{% endif %}">{{ t.obj.estado_visible_etiqueta }}</span>
-                                                {% if t.motivo_no_editar %}
+                                                {% if t.obj.estado != 'habilitado' or t.motivo_no_editar %}
                                                     <button class="turno-fila__editar boton boton--secundario boton--edicion-bloqueada" type="button"
-                                                            data-motivo-edicion aria-expanded="false"
-                                                            aria-controls="motivo-edicion-turno-{{ t.obj.pk }}"
-                                                            title="{{ t.motivo_no_editar }}">Editar</button>
-                                                    <p class="motivo-edicion" id="motivo-edicion-turno-{{ t.obj.pk }}" role="alert" hidden>{{ t.motivo_no_editar }}</p>
+                                                            disabled aria-disabled="true" title="{{ t.motivo_no_editar|default:'Solo se pueden editar turnos habilitados.' }}">Editar</button>
                                                 {% else %}
                                                     <a class="turno-fila__editar" href="{% url 'SCT:materia_recurso_editar' catedra.pk 'turnos' t.obj.pk %}">Editar</a>
+                                                {% endif %}
+                                                {% if t.obj.estado_visible == 'habilitado' %}
+                                                    <a class="boton boton--advertencia" href="{% url 'SCT:docente_turno_suspender' t.obj.pk %}">Suspender</a>
+                                                {% else %}
+                                                    <button class="boton boton--advertencia boton--accion-bloqueada" type="button"
+                                                            disabled aria-disabled="true"
+                                                            title="Solo se pueden suspender turnos habilitados.">Suspender</button>
                                                 {% endif %}
                                             </li>
                                         {% endfor %}

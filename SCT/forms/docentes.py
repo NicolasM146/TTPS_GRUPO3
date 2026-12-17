@@ -327,11 +327,14 @@ class MotivoForm(forms.Form):
 
 
 class SuspensionForm(MotivoForm):
-    """RF10: el turno o la actividad pasa a Suspendido o Cancelado."""
-    estado = forms.ChoiceField(label="Nuevo estado", choices=[
-        ("suspendido", "Suspendido"), ("cancelado", "Cancelado"),
-    ])
-    field_order = ["estado", "motivo"]
+    """RF10: el turno o la actividad pasa a Suspendido."""
+    estado = forms.CharField(initial="suspendido", required=False, widget=forms.HiddenInput())
+
+    def clean_estado(self):
+        estado = self.cleaned_data.get("estado") or "suspendido"
+        if estado != "suspendido":
+            raise ValidationError("La única suspensión disponible es Suspendido.")
+        return estado
 
 
 class ExcepcionalForm(forms.Form):

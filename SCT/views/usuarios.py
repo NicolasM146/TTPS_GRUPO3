@@ -63,11 +63,26 @@ def ingresar(request):
     if request.method == "POST" and form.is_valid():
         datos = form.cleaned_data
         u = None
-        if auth.permitir_peticion(request, "login", datos["identificador"]):
+        if auth.login_permitido(datos["identificador"]):
             u = authenticate(request, username=datos["identificador"], password=datos["password"])
         if u:
+            auth.reiniciar_intentos_login(datos["identificador"])
             login(request, u)
             return redirect(destino(u))
+        if not auth.login_permitido(datos["identificador"]):
+            form.add_error(
+                None,
+                "Tu cuenta fue bloqueada por acumular 5 intentos fallidos de inicio de sesión. "
+                "Intentá nuevamente en 15 minutos.",
+            )
+            return pantalla_form(request, "Iniciar sesión", form, acceso=True)
+        if auth.registrar_fallo_login(datos["identificador"]):
+            form.add_error(
+                None,
+                "Tu cuenta fue bloqueada por alcanzar el límite de 5 intentos fallidos de inicio de sesión. "
+                "Intentá nuevamente en 15 minutos.",
+            )
+            return pantalla_form(request, "Iniciar sesión", form, acceso=True)
         form.add_error(None, "No se pudo iniciar sesión. Revisá tus credenciales o intentá nuevamente más tarde.")
     return pantalla_form(request, "Iniciar sesión", form, acceso=True)
 

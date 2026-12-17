@@ -17,6 +17,7 @@ from SCT.forms.academico import formulario
 from SCT.models import (
     Actividad, Catedra, Comision, Cursada, Inscripcion, PerfilUsuario, Turno, Unidad,
 )
+from SCT.models.academico import EstadoCronograma
 from SCT.services.academico import (
     FILTROS_CURSADA_ACTIVA, MODELOS, catedras_visibles, cronograma_inscripciones,
     desactivar_cursada, eliminar_actividad, eliminar_catedra, eliminar_turno, es_admin,
@@ -199,7 +200,7 @@ RESTRICCION_CAMPOS = {
 }
 
 
-def _estructura_materia(catedra, cursadas=None):
+def _estructura_materia(catedra, cursadas=None, estado_turno="habilitado"):
     """Cursadas → comisiones y unidades → actividades → turnos de una cátedra."""
     if cursadas is None:
         cursadas = Cursada.objects.filter(catedra=catedra)
@@ -221,19 +222,25 @@ def _estructura_materia(catedra, cursadas=None):
             for actividad in Actividad.objects.filter(unidad=unidad).select_related(
                 "tipo",
             ).order_by("nombre"):
-                turnos = [
+                turnos_todos = [
                     {
                         "obj": turno,
                         "comisiones": sorted(
                             turno.comisiones.values_list("numero", flat=True),
                         ),
                         "motivo_no_editar": motivo_no_editar_turno(turno),
+                        "motivo_no_eliminar": motivo_no_eliminar_turno(turno),
                     }
                     for turno in Turno.objects.filter(actividad=actividad).order_by("inicio")
+                ]
+                turnos = [
+                    t for t in turnos_todos
+                    if not estado_turno or t["obj"].estado == estado_turno
                 ]
                 actividades.append({
                     "obj": actividad,
                     "turnos": turnos,
+                    "turnos_todos": turnos_todos,
                     "turnos_habituales": [turno for turno in turnos if not turno["obj"].es_recuperacion],
                     "turnos_recuperacion": [turno for turno in turnos if turno["obj"].es_recuperacion],
                 })
@@ -266,9 +273,13 @@ def materia_detalle(request, pk):
     pagina = Paginator(cursadas, 5).get_page(request.GET.get("pagina"))
     return render(request, "academico/materia_detalle.html", {
         "catedra": catedra,
-        "estructura": _estructura_materia(catedra, pagina),
+        "estructura": _estructura_materia(
+            catedra, pagina, request.GET.get("estado_turno", "habilitado"),
+        ),
         "pagina": pagina,
         "consulta": query.urlencode(),
+        "estados_turno": EstadoCronograma.choices,
+        "filtro_estado_turno": request.GET.get("estado_turno", "habilitado"),
         "alumnos_activos": Inscripcion.objects.filter(
             cursada__catedra=catedra, fecha_baja__isnull=True,
         ).count(),
@@ -363,8 +374,15 @@ def materia_recurso(request, pk, recurso, obj_pk=None, recuperacion=False):
     estado_accion_error = None
     if (
         recurso == "turnos" and instancia is not None and instancia.pk
-        and estado_accion in ("suspendido", "cancelado")
+        and estado_accion in ("suspendido", "rehabilitar")
     ):
+        if estado_accion == "rehabilitar":
+            instancia.estado = EstadoCronograma.HABILITADO
+            instancia.save(update_fields=["estado"])
+            messages.success(request, "El turno fue rehabilitado.")
+            if volver_listado:
+                return redirect("SCT:docente_turnos")
+            return redirect(_volver(catedra, _ancla(instancia)))
         motivo = motivo_estado_valor.strip()
         if not motivo:
             estado_accion_error = "Indicá el motivo del cambio de estado."
@@ -467,6 +485,14 @@ def materia_recurso(request, pk, recurso, obj_pk=None, recuperacion=False):
         "actividad_turno": instancia.actividad.nombre if edicion_turno else None,
         "dia_turno": timezone.localtime(instancia.inicio).date() if edicion_turno else None,
         "url_tipo_actividad": url_tipo_actividad,
+        "motivo_no_eliminar_turno": (
+            motivo_no_eliminar_turno(instancia) if edicion_turno else None
+        ),
+        "url_eliminar_turno": (
+            reverse("SCT:materia_turno_eliminar", args=[catedra.pk, instancia.pk])
+            if edicion_turno and not motivo_no_eliminar_turno(instancia)
+            else None
+        ),
         "url_cancelar": (
             f"{reverse('SCT:docente_turnos_crear')}?catedra={catedra.pk}" if volver_turnos
             else reverse("SCT:docente_turnos") if volver_listado

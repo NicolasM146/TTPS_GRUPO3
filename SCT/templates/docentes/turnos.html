@@ -11,8 +11,16 @@
 <div class="turnos-filtros-barra">
     <form class="usuarios-busqueda turnos-filtros" method="get" data-filtro-turnos>
         {{ formulario.as_div }}
-        <button class="boton boton--primario" type="submit">Filtrar</button>
-        <a class="boton boton--secundario" href="{% url 'SCT:docente_turnos' %}">Limpiar</a>
+        <div class="turnos-filtro-estado">
+            <label for="filtro-estado-turno">Estado:</label>
+            <select id="filtro-estado-turno" name="estado">
+                {% for valor, etiqueta in estados_turno %}<option value="{{ valor }}" {% if estado_turno == valor %}selected{% endif %}>{{ etiqueta }}</option>{% endfor %}
+            </select>
+        </div>
+        <div class="turnos-filtros-acciones">
+            <button class="boton boton--primario" type="submit">Filtrar</button>
+            <a class="boton boton--secundario" href="{% url 'SCT:docente_turnos' %}">Limpiar</a>
+        </div>
     </form>
 </div>
 <div class="tabla-scroll" role="region" aria-label="Turnos" tabindex="0">
@@ -42,15 +50,26 @@
                     <td>
                         <div class="acciones-fila">
                             <a class="boton boton--secundario" href="{% url 'SCT:docente_turno' turno.pk %}">Ver</a>
-                            {% if turno.motivo_no_editar %}
+                            {% if turno.estado_visible != 'habilitado' or turno.motivo_no_editar %}
                                 <button class="boton boton--secundario boton--edicion-bloqueada" type="button"
-                                        data-motivo-edicion aria-expanded="false"
-                                        aria-controls="motivo-edicion-{{ turno.pk }}"
-                                        title="{{ turno.motivo_no_editar }}">Editar</button>
+                                        disabled aria-disabled="true"
+                                        title="{{ turno.motivo_no_editar|default:'Solo se pueden editar turnos habilitados.' }}">Editar</button>
                             {% else %}
                                 <a class="boton boton--secundario" href="{% url 'SCT:materia_recurso_editar' turno.catedra_id 'turnos' turno.pk %}?volver=listado">Editar</a>
                             {% endif %}
-                            <a class="boton boton--peligro" href="{% url 'SCT:materia_turno_eliminar' turno.catedra_id turno.pk %}">Eliminar</a>
+                            {% if turno.estado_visible == 'habilitado' %}
+                                <a class="boton boton--advertencia" href="{% url 'SCT:docente_turno_suspender' turno.pk %}">Suspender</a>
+                            {% elif turno.estado_visible == 'suspendido' %}
+                                {% if turno.actividad_estado == 'suspendido' %}
+                                    <a class="boton boton--primario" href="{% url 'SCT:docente_actividad_suspender' turno.actividad_id %}">Rehabilitar</a>
+                                {% else %}
+                                    <a class="boton boton--primario" href="{% url 'SCT:docente_turno_suspender' turno.pk %}">Rehabilitar</a>
+                                {% endif %}
+                            {% else %}
+                                <button class="boton boton--advertencia boton--accion-bloqueada" type="button"
+                                        disabled aria-disabled="true"
+                                        title="Solo se pueden suspender turnos habilitados o rehabilitar turnos suspendidos.">Suspendido</button>
+                            {% endif %}
                         </div>
                         {% if turno.motivo_no_editar %}
                             <p class="motivo-edicion" id="motivo-edicion-{{ turno.pk }}" role="alert" hidden>{{ turno.motivo_no_editar }}</p>

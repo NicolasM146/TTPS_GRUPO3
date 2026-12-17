@@ -66,21 +66,33 @@
             <a class="boton boton--secundario" href="{% url volver %}">Volver</a>
             {% if mostrar_botones_estado %}
                 {% if estado_actual == 'habilitado' %}
-                    <button class="boton boton--advertencia-solid" type="submit"
-                            name="estado" value="suspendido"
-                            data-confirmacion-titulo="{{ titulo_suspender }}"
-                            data-confirmacion-mensaje="{{ mensaje_suspender }}"
-                            data-confirmacion-tono="advertencia">Suspender</button>
-                {% endif %}
-                {% if estado_actual != 'cancelado' %}
-                    <button class="boton boton--peligro-solid" type="submit"
-                            name="estado" value="cancelado"
-                            data-confirmacion-titulo="{{ titulo_cancelar }}"
-                            data-confirmacion-mensaje="{{ mensaje_cancelar }}"
-                            data-confirmacion-tono="peligro">Cancelar</button>
+                    {% if opciones_suspension %}
+                        <button class="boton boton--advertencia-solid" type="submit"
+                                name="estado" value="suspendido"
+                                data-confirmacion-titulo="{{ titulo_suspender }}"
+                                data-confirmacion-mensaje="{{ mensaje_suspender }}"
+                                data-confirmacion-tono="advertencia">Suspender turno</button>
+                        <button class="boton boton--peligro-solid" type="submit"
+                                name="estado" value="suspendido"
+                                formaction="{% url 'SCT:docente_actividad_suspender' actividad_id %}"
+                                data-confirmacion-titulo="{{ titulo_suspender_actividad }}"
+                                data-confirmacion-mensaje="{{ mensaje_suspender_actividad }}"
+                                data-confirmacion-tono="peligro">Suspender actividad completa</button>
+                    {% else %}
+                        <button class="boton boton--advertencia-solid" type="submit"
+                                name="estado" value="suspendido"
+                                data-confirmacion-titulo="{{ titulo_suspender }}"
+                                data-confirmacion-mensaje="{{ mensaje_suspender }}"
+                                data-confirmacion-tono="advertencia">Suspender</button>
+                    {% endif %}
                 {% endif %}
             {% else %}
-                <button class="boton {% if peligro %}boton--peligro-solid{% else %}boton--primario{% endif %}" type="submit">{{ boton }}</button>
+                <button class="boton {% if peligro %}boton--peligro-solid{% else %}boton--primario{% endif %}" type="submit"
+                        {% if rehabilitar %}
+                        data-confirmacion-titulo="¿Rehabilitar?"
+                        data-confirmacion-mensaje="El elemento volverá a estar habilitado."
+                        data-confirmacion-tono="primario"
+                        {% endif %}>{{ boton }}</button>
             {% endif %}
         </div>
     </form>

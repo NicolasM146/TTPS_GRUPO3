@@ -54,6 +54,9 @@
         <div class="formulario-acciones">
             {% url 'SCT:materias' as url_materias %}
             <a class="boton boton--secundario" href="{{ url_cancelar|default:url_materias }}">Cancelar</a>
+            {% if url_eliminar_turno %}
+                <a class="boton boton--peligro" href="{{ url_eliminar_turno }}">Eliminar turno</a>
+            {% endif %}
             <button class="boton boton--primario" type="submit"{% if motivo_bloqueo %} disabled{% endif %}>
                 {% if editando %}Guardar cambios{% else %}Crear{% endif %}
             </button>
@@ -68,7 +71,7 @@
                     {% if estado_turno == 'habilitado' %}Habilitado{% elif estado_turno == 'suspendido' %}Suspendido{% else %}Cancelado{% endif %}
                 </span>
             </p>
-            <p>Suspender o cancelar el turno deshabilita nuevas solicitudes y cancela los SCT activos que iban hacia él.</p>
+            <p>Suspender el turno deshabilita nuevas solicitudes y cancela los SCT activos que iban hacia él.</p>
             {% if estado_accion_error %}
                 <p role="alert" class="errorlist">{{ estado_accion_error }}</p>
             {% endif %}
@@ -91,12 +94,13 @@
                                 data-confirmacion-titulo="¿Suspender el turno?"
                                 data-confirmacion-mensaje="El turno quedará suspendido y se cancelarán los SCT activos que iban hacia él."
                                 data-confirmacion-tono="advertencia">Suspender turno</button>
+                    {% elif estado_turno == 'suspendido' %}
+                        <button class="boton boton--primario" type="submit"
+                                name="accion_estado" value="rehabilitar"
+                                data-confirmacion-titulo="¿Rehabilitar el turno?"
+                                data-confirmacion-mensaje="El turno volverá a estar habilitado."
+                                data-confirmacion-tono="primario">Rehabilitar turno</button>
                     {% endif %}
-                    <button class="boton boton--peligro-solid" type="submit"
-                            name="accion_estado" value="cancelado"
-                            data-confirmacion-titulo="¿Cancelar el turno?"
-                            data-confirmacion-mensaje="El turno quedará cancelado y se cancelarán los SCT activos que iban hacia él."
-                            data-confirmacion-tono="peligro">Cancelar turno</button>
                 </div>
             </form>
         </section>

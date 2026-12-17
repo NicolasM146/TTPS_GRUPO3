@@ -469,6 +469,51 @@ def _unidades_visibles(cursadas, ahora):
     return visibles
 
 
+def _docentes_por_turno(turnos):
+    """Nombre del docente asignado a cada turno (fija por comisión/unidad o rotativa)."""
+    if not turnos:
+        return {}
+    turno_ids = [turno.pk for turno in turnos]
+    unidad_ids = {turno.actividad.unidad_id for turno in turnos}
+    comision_ids = {
+        vinculo.comision_id for turno in turnos for vinculo in turno.turnocomision_set.all()
+    }
+    asignaciones = AsignacionDocente.objects.filter(
+        unidad_id__in=unidad_ids,
+        docente__rol=PerfilUsuario.Rol.DOCENTE,
+        docente__desactivado_en__isnull=True,
+    ).filter(
+        Q(turno_id__in=turno_ids)
+        | Q(
+            modalidad=AsignacionDocente.Modalidad.FIJA,
+            turno__isnull=True,
+            comision_id__in=comision_ids,
+        )
+    ).select_related("docente__usuario")
+    resultado = {}
+    for turno in turnos:
+        comisiones = {vinculo.comision_id for vinculo in turno.turnocomision_set.all()}
+        nombres = {}
+        for asignacion in asignaciones:
+            if asignacion.unidad_id != turno.actividad.unidad_id:
+                continue
+            aplica = asignacion.turno_id == turno.pk or (
+                asignacion.modalidad == AsignacionDocente.Modalidad.FIJA
+                and asignacion.turno_id is None
+                and asignacion.comision_id in comisiones
+            )
+            if aplica:
+                usuario = asignacion.docente.usuario
+                nombre = (
+                    usuario.get_full_name().strip()
+                    or asignacion.docente.correo
+                    or usuario.get_username()
+                )
+                nombres[asignacion.docente_id] = nombre
+        resultado[turno.pk] = sorted(nombres.values())
+    return resultado
+
+
 def cronograma_inscripciones(inscripciones, cursada_id=None):
     ahora = timezone.now()
     if cursada_id is not None:
@@ -478,14 +523,15 @@ def cronograma_inscripciones(inscripciones, cursada_id=None):
         for inscripcion in inscripciones.select_related("comision")
     }
     unidades = _unidades_visibles(por_cursada, ahora)
-    turnos = Turno.objects.filter(
+    turnos = list(Turno.objects.filter(
         actividad__unidad_id__in=[unidad.pk for unidad in unidades],
         estado="habilitado", actividad__estado="habilitado",
     ).select_related(
         "actividad__unidad__cursada__catedra", "actividad__tipo",
-    ).prefetch_related("turnocomision_set__comision")
+    ).prefetch_related("turnocomision_set__comision").order_by("inicio"))
+    docentes_por_turno = _docentes_por_turno(turnos)
     resultado = []
-    for turno in turnos.order_by("inicio"):
+    for turno in turnos:
         unidad = turno.actividad.unidad
         catedra = unidad.cursada.catedra
         inscripcion = por_cursada[unidad.cursada_id]
@@ -526,6 +572,7 @@ def cronograma_inscripciones(inscripciones, cursada_id=None):
             "turno": turno, "habitual": habitual, "disponibles": disponibles,
             "comision_habitual": inscripcion.comision.numero,
             "comisiones": comisiones,
+            "docentes": docentes_por_turno.get(turno.pk, []),
             "habilitado": habilitado,
             "estado": estado,
         })

@@ -134,7 +134,15 @@
                                                 <span class="turno-fila__horario">{{ t.obj.inicio|date:"d/m/Y H:i" }}–{{ t.obj.fin|date:"H:i" }}</span>
                                                 <span class="turno-fila__detalle">{{ t.obj.aula }} · Cupo {{ t.obj.capacidad }} · Com. {{ t.comisiones|join:", " }}</span>
                                                 <span class="nivel {% if t.obj.estado == 'habilitado' %}nivel--ok{% elif t.obj.estado == 'suspendido' %}nivel--advertencia{% else %}nivel--critica{% endif %}">{{ t.obj.get_estado_display }}</span>
-                                                <a class="turno-fila__editar" href="{% url 'SCT:materia_recurso_editar' catedra.pk 'turnos' t.obj.pk %}">Editar turno</a>
+                                                {% if t.motivo_no_editar %}
+                                                    <button class="turno-fila__editar boton boton--secundario boton--edicion-bloqueada" type="button"
+                                                            data-motivo-edicion aria-expanded="false"
+                                                            aria-controls="motivo-edicion-turno-{{ t.obj.pk }}"
+                                                            title="{{ t.motivo_no_editar }}">Editar turno</button>
+                                                    <p class="motivo-edicion" id="motivo-edicion-turno-{{ t.obj.pk }}" role="alert" hidden>{{ t.motivo_no_editar }}</p>
+                                                {% else %}
+                                                    <a class="turno-fila__editar" href="{% url 'SCT:materia_recurso_editar' catedra.pk 'turnos' t.obj.pk %}">Editar turno</a>
+                                                {% endif %}
                                             </li>
                                         {% endfor %}
                                         {% for t in a.turnos_recuperacion %}
@@ -143,7 +151,15 @@
                                                 <span class="turno-fila__horario">{{ t.obj.inicio|date:"d/m/Y H:i" }}–{{ t.obj.fin|date:"H:i" }}</span>
                                                 <span class="turno-fila__detalle">{{ t.obj.aula }} · Cupo {{ t.obj.capacidad }} · Comisiones habilitadas: {{ t.comisiones|join:", " }}</span>
                                                 <span class="nivel {% if t.obj.estado == 'habilitado' %}nivel--ok{% elif t.obj.estado == 'suspendido' %}nivel--advertencia{% else %}nivel--critica{% endif %}">{{ t.obj.get_estado_display }}</span>
-                                                <a class="turno-fila__editar" href="{% url 'SCT:materia_recurso_editar' catedra.pk 'turnos' t.obj.pk %}">Editar</a>
+                                                {% if t.motivo_no_editar %}
+                                                    <button class="turno-fila__editar boton boton--secundario boton--edicion-bloqueada" type="button"
+                                                            data-motivo-edicion aria-expanded="false"
+                                                            aria-controls="motivo-edicion-turno-{{ t.obj.pk }}"
+                                                            title="{{ t.motivo_no_editar }}">Editar</button>
+                                                    <p class="motivo-edicion" id="motivo-edicion-turno-{{ t.obj.pk }}" role="alert" hidden>{{ t.motivo_no_editar }}</p>
+                                                {% else %}
+                                                    <a class="turno-fila__editar" href="{% url 'SCT:materia_recurso_editar' catedra.pk 'turnos' t.obj.pk %}">Editar</a>
+                                                {% endif %}
                                             </li>
                                         {% endfor %}
                                         {% if not a.turnos_habituales and not a.turnos_recuperacion %}
@@ -171,4 +187,5 @@
 {% block extra_js %}
     {{ block.super }}
     <script defer src="{% static 'SCT/js/desplegables-ancla.js' %}?v=1"></script>
+    <script defer src="{% static 'SCT/js/motivo-edicion.js' %}?v=1"></script>
 {% endblock %}

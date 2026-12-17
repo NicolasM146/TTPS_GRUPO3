@@ -370,6 +370,17 @@ class AcademicoTests(TestCase):
         self.assertIn("hora_fin", form.errors)
         self.assertIn("capacidad", form.errors)
 
+    def test_cronograma_muestra_docente_asignado_y_omite_si_no_hay(self):
+        self.docente.first_name = "Dora"
+        self.docente.last_name = "Docente"
+        self.docente.save(update_fields=["first_name", "last_name"])
+        filas = {fila["turno"].pk: fila for fila in cronograma_alumno(self.alumno.usuario)}
+        self.assertEqual(filas[self.turnos[0].pk]["docentes"], ["Dora Docente"])
+        self.assertEqual(filas[self.turnos[1].pk]["docentes"], [])
+        self.client.force_login(self.alumno.usuario)
+        respuesta = self.client.get(reverse("SCT:cronograma"))
+        self.assertContains(respuesta, "Docente: Dora Docente")
+
     def test_solo_alumno_autorizado_ve_recuperacion(self):
         turno = self.turnos[1]
         turno.es_recuperacion = True

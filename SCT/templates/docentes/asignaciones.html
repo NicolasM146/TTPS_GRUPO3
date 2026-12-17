@@ -5,28 +5,29 @@
 
 {% block estilos_seccion %}
     {{ block.super }}
-    <link rel="stylesheet" href="{% static 'SCT/css/asignaciones.css' %}?v=2">
+    <link rel="stylesheet" href="{% static 'SCT/css/asignaciones.css' %}?v=3">
 {% endblock %}
 
 {% block gestion %}
 <section class="formulario-gestion formulario-asignacion">
     <h1>Asignación de docentes</h1>
-    <p>Elegí el docente y cargá una fila por cada asignación: <strong>materia → comisión → unidad</strong>. Usá <strong>+</strong> para agregar más filas.</p>
+    <p>Elegí el docente y cargá una fila por cada asignación: <strong>materia → comisiones → unidades temáticas</strong>. En una misma fila podés marcar varias comisiones y varias unidades; se crea una asignación por cada combinación. Usá <strong>+</strong> para agregar más filas.</p>
 
     <details class="ayuda-modalidad">
         <summary>¿Qué diferencia hay entre fija y rotativa?</summary>
         <dl>
             <dt>Fija</dt>
             <dd>
-                El docente queda asignado a una comisión durante <strong>toda una unidad</strong>, sin elegir un turno
-                puntual. Es el caso normal: «la docente Dora da la comisión 1 en la unidad 2». Ve todos los turnos
-                habituales de esa comisión en esa unidad. El turno se deja vacío.
+                El docente queda asignado a una o más comisiones durante <strong>toda una unidad</strong>, sin
+                elegir un turno puntual. Es el caso normal: «la docente Dora da la comisión 1 en la unidad 2». Ve
+                todos los turnos habituales de esa comisión en esa unidad. El turno se deja vacío.
             </dd>
             <dt>Rotativa</dt>
             <dd>
-                El docente queda asignado a <strong>un turno específico</strong> (una fecha y actividad puntual). Sirve
-                para reemplazos o para quien cubre solo ciertas clases. Ve únicamente ese turno y el turno es
-                obligatorio. Si cubre tres clases, se cargan tres filas rotativas.
+                El docente queda asignado a <strong>un turno específico</strong> (una fecha y actividad puntual) de
+                una sola unidad; podés marcar varias comisiones habilitadas para ese turno. Sirve para reemplazos o
+                para quien cubre solo ciertas clases. Ve únicamente ese turno y el turno es obligatorio. Si cubre
+                tres clases, se cargan tres filas rotativas.
             </dd>
         </dl>
     </details>
@@ -94,5 +95,5 @@
 
 {% block extra_js %}
     {{ block.super }}
-    <script defer src="{% static 'SCT/js/asignaciones.js' %}?v=3"></script>
+    <script defer src="{% static 'SCT/js/asignaciones.js' %}?v=4"></script>
 {% endblock %}

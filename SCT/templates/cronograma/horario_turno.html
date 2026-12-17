@@ -4,4 +4,7 @@
         {{ turno.inicio|date:"H:i" }}–{% if turno.inicio|date:"Ymd" != turno.fin|date:"Ymd" %}{{ turno.fin|date:"d/m/Y, H:i" }}{% else %}{{ turno.fin|date:"H:i" }}{% endif %}
     </span>
     <span class="horario-turno__aula">{{ turno.aula }}</span>
+    {% if docentes %}
+        <span class="horario-turno__docentes">Docente{% if docentes|length > 1 %}s{% endif %}: {{ docentes|join:", " }}</span>
+    {% endif %}
 </div>

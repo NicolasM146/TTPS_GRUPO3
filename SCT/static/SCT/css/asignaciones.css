@@ -6,6 +6,11 @@
 .fila-asignacion__campo[hidden] { display: none; }
 .fila-asignacion__campo label { font: 600 13px system-ui, sans-serif; color: #153f3a; }
 .fila-asignacion__campo select { width: 100%; min-width: 0; }
+.fila-asignacion__campo[data-campo="comision"],
+.fila-asignacion__campo[data-campo="unidad"] { grid-column: 1 / -1; }
+.fila-asignacion .selector-asignacion { margin: 0; }
+.fila-asignacion .selector-asignacion > div { min-width: 0; }
+.fila-asignacion .selector-asignacion label { font: 400 14px system-ui, sans-serif; color: inherit; }
 .fila-asignacion [data-quitar-fila] { justify-self: end; }
 .fila-asignacion [data-quitar-fila][hidden] { display: none; }
 .ayuda-modalidad { margin: 12px 0 16px; padding: 10px 14px; border: 1px solid #cfdcd8; border-radius: 8px; background: #f2f8f6; }

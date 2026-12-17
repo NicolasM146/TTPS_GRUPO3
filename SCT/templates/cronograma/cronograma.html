@@ -50,7 +50,7 @@
                         <section class="grupo-turnos turno-habitual">
                             <h4>Tu turno habitual</h4>
                             {% for fila in grupo.habituales %}
-                                {% include 'cronograma/horario_turno.html' with turno=fila.turno only %}
+                                {% include 'cronograma/horario_turno.html' with turno=fila.turno docentes=fila.docentes only %}
                             {% empty %}
                                 <p>No hay un turno habitual para esta actividad.</p>
                             {% endfor %}

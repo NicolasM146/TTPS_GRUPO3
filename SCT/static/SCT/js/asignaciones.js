@@ -1,4 +1,4 @@
-/* Asignación de docentes (RF22): filas materia → comisión → unidad (+ modalidad y turno). */
+/* Asignación de docentes (RF22): filas materia → comisiones → unidades (+ modalidad y turno). */
 (function () {
     'use strict';
     var contenedor = document.querySelector('[data-filas]');
@@ -25,6 +25,16 @@
         return fila.querySelector('[name$="-' + nombre + '"]');
     }
 
+    function campos(fila, nombre) {
+        return Array.prototype.slice.call(fila.querySelectorAll('[name$="-' + nombre + '"]'));
+    }
+
+    function elegidos(fila, nombre) {
+        return campos(fila, nombre)
+            .filter(function (el) { return el.checked; })
+            .map(function (el) { return el.value; });
+    }
+
     // Muestra solo las opciones que cumplen la condición; si la elegida deja de valer, la limpia.
     function filtrar(select, cumple) {
         Array.prototype.forEach.call(select.options, function (opcion) {
@@ -37,32 +47,44 @@
         if (elegida && elegida.value && elegida.disabled) { select.value = ''; }
     }
 
+    // Oculta y deshabilita las casillas que no cumplen; las desmarcadas no viajan.
+    function filtrarCasillas(fila, nombre, cumple) {
+        campos(fila, nombre).forEach(function (casilla) {
+            var ok = cumple(casilla);
+            casilla.disabled = !ok;
+            if (!ok) { casilla.checked = false; }
+            var etiqueta = casilla.closest('label');
+            var item = etiqueta ? etiqueta.parentElement : casilla;
+            if (item) { item.hidden = !ok; }
+        });
+    }
+
     function actualizar(fila) {
         var selectCatedra = campo(fila, 'catedra');
         var materias = materiasDelDocente();
         filtrar(selectCatedra, function (o) { return !!materias && materias.indexOf(o.value) !== -1; });
         selectCatedra.disabled = !materias || materias.length === 0;
         var catedra = selectCatedra.value;
-        var comision = campo(fila, 'comision');
-        var unidad = campo(fila, 'unidad');
         var turno = campo(fila, 'turno');
         var rotativa = campo(fila, 'modalidad').value === 'rotativa';
 
-        filtrar(comision, function (o) { return o.dataset.catedra === catedra; });
-        filtrar(unidad, function (o) { return o.dataset.catedra === catedra; });
-        comision.disabled = !catedra;
-        unidad.disabled = !catedra;
+        filtrarCasillas(fila, 'comision', function (c) { return c.dataset.catedra === catedra; });
+        filtrarCasillas(fila, 'unidad', function (u) { return u.dataset.catedra === catedra; });
+        var comisiones = elegidos(fila, 'comision');
+        var unidades = elegidos(fila, 'unidad');
 
         var contenedorTurno = turno.closest('[data-campo]');
         contenedorTurno.hidden = !rotativa;
         if (!rotativa) { turno.value = ''; }
         filtrar(turno, function (o) {
-            var comisiones = (o.dataset.comisiones || '').split(',');
+            var delTurno = (o.dataset.comisiones || '').split(',');
             return o.dataset.catedra === catedra
-                && o.dataset.unidad === unidad.value
-                && (!comision.value || comisiones.indexOf(comision.value) !== -1);
+                && unidades.length === 1
+                && o.dataset.unidad === unidades[0]
+                && comisiones.length > 0
+                && comisiones.every(function (c) { return delTurno.indexOf(c) !== -1; });
         });
-        turno.disabled = !rotativa || !catedra || !unidad.value;
+        turno.disabled = !rotativa || !catedra || unidades.length !== 1 || comisiones.length === 0;
     }
 
     // Django espera índices consecutivos: se renumeran al agregar o quitar filas.
@@ -118,9 +140,10 @@
 
     // Antes de enviar se habilitan los campos para que viajen con el formulario.
     document.querySelector('[data-asignaciones]').addEventListener('submit', function () {
-        Array.prototype.forEach.call(contenedor.querySelectorAll('select:disabled'), function (s) {
-            s.disabled = false;
-        });
+        Array.prototype.forEach.call(
+            contenedor.querySelectorAll('select:disabled, input[type="checkbox"]:disabled'),
+            function (el) { el.disabled = false; }
+        );
     });
 
     renumerar();

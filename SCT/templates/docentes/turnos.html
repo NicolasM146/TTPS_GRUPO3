@@ -42,9 +42,19 @@
                     <td>
                         <div class="acciones-fila">
                             <a class="boton boton--secundario" href="{% url 'SCT:docente_turno' turno.pk %}">Ver</a>
-                            <a class="boton boton--secundario" href="{% url 'SCT:materia_recurso_editar' turno.catedra_id 'turnos' turno.pk %}?volver=listado">Editar</a>
+                            {% if turno.motivo_no_editar %}
+                                <button class="boton boton--secundario boton--edicion-bloqueada" type="button"
+                                        data-motivo-edicion aria-expanded="false"
+                                        aria-controls="motivo-edicion-{{ turno.pk }}"
+                                        title="{{ turno.motivo_no_editar }}">Editar</button>
+                            {% else %}
+                                <a class="boton boton--secundario" href="{% url 'SCT:materia_recurso_editar' turno.catedra_id 'turnos' turno.pk %}?volver=listado">Editar</a>
+                            {% endif %}
                             <a class="boton boton--peligro" href="{% url 'SCT:materia_turno_eliminar' turno.catedra_id turno.pk %}">Eliminar</a>
                         </div>
+                        {% if turno.motivo_no_editar %}
+                            <p class="motivo-edicion" id="motivo-edicion-{{ turno.pk }}" role="alert" hidden>{{ turno.motivo_no_editar }}</p>
+                        {% endif %}
                     </td>
                 </tr>
             {% empty %}
@@ -59,4 +69,5 @@
 {% block extra_js %}
     {{ block.super }}
     <script defer src="{% static 'SCT/js/filtros-turnos.js' %}?v=1"></script>
+    <script defer src="{% static 'SCT/js/motivo-edicion.js' %}?v=1"></script>
 {% endblock %}

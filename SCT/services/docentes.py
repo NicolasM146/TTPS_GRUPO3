@@ -139,8 +139,9 @@ def _campo_del_error(exc):
 
 @transaction.atomic
 def asignar_docente_por_filas(actor, docente_id, filas):
-    """Registra una asignación por fila (comisión, unidad, modalidad y turno opcional).
+    """Registra asignaciones por fila (comisiones, unidades, modalidad y turno opcional).
 
+    Cada fila genera todas las combinaciones entre sus comisiones y unidades.
     Todo o nada: se revisan todas las filas y, si alguna falla, no se guarda ninguna.
     Los errores se devuelven por fila y campo (``ErrorAsignacionFilas``) en el orden de carga.
     """
@@ -152,7 +153,7 @@ def asignar_docente_por_filas(actor, docente_id, filas):
         try:
             with transaction.atomic():
                 creadas.extend(asignar_docentes(
-                    actor, docente_id, [fila["comision_id"]], [fila["unidad_id"]],
+                    actor, docente_id, fila["comision_ids"], fila["unidad_ids"],
                     fila["modalidad"], turno_id=fila.get("turno_id"),
                 ))
         except ValidationError as exc:

@@ -167,7 +167,8 @@ small { display: block; margin-top: 7px; color: #5a6f68; }
     color: #17393f;
     font-variant-numeric: tabular-nums;
 }
-.horario-turno__aula {
+.horario-turno__aula,
+.horario-turno__docentes {
     color: #4b666b;
 }
 

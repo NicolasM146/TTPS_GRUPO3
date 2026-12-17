@@ -24,7 +24,7 @@ from SCT.models import (
 from SCT.services import docentes as doc
 from SCT.services.docentes import ErrorAsignacionFilas
 from SCT.services import sct_admin as adm
-from SCT.services.academico import es_admin
+from SCT.services.academico import es_admin, motivo_no_editar_turno
 from SCT.views.usuarios import restringida
 
 
@@ -74,6 +74,7 @@ def turnos(request):
     for turno in pagina:
         turno.numeros = _numeros_comisiones(turno)
         turno.catedra_id = turno.actividad.unidad.cursada.catedra_id
+        turno.motivo_no_editar = motivo_no_editar_turno(turno)
     consulta = request.GET.copy()
     consulta.pop("pagina", None)
     return render(request, "docentes/turnos.html", {
@@ -149,8 +150,8 @@ def asignaciones(request):
         cargadas = [
             {
                 "indice": indice,
-                "comision_id": f.cleaned_data["comision"].pk,
-                "unidad_id": f.cleaned_data["unidad"].pk,
+                "comision_ids": [c.pk for c in f.cleaned_data["comision"]],
+                "unidad_ids": [u.pk for u in f.cleaned_data["unidad"]],
                 "modalidad": f.cleaned_data["modalidad"],
                 "turno_id": f.cleaned_data["turno"].pk if f.cleaned_data.get("turno") else None,
             }

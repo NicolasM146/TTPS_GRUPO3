@@ -12,8 +12,8 @@ from SCT.services.academico import alcance, alcance_activo, catedras_visibles
 SELECCIONAR = "Seleccionar una opción"
 
 
-class SelectConDatos(forms.Select):
-    """Select que agrega atributos ``data-*`` a cada opción para filtrarlas en el navegador."""
+class DatosPorOpcion:
+    """Agrega atributos ``data-*`` por opción para filtrarlas en el navegador."""
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -25,6 +25,19 @@ class SelectConDatos(forms.Select):
         )
         clave = str(getattr(value, "value", value))
         opcion["attrs"].update(self.datos.get(clave, {}))
+        return opcion
+
+
+class SelectConDatos(DatosPorOpcion, forms.Select):
+    """Select con atributos ``data-*`` por opción."""
+
+
+class CheckboxSelectConDatos(DatosPorOpcion, forms.CheckboxSelectMultiple):
+    """Casillas con atributos ``data-*`` por opción; la clase queda solo en el contenedor."""
+
+    def create_option(self, *args, **kwargs):
+        opcion = super().create_option(*args, **kwargs)
+        opcion["attrs"].pop("class", None)
         return opcion
 
 
@@ -137,17 +150,21 @@ class DocenteAsignacionForm(forms.Form):
 
 
 class FilaAsignacionForm(forms.Form):
-    """Una fila: materia → comisión → unidad (+ modalidad y, si es rotativa, el turno).
+    """Una fila: materia → comisiones → unidades (+ modalidad y, si es rotativa, el turno).
 
     Las reglas de negocio las valida el servicio; acá se comprueba además que lo elegido
     pertenezca a la materia de la fila, aunque el navegador no filtre las opciones.
     """
     catedra = forms.ModelChoiceField(label="Materia", queryset=Catedra.objects.none(),
                                      empty_label=SELECCIONAR)
-    comision = forms.ModelChoiceField(label="Comisión", queryset=Comision.objects.none(),
-                                      empty_label=SELECCIONAR, widget=SelectConDatos)
-    unidad = forms.ModelChoiceField(label="Unidad temática", queryset=Unidad.objects.none(),
-                                    empty_label=SELECCIONAR, widget=SelectConDatos)
+    comision = forms.ModelMultipleChoiceField(
+        label="Comisiones", queryset=Comision.objects.none(),
+        widget=CheckboxSelectConDatos(attrs={"class": "selector-asignacion"}),
+    )
+    unidad = forms.ModelMultipleChoiceField(
+        label="Unidades temáticas", queryset=Unidad.objects.none(),
+        widget=CheckboxSelectConDatos(attrs={"class": "selector-asignacion"}),
+    )
     modalidad = forms.ChoiceField(label="Modalidad", choices=AsignacionDocente.Modalidad.choices,
                                   initial=AsignacionDocente.Modalidad.FIJA)
     turno = forms.ModelChoiceField(
@@ -212,6 +229,28 @@ class FilaAsignacionForm(forms.Form):
             } for t in turnos
         }
 
+    def _valores(self, nombre):
+        campo = self.add_prefix(nombre)
+        if hasattr(self.data, "getlist"):
+            return [v for v in self.data.getlist(campo) if v]
+        valor = self.data.get(campo)
+        if isinstance(valor, (list, tuple)):
+            return [v for v in valor if v]
+        return [valor] if valor else []
+
+    def has_changed(self):
+        # Las casillas vacías no viajan en el POST: una fila sin datos se considera vacía.
+        modalidad = self.data.get(self.add_prefix("modalidad")) or AsignacionDocente.Modalidad.FIJA
+        if (
+            not self.data.get(self.add_prefix("catedra"))
+            and not self._valores("comision")
+            and not self._valores("unidad")
+            and not self.data.get(self.add_prefix("turno"))
+            and modalidad == AsignacionDocente.Modalidad.FIJA
+        ):
+            return False
+        return super().has_changed()
+
     @staticmethod
     def _etiqueta_turno(turno):
         numeros = ", ".join(str(n) for n in sorted(c.numero for c in turno.comisiones.all()))
@@ -222,24 +261,31 @@ class FilaAsignacionForm(forms.Form):
 
     def clean(self):
         datos = super().clean()
-        catedra, comision = datos.get("catedra"), datos.get("comision")
-        unidad, turno = datos.get("unidad"), datos.get("turno")
+        catedra, turno = datos.get("catedra"), datos.get("turno")
         modalidad = datos.get("modalidad")
-        if catedra and comision and comision.cursada.catedra_id != catedra.pk:
+        comisiones = list(datos.get("comision") or [])
+        unidades = list(datos.get("unidad") or [])
+        if catedra and any(c.cursada.catedra_id != catedra.pk for c in comisiones):
             self.add_error("comision", "La comisión no pertenece a la materia elegida.")
-        if catedra and unidad and unidad.cursada.catedra_id != catedra.pk:
+        if catedra and any(u.cursada.catedra_id != catedra.pk for u in unidades):
             self.add_error("unidad", "La unidad no pertenece a la materia elegida.")
-        if comision and unidad and comision.cursada_id != unidad.cursada_id:
+        cursadas = {c.cursada_id for c in comisiones} | {u.cursada_id for u in unidades}
+        if len(cursadas) > 1:
             self.add_error("unidad", "La unidad y la comisión deben ser de la misma cursada.")
-        if modalidad == AsignacionDocente.Modalidad.ROTATIVA and not turno:
-            self.add_error("turno", "La asignación rotativa requiere elegir un turno.")
+        if modalidad == AsignacionDocente.Modalidad.ROTATIVA:
+            if not turno:
+                self.add_error("turno", "La asignación rotativa requiere elegir un turno.")
+            if len(unidades) != 1:
+                self.add_error("unidad", "La asignación rotativa corresponde a una sola unidad.")
         if modalidad == AsignacionDocente.Modalidad.FIJA and turno:
             self.add_error("turno", "La asignación fija abarca toda la unidad: dejá el turno vacío.")
         if turno:
-            if unidad and turno.actividad.unidad_id != unidad.pk:
+            if len(unidades) == 1 and turno.actividad.unidad_id != unidades[0].pk:
                 self.add_error("turno", "El turno no corresponde a la unidad elegida.")
-            if comision and not turno.comisiones.filter(pk=comision.pk).exists():
-                self.add_error("turno", "La comisión no está habilitada para ese turno.")
+            if comisiones:
+                habilitadas = set(turno.comisiones.values_list("pk", flat=True))
+                if any(c.pk not in habilitadas for c in comisiones):
+                    self.add_error("turno", "La comisión no está habilitada para ese turno.")
         return datos
 
 

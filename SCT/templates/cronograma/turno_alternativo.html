@@ -11,7 +11,7 @@
         </strong>
         <span class="turno-estado {% if fila.habilitado %}turno-estado--disponible{% elif fila.disponibles %}turno-estado--restringido{% else %}turno-estado--bloqueado{% endif %}">{{ fila.estado }}</span>
     </div>
-    {% include 'cronograma/horario_turno.html' with turno=fila.turno only %}
+    {% include 'cronograma/horario_turno.html' with turno=fila.turno docentes=fila.docentes only %}
     <div class="turno-alternativo__pie">
         {% if fila.disponibles %}
             <span class="turno-cupo">{{ fila.disponibles }} cupo{{ fila.disponibles|pluralize }} SCT disponible{{ fila.disponibles|pluralize }}</span>

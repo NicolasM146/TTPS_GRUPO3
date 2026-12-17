@@ -532,6 +532,25 @@ class VistasTests(BaseDocentes):
         respuesta = self.client.get(url)
         self.assertRedirects(respuesta, reverse("SCT:padron"), fetch_redirect_response=False)
 
+    def test_turno_no_editable_muestra_motivo_sin_ir_a_la_edicion(self):
+        self.entrar(self.doc1)
+        self.turno_b.inicio = timezone.now() - timedelta(hours=2)
+        self.turno_b.fin = timezone.now() - timedelta(hours=1)
+        self.turno_b.save(update_fields=["inicio", "fin"])
+        r = self.client.get(reverse("SCT:docente_turnos"))
+        self.assertContains(r, "boton--edicion-bloqueada")
+        self.assertContains(r, "data-motivo-edicion")
+        self.assertContains(r, "El turno ya comenzó o finalizó; no se puede editar.")
+        url_bloqueado = reverse(
+            "SCT:materia_recurso_editar", args=[self.catedra.pk, "turnos", self.turno_b.pk],
+        ) + "?volver=listado"
+        self.assertNotContains(r, url_bloqueado)
+        url_editable = reverse(
+            "SCT:materia_recurso_editar", args=[self.catedra.pk, "turnos", self.turno_a.pk],
+        ) + "?volver=listado"
+        self.assertContains(r, url_editable)
+        self.assertContains(r, "motivo-edicion.js")
+
     def test_docente_no_lista_ni_crea_en_catedra_ajena(self):
         turno_ajeno = self.crear_turno_fuera_de_alcance()
         self.entrar(self.doc1)
@@ -635,15 +654,22 @@ class VistasTests(BaseDocentes):
         self.assertEqual(r.status_code, 405)
 
     def datos_filas(self, docente, filas):
-        """Arma el POST del formulario por filas: [(comision, unidad, modalidad, turno), ...]."""
+        """Arma el POST del formulario por filas.
+
+        Cada fila es (comisión/es, unidad/es, modalidad, turno): comisión y unidad pueden
+        ser un objeto o una lista de objetos.
+        """
         datos = {
             "docente": docente.pk, "filas-TOTAL_FORMS": len(filas), "filas-INITIAL_FORMS": 0,
             "filas-MIN_NUM_FORMS": 1, "filas-MAX_NUM_FORMS": 1000,
         }
-        for i, (comision, unidad, modalidad, turno) in enumerate(filas):
+        for i, (comisiones, unidades, modalidad, turno) in enumerate(filas):
+            comisiones = comisiones if isinstance(comisiones, (list, tuple)) else [comisiones]
+            unidades = unidades if isinstance(unidades, (list, tuple)) else [unidades]
             datos.update({
-                f"filas-{i}-catedra": comision.cursada.catedra_id,
-                f"filas-{i}-comision": comision.pk, f"filas-{i}-unidad": unidad.pk,
+                f"filas-{i}-catedra": comisiones[0].cursada.catedra_id,
+                f"filas-{i}-comision": [c.pk for c in comisiones],
+                f"filas-{i}-unidad": [u.pk for u in unidades],
                 f"filas-{i}-modalidad": modalidad, f"filas-{i}-turno": turno.pk if turno else "",
             })
         return datos
@@ -821,10 +847,15 @@ class VistasTests(BaseDocentes):
         def elegida(valor):
             return re.search(r'<option value="%s"[^>]*\sselected' % valor, html) is not None
 
+        def marcada(nombre, valor):
+            return re.search(
+                r'<input[^>]*name="%s"[^>]*value="%s"[^>]*\schecked' % (nombre, valor), html,
+            ) is not None
+
         # Fila 1 intacta; fila 2 sin comisión ni unidad (dependen de la materia errónea).
-        self.assertTrue(elegida(self.com2.pk))
-        self.assertTrue(elegida(self.unidad.pk))
-        self.assertFalse(re.search(r'name="filas-1-comision".*?value="%s"[^>]*\sselected' % otra_comision.pk, html, re.S))
+        self.assertTrue(marcada("filas-0-comision", self.com2.pk))
+        self.assertTrue(marcada("filas-0-unidad", self.unidad.pk))
+        self.assertFalse(marcada("filas-1-comision", otra_comision.pk))
         datos = r.context["filas"].forms[1].data
         self.assertEqual(datos["filas-1-comision"], "")
         self.assertEqual(datos["filas-1-unidad"], "")
@@ -832,3 +863,55 @@ class VistasTests(BaseDocentes):
         self.assertEqual(r.context["filas"].forms[0].data["filas-0-comision"], str(self.com2.pk))
         # El docente elegido se conserva.
         self.assertTrue(elegida(self.doc2.pk))
+
+    def test_una_fila_con_varias_comisiones_y_unidades_crea_todas_las_combinaciones(self):
+        self.entrar(self.admin)
+        unidad_dos = Unidad.objects.create(
+            cursada=self.cursada, numero=2, fecha_inicio=timezone.localdate(),
+            fecha_fin=timezone.localdate() + timedelta(days=30),
+        )
+        r = self.client.post(reverse("SCT:asignaciones"), self.datos_filas(self.doc2, [
+            ([self.com1, self.com2], [self.unidad, unidad_dos], "fija", None),
+        ]))
+        self.assertRedirects(r, reverse("SCT:asignaciones"))
+        creadas = AsignacionDocente.objects.filter(docente=self.doc2)
+        self.assertEqual(creadas.count(), 4)
+        self.assertEqual(
+            {(a.comision_id, a.unidad_id) for a in creadas},
+            {(c.pk, u.pk) for c in (self.com1, self.com2) for u in (self.unidad, unidad_dos)},
+        )
+        self.assertEqual(EventoAuditoria.objects.filter(operacion="RF22").count(), 4)
+
+    def test_una_fila_rotativa_admite_varias_comisiones_del_mismo_turno(self):
+        self.entrar(self.admin)
+        turno_con_ambas = crear_turno(self.actividad, self.inicio, "Aula C", [self.com1, self.com2])
+        r = self.client.post(reverse("SCT:asignaciones"), self.datos_filas(self.doc2, [
+            ([self.com1, self.com2], self.unidad, "rotativa", turno_con_ambas),
+        ]))
+        self.assertRedirects(r, reverse("SCT:asignaciones"))
+        creadas = AsignacionDocente.objects.filter(docente=self.doc2, modalidad="rotativa")
+        self.assertEqual(creadas.count(), 2)
+        self.assertEqual({a.comision_id for a in creadas}, {self.com1.pk, self.com2.pk})
+        self.assertEqual({a.turno_id for a in creadas}, {turno_con_ambas.pk})
+
+    def test_una_fila_rotativa_solo_admite_una_unidad(self):
+        self.entrar(self.admin)
+        unidad_dos = Unidad.objects.create(
+            cursada=self.cursada, numero=2, fecha_inicio=timezone.localdate(),
+            fecha_fin=timezone.localdate() + timedelta(days=30),
+        )
+        r = self.client.post(reverse("SCT:asignaciones"), self.datos_filas(self.doc2, [
+            (self.com2, [self.unidad, unidad_dos], "rotativa", self.turno_b),
+        ]))
+        self.assertEqual(r.status_code, 200)
+        self.assertContains(r, "una sola unidad")
+        self.assertFalse(AsignacionDocente.objects.filter(docente=self.doc2).exists())
+
+    def test_una_fila_rotativa_rechaza_comisiones_no_habilitadas_en_el_turno(self):
+        self.entrar(self.admin)
+        r = self.client.post(reverse("SCT:asignaciones"), self.datos_filas(self.doc2, [
+            ([self.com1, self.com2], self.unidad, "rotativa", self.turno_b),
+        ]))
+        self.assertEqual(r.status_code, 200)
+        self.assertContains(r, "no está habilitada para ese turno")
+        self.assertFalse(AsignacionDocente.objects.filter(docente=self.doc2).exists())

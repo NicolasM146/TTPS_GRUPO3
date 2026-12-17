@@ -227,6 +227,7 @@ def _estructura_materia(catedra, cursadas=None):
                         "comisiones": sorted(
                             turno.comisiones.values_list("numero", flat=True),
                         ),
+                        "motivo_no_editar": motivo_no_editar_turno(turno),
                     }
                     for turno in Turno.objects.filter(actividad=actividad).order_by("inicio")
                 ]

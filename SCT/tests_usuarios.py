@@ -56,7 +56,40 @@ class UsuariosTests(TestCase):
         self.assertEqual(perfil_creado.rol, 'alumno')
         self.assertTrue(Inscripcion.objects.filter(alumno=perfil_creado, comision=self.comision).exists())
         self.client.force_login(self.docente)
-        self.assertEqual(self.client.get(reverse('SCT:crear_alumno')).status_code, 302)
+        self.assertEqual(self.client.get(reverse('SCT:crear_alumno')).status_code, 200)
+
+    def test_docente_crea_alumno_solo_en_sus_catedras(self):
+        self.client.force_login(self.docente)
+        datos = {'nombre': 'Juan', 'apellido': 'Docente', 'correo': 'juan.docente@example.com',
+                 'legajo': '28001/6', 'rol': 'alumno', 'comisiones': [self.comision.pk]}
+        respuesta = self.client.post(reverse('SCT:crear_alumno'), datos)
+        self.assertRedirects(respuesta, reverse('SCT:padron'))
+        creado = PerfilUsuario.objects.get(legajo='28001/6')
+        self.assertEqual(creado.rol, 'alumno')
+        self.assertTrue(Inscripcion.objects.filter(alumno=creado, comision=self.comision).exists())
+        datos_ajenos = {'nombre': 'Marta', 'apellido': 'Ajena', 'correo': 'marta.ajena@example.com',
+                        'legajo': '28002/6', 'rol': 'alumno', 'comisiones': [self.comision_otra.pk]}
+        respuesta = self.client.post(reverse('SCT:crear_alumno'), datos_ajenos)
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertFalse(PerfilUsuario.objects.filter(legajo='28002/6').exists())
+        self.assertTrue(respuesta.context['formulario'].errors)
+
+    def test_docente_no_puede_editar_ni_crear_personal(self):
+        self.client.force_login(self.docente)
+        self.assertEqual(self.client.get(reverse('SCT:editar_usuario', args=[self.alumno.perfilusuario.pk])).status_code, 302)
+        self.assertEqual(self.client.get(reverse('SCT:crear_usuario')).status_code, 302)
+
+    def test_tono_de_confirmacion_se_define_por_accion_en_formulario_react(self):
+        self.client.force_login(self.admin)
+        crear = self.client.get(reverse('SCT:crear_usuario'))
+        self.assertContains(crear, 'data-confirmacion-tono="primario"')
+        self.assertContains(crear, '"peligro": false')
+
+        desactivar = self.client.get(
+            reverse('SCT:desactivar_usuario', args=[self.alumno.perfilusuario.pk]),
+        )
+        self.assertContains(desactivar, 'data-confirmacion-tono="peligro"')
+        self.assertContains(desactivar, '"peligro": true')
 
     def test_filtro_padron_por_catedras_y_permiso_docente(self):
         Inscripcion.objects.create(

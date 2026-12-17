@@ -1,9 +1,10 @@
 {% extends 'usuarios/base.html' %}
+{% load static %}
 
 {% block title %}{{ titulo }} · SCT{% endblock %}
 
 {% block gestion %}
-<section class="formulario-gestion">
+<section class="formulario-gestion formulario-gestion--ancho">
     <h1>{{ titulo }}</h1>
     {% if subtitulo %}<p>{{ subtitulo }}</p>{% endif %}
     {% if url_tipo_actividad %}
@@ -12,37 +13,93 @@
             <a href="{{ url_tipo_actividad }}">Crear tipo de actividad</a>
         </p>
     {% endif %}
-    <form method="post">
+    {% if motivo_bloqueo %}
+        <p role="alert" class="errorlist">{{ motivo_bloqueo }}</p>
+    {% endif %}
+    <form method="post"{% if edicion_turno %}
+          data-confirmacion-titulo="¿Guardar los cambios del turno?"
+          data-confirmacion-mensaje="Se guardarán los cambios realizados en el turno."
+          data-confirmacion-tono="primario"{% endif %}>
         {% csrf_token %}
         {% if volver_turnos %}
             <input type="hidden" name="desde" value="turnos">
             {% if catedra %}<input type="hidden" name="catedra" value="{{ catedra.pk }}">{% endif %}
         {% endif %}
-        {% if formulario.dia %}
-            {{ formulario.actividad.as_field_group }}
-            {{ formulario.dia.as_field_group }}
-            <fieldset class="turno-horario">
-                <legend>Horario</legend>
-                <div class="turno-horario__campos">
-                    {{ formulario.hora_inicio.as_field_group }}
-                    {{ formulario.hora_fin.as_field_group }}
-                </div>
-            </fieldset>
+        {% if volver_listado %}
+            <input type="hidden" name="volver" value="listado">
+        {% endif %}
+        {% if edicion_turno %}
+            <div class="turno-formulario__contexto">
+                <p><span>Actividad:</span> <strong>{{ actividad_turno }}</strong></p>
+                <p><span>Día de cursada:</span> <strong>{{ dia_turno|date:"d/m/Y" }}</strong></p>
+            </div>
+        {% endif %}
+        <div class="campos-creacion">
             {% for campo in formulario %}
-                {% if campo.name != 'actividad' and campo.name != 'dia' and campo.name != 'hora_inicio' and campo.name != 'hora_fin' %}
-                    {{ campo.as_field_group }}
+                {% if campo.is_hidden %}
+                    {{ campo }}
+                {% else %}
+                    <div class="campo-creacion{% if campo.name == 'comisiones' %} campo-creacion--ancho{% endif %}">
+                        {{ campo.label_tag }}
+                        <div class="campo-creacion__control">
+                            {{ campo }}
+                            {% if campo.help_text %}<div class="helptext">{{ campo.help_text }}</div>{% endif %}
+                            {{ campo.errors }}
+                        </div>
+                    </div>
                 {% endif %}
             {% endfor %}
-        {% else %}
-            {{ formulario.as_div }}
-        {% endif %}
+            {{ formulario.non_field_errors }}
+        </div>
         <div class="formulario-acciones">
             {% url 'SCT:materias' as url_materias %}
             <a class="boton boton--secundario" href="{{ url_cancelar|default:url_materias }}">Cancelar</a>
-            <button class="boton boton--primario" type="submit">
+            <button class="boton boton--primario" type="submit"{% if motivo_bloqueo %} disabled{% endif %}>
                 {% if editando %}Guardar cambios{% else %}Crear{% endif %}
             </button>
         </div>
     </form>
+    {% if edicion_turno and estado_turno != 'cancelado' %}
+        <section class="turno-estado-acciones" aria-labelledby="titulo-estado-turno">
+            <h2 id="titulo-estado-turno">Estado del turno</h2>
+            <p>
+                Estado actual:
+                <span class="nivel {% if estado_turno == 'habilitado' %}nivel--ok{% elif estado_turno == 'suspendido' %}nivel--advertencia{% else %}nivel--critica{% endif %}">
+                    {% if estado_turno == 'habilitado' %}Habilitado{% elif estado_turno == 'suspendido' %}Suspendido{% else %}Cancelado{% endif %}
+                </span>
+            </p>
+            <p>Suspender o cancelar el turno deshabilita nuevas solicitudes y cancela los SCT activos que iban hacia él.</p>
+            {% if estado_accion_error %}
+                <p role="alert" class="errorlist">{{ estado_accion_error }}</p>
+            {% endif %}
+            <form method="post" data-confirmacion-modal="true">
+                {% csrf_token %}
+                {% if volver_turnos %}
+                    <input type="hidden" name="desde" value="turnos">
+                    {% if catedra %}<input type="hidden" name="catedra" value="{{ catedra.pk }}">{% endif %}
+                {% endif %}
+                {% if volver_listado %}
+                    <input type="hidden" name="volver" value="listado">
+                {% endif %}
+                <label for="id_motivo_estado_accion">Motivo del cambio de estado</label>
+                <textarea id="id_motivo_estado_accion" name="motivo_estado" rows="3"
+                          maxlength="1000" required>{{ motivo_estado_valor }}</textarea>
+                <div class="formulario-acciones">
+                    {% if estado_turno == 'habilitado' %}
+                        <button class="boton boton--advertencia-solid" type="submit"
+                                name="accion_estado" value="suspendido"
+                                data-confirmacion-titulo="¿Suspender el turno?"
+                                data-confirmacion-mensaje="El turno quedará suspendido y se cancelarán los SCT activos que iban hacia él."
+                                data-confirmacion-tono="advertencia">Suspender turno</button>
+                    {% endif %}
+                    <button class="boton boton--peligro-solid" type="submit"
+                            name="accion_estado" value="cancelado"
+                            data-confirmacion-titulo="¿Cancelar el turno?"
+                            data-confirmacion-mensaje="El turno quedará cancelado y se cancelarán los SCT activos que iban hacia él."
+                            data-confirmacion-tono="peligro">Cancelar turno</button>
+                </div>
+            </form>
+        </section>
+    {% endif %}
 </section>
 {% endblock %}

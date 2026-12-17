@@ -585,3 +585,108 @@ Las marcadas **Pendiente de confirmar** dependen de otro módulo o de la cátedr
   Las etiquetas de cátedra y unidad ahora dicen "para cancelar un SCT".
 - **Pruebas:** `test_la_anticipacion_no_limita_la_solicitud`, `test_fuera_de_plazo`,
   `test_puede_cancelar_depende_del_plazo`.
+
+## D37. Ajustes de interfaz y gestión de alumnos por docentes
+- **Problema:** en varios formularios la opción vacía decía "Seleccioná ...", la cátedra de una
+  comisión se mostraba como "Cátedra" aunque el campo representa una cursada, y un docente no
+  podía dar de alta alumnas/os desde el padrón de su cátedra.
+- **Decisión:** los desplegables obligatorios usan un único placeholder "Seleccionar una opción";
+  los filtros conservan etiquetas descriptivas. El campo `cursada` se rotula "Cursada". Las
+  comisiones de un turno se limitan a la cursada de su actividad (además de la cátedra).
+  Un docente autenticado puede crear cuentas de rol alumno únicamente con comisiones de sus
+  cátedras visibles; editar cuentas y crear personal siguen siendo exclusivos del administrador.
+- **Motivo:** RF08.2 reserva el alta de personal al administrador, pero en la operación diaria el
+  docente del padrón necesita incorporar alumnos de su cátedra. La restricción por cátedra y rol
+  mantiene el alcance de permisos sin habilitar la gestión de cuentas ajenas.
+- **Efecto:** `CuentaForm` recibe el actor para acotar cátedras y comisiones; `guardar_cuenta` y
+  `invitar_cuenta` validan que el docente solo opere sobre alumnos inscriptos en sus cátedras.
+  Los docentes no ven "Crear tipo de actividad" fuera del alta de actividades y los turnos de
+  recuperación muestran una etiqueta visual propia.
+- **Pruebas:** `tests_usuarios.py` (alta de alumno por docente, rechazo de comisión ajena y de
+  alta de personal) y `tests_docentes.py` (enlace de tipo de actividad solo al crear).
+
+## D38. Filtros encadenados en turnos y actividades
+- **Problema:** en el filtro de turnos, al elegir una cátedra el desplegable de unidades seguía
+  mostrando unidades de otras cátedras, y el de tipos todas las actividades del sistema.
+- **Decisión:** las opciones se acotan en cadena: cátedra → unidades de esa cátedra → tipos de
+  actividad con actividades en la cátedra o unidad elegida. Al cambiar una selección se limpia
+  la siguiente si deja de corresponder. El servidor también acota las unidades al responder un
+  GET con cátedra seleccionada.
+- **Motivo:** evita combinaciones inválidas y reduce opciones irrelevantes; no se confía solo
+  en el filtro del navegador para la relación cátedra–unidad.
+- **Efecto:** `FiltroTurnosForm` usa `SelectConDatos` y expone `data-catedra` en unidades y
+  `data-catedras`/`data-unidades` en tipos; `filtros-turnos.js` aplica la cascada en el cliente.
+- **Pruebas:** `tests_docentes.py::test_filtro_de_unidades_y_tipos_se_acota_por_catedra`.
+
+## D39. Acceso a crear tipo de actividad también desde Crear Turno/Actividad
+- **Problema:** al quitar la tarjeta de tipo de actividad de la pantalla "Crear Turno/Actividad"
+  se perdió un acceso directo que el equipo usa al cargar el cronograma.
+- **Decisión:** se restaura la tarjeta "Tipo de actividad" en la pantalla de creación guiada
+  (`docente_turnos_crear`), manteniendo el enlace dentro del alta de actividades y sin volver a
+  mostrarlo en los formularios de unidades o turnos.
+- **Efecto:** el enlace vuelve a aparecer con la cátedra preseleccionada; no cambian permisos ni
+  flujos de auditoría.
+- **Pruebas:** `tests_docentes.py::test_filtro_de_catedra_y_creacion_requieren_catedra_concreta`.
+
+## D40. Ajuste del selector de cátedras móvil del estudiante
+- **Problema:** el texto del botón del menú de cátedras recortaba los descendentes de letras
+  como la "g" por tener `line-height: 1`, y la flecha lateral no resultaba cómoda en móvil.
+- **Decisión:** se aumenta el interlineado del botón y de su texto, se conserva el truncado con
+  elipsis para nombres largos y se elimina la flecha decorativa del botón.
+- **Pruebas:** `tests_acceso_demo.py::test_materias_y_turnos_se_limitan_a_la_inscripcion_del_alumno`.
+
+## D41. Edición y eliminación de turnos desde el listado
+- **Problema:** editar un turno podía cambiar las comisiones dejando sin correspondencia a
+  estudiantes ya esperados, y eliminarlo podía quitar del cronograma un turno habitual con
+  estudiantes inscriptos.
+- **Decisión:** docentes y administradores gestionan turnos desde el listado, siempre dentro de
+  sus cátedras visibles. La edición y la baja rechazan turnos pasados/en curso, actividades o
+  cursadas canceladas y cualquier turno referenciado por un SCT en cualquier estado, para
+  preservar sus relaciones e historial. Al eliminar, también se exige que no haya alumnos
+  regulares esperados ni asignaciones docentes rotativas. En turnos habituales con regulares,
+  se permiten cambios de horario/aula/capacidad compatibles, pero no reemplazar sus comisiones.
+  La reprogramación debe seguir siendo futura y no puede quitar una comisión ligada a una
+  asignación docente rotativa.
+  Las recuperaciones no cuentan alumnos regulares; sus vínculos se conservan como
+  `habilitadas`. La baja solo se confirma por POST y registra una auditoría con la instantánea
+  del turno eliminado. Los mensajes de resultado aparecen en el listado.
+- **Motivo:** no hay un estado de baja lógica de Turno y sus relaciones usan `PROTECT`; bloquear
+  los casos con asistentes o referencias es preferible a borrar historia o alterar la nómina
+  esperada de forma silenciosa.
+- **Pruebas:** `tests_academico.py::AcademicoTests` cubre acceso/resultado, SCT por estado,
+  asistentes regulares, recuperaciones, asignaciones, turnos pasados y actividades canceladas.
+
+## D42. Filtros y confirmación de cambios excepcionales
+- **Problema:** el selector de turnos para RF20 mezcla cursadas y unidades, y el botón de
+  confirmación compartido usaba el tono destructivo aun para altas.
+- **Decisión:** agregar filtros opcionales de cursada, unidad y fecha que actualizan el listado
+  al cambiar la selección; el POST solo acepta turnos que correspondan a esos filtros. La búsqueda
+  de estudiante devuelve opciones del alcance autorizado y requiere seleccionar un resultado.
+  Registrar un cambio excepcional abre el modal con acción primaria. El modal compartido también
+  usa primario por defecto; los formularios destructivos declaran tono de peligro explícitamente.
+  Los botones de volver usan la variante secundaria delineada. Los formularios de usuarios
+  transfieren al modal el tono semántico según la acción, también en el frontend React.
+- **Efecto:** los filtros y la búsqueda se limitan al alcance activo del docente/administrador.
+  La pantalla de cambio excepcional usa ancho amplio; los filtros se apilan verticalmente,
+  centrados y con un ancho común amplio, y el turno de destino queda inmediatamente debajo en el
+  mismo bloque visual para que el flujo sea intuitivo.
+- **Pruebas:** `tests_sct_admin.py::VistasSctAdminTests` valida filtros y confirmación de RF20;
+  `tests_materias.py::DesactivarCursadaTests` verifica el tono destructivo de la desactivación;
+  `tests_usuarios.py` comprueba tonos primario y peligro en formularios React.
+
+## D43. Cambio de estado desde edición de turnos
+- **Problema:** el formulario de edición de turno no exponía el estado del cronograma, aunque
+  suspender o cancelar un turno requiere cancelar SCT activos y dejar auditoría.
+- **Decisión:** ofrecer el cambio de estado en la edición de turnos existentes y en las pantallas
+  de suspensión, con botones separados **Suspender** (naranja) y **Cancelar** (rojo), cada uno
+  con su propio modal de confirmación y tono. El motivo se ingresa en un campo aparte y la
+  transición usa el servicio de suspensión/cancelación; los nuevos turnos siguen iniciándose
+  habilitados. No se permite reactivar ni combinar una transición de estado con otros cambios.
+- **Efecto:** el estado y las cancelaciones de SCT se registran en una transacción; si falla la
+  transición, no se modifica el turno. El formulario de edición ya no envía el estado, por lo que
+  guardar datos comunes no lo altera. La confirmación compartida permite tono primario, naranja
+  o rojo por botón. La edición muestra actividad y día de cursada como contexto y distribuye los
+  campos en dos columnas en pantallas anchas. Los formularios de creación y edición de recursos
+  académicos (unidades, actividades, turnos, recuperaciones y tipos de actividad) usan el mismo
+  ancho amplio; los campos se organizan en un bloque centrado de dos por fila (el impar queda
+  centrado), con la etiqueta arriba del control y espaciado uniforme; comisiones ocupa toda la fila.

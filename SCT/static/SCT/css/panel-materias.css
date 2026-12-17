@@ -31,13 +31,15 @@
     justify-content: center;
     gap: 8px;
     flex: none;
+    box-sizing: border-box;
+    max-width: 100%;
     width: auto;
     height: 42px;
     padding: 0 12px;
     border: 1px solid #d4e3e3;
     color: #145d62;
     background: #f1f7f6;
-    font: 600 14px/1 system-ui, sans-serif;
+    font: 600 14px/1.35 system-ui, sans-serif;
 }
 
 .barra-materias .alternar-materias span {
@@ -45,7 +47,12 @@
 }
 
 .barra-materias .alternar-materias__texto {
+    min-width: 0;
+    overflow: hidden;
     font-size: 14px;
+    line-height: 1.35;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
 @media (min-width: 621px) {
@@ -156,9 +163,27 @@
     .barra-materias {
         position: relative;
         height: auto;
-        padding: 8px 12px;
+        padding: 10px 12px;
         border-right: 0;
         border-bottom: 1px solid #d4e3e3;
+    }
+
+    .barra-materias .alternar-materias {
+        justify-content: flex-start;
+        gap: 10px;
+        box-sizing: border-box;
+        width: 100%;
+        min-height: 46px;
+        padding: 0 14px;
+        border-radius: 8px;
+    }
+
+    .barra-materias .alternar-materias__texto {
+        min-width: 0;
+        overflow: hidden;
+        text-align: left;
+        text-overflow: ellipsis;
+        white-space: nowrap;
     }
 
     .layout-materias[data-materias-abiertas] .barra-materias {
@@ -169,15 +194,28 @@
 
     .layout-materias[data-materias-abiertas] .listado-materias {
         position: absolute;
+        z-index: 3;
         top: 100%;
+        right: 0;
         left: 0;
-        width: min(320px, calc(100vw - 24px));
-        max-height: 60dvh;
-        padding: 14px 12px;
+        width: auto;
+        max-height: min(70dvh, 520px);
+        padding: 12px;
+        overflow-y: auto;
         border: 1px solid #d4e3e3;
         border-radius: 10px;
         background: #fff;
         box-shadow: 0 12px 28px rgb(23 57 63 / 18%);
+        -webkit-overflow-scrolling: touch;
+    }
+
+    .listado-materias h2 {
+        margin: 4px 10px 10px;
+    }
+
+    .listado-materias a {
+        min-height: 44px;
+        padding: 12px 10px;
     }
 }
 
@@ -186,4 +224,4 @@
 .vista-cronograma { max-width: 1200px; padding-top: 40px; }
 .vista-cronograma h1 { margin: 0 0 16px; color: #153f3a; font-size: clamp(28px, 3vw, 38px); letter-spacing: -.035em; }
 .vista-cronograma .tarjeta { border-color: #dbe7e2; box-shadow: 0 8px 24px rgb(22 67 58 / 4%); }
-@media (max-width: 620px) { .barra-materias { min-height: 0; padding: 8px 12px; } .vista-cronograma { padding-top: 24px; padding-right: 16px; padding-left: 16px; } }
+@media (max-width: 620px) { .barra-materias { min-height: 0; padding: 10px 12px; } .vista-cronograma { padding-top: 24px; padding-right: 16px; padding-left: 16px; } }

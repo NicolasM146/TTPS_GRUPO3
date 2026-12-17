@@ -154,6 +154,57 @@ def _auditar_catedra(user, catedra, antes):
         auditar(user, catedra, "editar_catedra", antes=antes, despues=despues)
 
 
+def _motivo_contexto_turno_bloqueado(turno, accion):
+    cursada = turno.actividad.unidad.cursada
+    if cursada.desactivada_en is not None:
+        return f"La cursada está desactivada; no se puede {accion} el turno."
+    if turno.actividad.estado == "cancelado":
+        return f"La actividad está cancelada; no se puede {accion} el turno."
+    return None
+
+
+def motivo_no_editar_turno(turno):
+    bloqueo = _motivo_contexto_turno_bloqueado(turno, "modificar")
+    if bloqueo:
+        return bloqueo
+    if turno.estado == "cancelado":
+        return "El turno está cancelado; no se puede editar."
+    if turno.inicio <= timezone.now():
+        return "El turno ya comenzó o finalizó; no se puede editar."
+    if CambioTransitorio.objects.filter(
+        Q(turno_origen=turno) | Q(turno_destino=turno),
+    ).exists():
+        return (
+            "El turno tiene SCT vinculados. Coordiná la operación con el módulo "
+            "de cambios para conservar el historial."
+        )
+    return None
+
+
+def motivo_no_eliminar_turno(turno):
+    bloqueo = _motivo_contexto_turno_bloqueado(turno, "eliminar")
+    if bloqueo:
+        return bloqueo
+    if turno.inicio <= timezone.now():
+        return "El turno ya comenzó o finalizó; no se puede eliminar."
+    if CambioTransitorio.objects.filter(
+        Q(turno_origen=turno) | Q(turno_destino=turno),
+    ).exists():
+        return (
+            "El turno tiene SCT vinculados. Coordiná la baja con el módulo "
+            "de cambios para conservar el historial."
+        )
+    if not turno.es_recuperacion and Inscripcion.objects.filter(
+        comision__turnocomision__turno=turno,
+        comision__turnocomision__tipo_vinculo=TurnoComision.Vinculo.HABITUAL,
+        fecha_baja__isnull=True,
+    ).exists():
+        return "El turno tiene estudiantes regulares esperados; no se puede eliminar."
+    if AsignacionDocente.objects.filter(turno=turno).exists():
+        return "El turno tiene asignaciones docentes rotativas. Reasignalas antes de eliminarlo."
+    return None
+
+
 def turnos_relacionados(obj):
     if isinstance(obj, Turno):
         return Turno.objects.filter(pk=obj.pk)
@@ -198,6 +249,39 @@ def guardar(user, recurso, form):
                  Unidad: "cursada_id", Actividad: "unidad_id", Turno: "actividad_id"}.get(type(obj))
         if padre and getattr(anterior, padre) != getattr(obj, padre):
             raise ValidationError("No se puede trasladar un registro existente a otra cátedra, unidad o actividad. Creá un registro nuevo para conservar las relaciones.")
+        if isinstance(obj, Turno):
+            motivo = motivo_no_editar_turno(anterior)
+            if motivo:
+                raise ValidationError(motivo)
+            if obj.inicio <= timezone.now():
+                raise ValidationError("La nueva fecha del turno debe ser futura.")
+            comisiones_anteriores = set(
+                anterior.comisiones.values_list("pk", flat=True),
+            )
+            comisiones_nuevas = set(
+                form.cleaned_data["comisiones"].values_list("pk", flat=True),
+            )
+            if (
+                comisiones_anteriores != comisiones_nuevas
+                and not anterior.es_recuperacion
+                and Inscripcion.objects.filter(
+                    comision__turnocomision__turno=anterior,
+                    comision__turnocomision__tipo_vinculo=TurnoComision.Vinculo.HABITUAL,
+                    fecha_baja__isnull=True,
+                ).exists()
+            ):
+                raise ValidationError(
+                    "No se pueden cambiar las comisiones de un turno con estudiantes "
+                    "regulares esperados.",
+                )
+            asignaciones_fuera_de_comision = AsignacionDocente.objects.filter(
+                turno=anterior,
+            ).exclude(comision_id__in=comisiones_nuevas)
+            if comisiones_anteriores != comisiones_nuevas and asignaciones_fuera_de_comision.exists():
+                raise ValidationError(
+                    "No se puede quitar una comisión asignada a un docente rotativo; "
+                    "reasigná al docente antes de modificar el turno.",
+                )
         cambio = instantanea(anterior) != instantanea(obj)
         if isinstance(obj, Turno):
             cambio = cambio or set(anterior.comisiones.values_list("pk", flat=True)) != set(
@@ -220,6 +304,8 @@ def guardar(user, recurso, form):
         raise ValidationError("No se pueden crear registros en una cursada desactivada.")
     if not nuevo and isinstance(obj, Cursada) and anterior.desactivada_en is not None:
         raise ValidationError("No se puede modificar una cursada desactivada.")
+    if nuevo and isinstance(obj, Turno) and obj.actividad.estado == "cancelado":
+        raise ValidationError("No se pueden crear turnos en una actividad cancelada.")
     antes = instantanea(anterior) if anterior else None
     obj.full_clean(exclude=["comisiones"] if isinstance(obj, Turno) else None)
     obj.save()
@@ -257,6 +343,36 @@ def eliminar_actividad(user, pk):
     obj.estado = "cancelado"
     obj.save(update_fields=["estado"])
     auditar(user, obj, "RF09.2", antes, instantanea(obj))
+
+
+@transaction.atomic
+def eliminar_turno(user, pk):
+    exigir_gestion(user, "turnos")
+    list(Catedra.objects.filter(
+        pk__in=catedras_visibles(user).values("pk"),
+    ).select_for_update().order_by("pk"))
+    obj = alcance(user, Turno).select_for_update().select_related(
+        "actividad__unidad__cursada__catedra",
+    ).get(pk=pk)
+    motivo = motivo_no_eliminar_turno(obj)
+    if motivo:
+        raise ValidationError(motivo)
+    antes = instantanea(obj)
+    catedra = catedra_de(obj)
+    turno_id = obj.pk
+    try:
+        TurnoComision.objects.filter(turno=obj).delete()
+        obj.delete()
+    except ProtectedError:
+        raise ValidationError(
+            "No se puede eliminar el turno porque tiene registros académicos asociados."
+        )
+    p = perfil(user)
+    EventoAuditoria.objects.create(
+        catedra=catedra, actor=user, rol_actor=p.rol,
+        operacion="baja_turno", entidad="turno", entidad_id=turno_id,
+        antes=antes,
+    )
 
 
 def cupos(turno):

@@ -23,7 +23,7 @@
     {% elif archivo %}
         {% datos_formulario formulario 'Importar padrón' archivo=archivo confirmar=confirmar as datos_react %}
     {% elif boton_confirmacion %}
-        {% datos_formulario formulario boton_confirmacion archivo=archivo confirmar=confirmar as datos_react %}
+        {% datos_formulario formulario boton_confirmacion archivo=archivo confirmar=confirmar peligro=True as datos_react %}
     {% elif formulario_cuenta and not editando_cuenta %}
         {% datos_formulario formulario 'Crear' archivo=archivo confirmar=confirmar cuenta=formulario_cuenta as datos_react %}
     {% else %}
@@ -35,6 +35,7 @@
          {% if formulario_cuenta %}data-cancelar="{{ cancelar_cuenta }}"{% endif %}
          {% if url_volver %}data-volver="{{ url_volver }}"{% endif %}>
         <form method="post"
+              data-confirmacion-tono="{% if boton_confirmacion %}peligro{% else %}primario{% endif %}"
               {% if formulario_cuenta %}class="formulario-cuenta formulario-cuenta--respaldo"{% endif %}
               {% if archivo %}enctype="multipart/form-data"{% endif %}>
             {% csrf_token %}

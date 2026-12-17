@@ -19,9 +19,11 @@ from SCT.models import (
 )
 from SCT.services.academico import (
     FILTROS_CURSADA_ACTIVA, MODELOS, catedras_visibles, cronograma_inscripciones,
-    desactivar_cursada, eliminar_actividad, eliminar_catedra, es_admin, exigir_gestion,
-    guardar, guardar_catedra, inscripciones_alumno, perfil,
+    desactivar_cursada, eliminar_actividad, eliminar_catedra, eliminar_turno, es_admin,
+    exigir_gestion, guardar, guardar_catedra, inscripciones_alumno,
+    motivo_no_editar_turno, motivo_no_eliminar_turno, perfil,
 )
+from SCT.services import sct_admin as adm
 from SCT.views.usuarios import restringida
 
 
@@ -334,6 +336,10 @@ def materia_recurso(request, pk, recurso, obj_pk=None, recuperacion=False):
         recurso in ("unidades", "actividades", "turnos")
         and (request.GET.get("desde") == "turnos" or request.POST.get("desde") == "turnos")
     )
+    volver_listado = (
+        recurso == "turnos"
+        and (request.GET.get("volver") == "listado" or request.POST.get("volver") == "listado")
+    )
     instancia = None
     if obj_pk is not None:
         instancia = get_object_or_404(
@@ -346,7 +352,51 @@ def materia_recurso(request, pk, recurso, obj_pk=None, recuperacion=False):
         if instancia.es_recuperacion:
             singular = "turno de recuperación"
             etiqueta_recurso = "Turno de recuperación"
-    form = formulario(recurso)(request.POST or None, instance=instancia, user=request.user)
+    motivo_bloqueo = (
+        motivo_no_editar_turno(instancia)
+        if recurso == "turnos" and instancia is not None and instancia.pk
+        else None
+    )
+    estado_accion = request.POST.get("accion_estado") if request.method == "POST" else None
+    motivo_estado_valor = request.POST.get("motivo_estado", "") if request.method == "POST" else ""
+    estado_accion_error = None
+    if (
+        recurso == "turnos" and instancia is not None and instancia.pk
+        and estado_accion in ("suspendido", "cancelado")
+    ):
+        motivo = motivo_estado_valor.strip()
+        if not motivo:
+            estado_accion_error = "Indicá el motivo del cambio de estado."
+        else:
+            try:
+                resultado_estado = adm.suspender_turno_y_cancelar_sct(
+                    request.user, instancia.pk, estado_accion, motivo,
+                )
+            except ValidationError as exc:
+                estado_accion_error = " ".join(exc.messages)
+            else:
+                messages.success(
+                    request,
+                    f"Estado del turno actualizado. Cambios cancelados: "
+                    f"{resultado_estado['cancelados']}.",
+                )
+                if resultado_estado["pendientes"]:
+                    messages.warning(
+                        request,
+                        f"{resultado_estado['pendientes']} estudiante(s) quedaron "
+                        "pendientes de reubicación.",
+                    )
+                if volver_turnos:
+                    return redirect(f"{reverse('SCT:docente_turnos_crear')}?catedra={catedra.pk}")
+                if volver_listado:
+                    return redirect("SCT:docente_turnos")
+                return redirect(_volver(catedra, _ancla(instancia)))
+    datos_form = (
+        request.POST
+        if request.method == "POST" and estado_accion is None
+        else None
+    )
+    form = formulario(recurso)(datos_form, instance=instancia, user=request.user)
     for (rec, campo), ruta in RESTRICCION_CAMPOS.items():
         if rec == recurso and campo in form.fields:
             valor = catedra.pk if ruta == "pk" else catedra
@@ -367,16 +417,27 @@ def materia_recurso(request, pk, recurso, obj_pk=None, recuperacion=False):
                 else f"Unidad {padre.numero}" if isinstance(padre, Unidad)
                 else f"{padre.nombre} · Unidad {padre.unidad.numero}"
             )
+    if recurso == "turnos" and padre is not None and "comisiones" in form.fields:
+        form.fields["comisiones"].queryset = form.fields["comisiones"].queryset.filter(
+            cursada=padre.unidad.cursada,
+        )
     ancla_padre = _ancla(padre) if padre is not None and recurso != "cursadas" else ""
-    if request.method == "POST" and form.is_valid():
+    if request.method == "POST" and estado_accion is None and form.is_valid():
         try:
             objeto = guardar(request.user, recurso, form)
         except ValidationError as exc:
             form.add_error(None, exc)
         else:
-            messages.success(request, f"{etiqueta_recurso} guardada correctamente.")
+            if recurso == "turnos" and obj_pk is not None:
+                messages.success(request, "Turno actualizado correctamente.")
+            elif recurso == "turnos":
+                messages.success(request, "Turno creado correctamente.")
+            else:
+                messages.success(request, f"{etiqueta_recurso} guardada correctamente.")
             if volver_turnos:
                 return redirect(f"{reverse('SCT:docente_turnos_crear')}?catedra={catedra.pk}")
+            if volver_listado:
+                return redirect("SCT:docente_turnos")
             return redirect(_volver(catedra, _ancla(objeto)))
     titulo = (
         f"{'Editar' if instancia and instancia.pk else 'Nuevo'} {singular}"
@@ -384,21 +445,34 @@ def materia_recurso(request, pk, recurso, obj_pk=None, recuperacion=False):
         else f"{'Editar' if instancia else 'Nuevo/a'} {singular}"
     )
     url_tipo_actividad = None
-    if recurso in ("unidades", "actividades", "turnos"):
+    if recurso == "actividades" and (instancia is None or instancia.pk is None):
         url_tipo_actividad = (
             f"{reverse('SCT:docente_tipo_actividad_nuevo')}?catedra={catedra.pk}"
         )
+    edicion_turno = recurso == "turnos" and instancia is not None and instancia.pk is not None
     return render(request, "academico/materia_form.html", {
         "titulo": titulo,
         "subtitulo": " · ".join(contexto),
         "formulario": form,
         "editando": instancia is not None and instancia.pk is not None,
         "volver_turnos": volver_turnos,
+        "volver_listado": volver_listado,
+        "motivo_bloqueo": motivo_bloqueo,
+        "edicion_turno": edicion_turno,
+        "estado_turno": instancia.estado if edicion_turno else None,
+        "estado_accion_error": estado_accion_error,
+        "motivo_estado_valor": motivo_estado_valor,
+        "actividad_turno": instancia.actividad.nombre if edicion_turno else None,
+        "dia_turno": timezone.localtime(instancia.inicio).date() if edicion_turno else None,
         "url_tipo_actividad": url_tipo_actividad,
-        "url_cancelar": _volver(
-            catedra,
-            _ancla(instancia) if instancia is not None and instancia.pk else ancla_padre,
-        ) if not volver_turnos else f"{reverse('SCT:docente_turnos_crear')}?catedra={catedra.pk}",
+        "url_cancelar": (
+            f"{reverse('SCT:docente_turnos_crear')}?catedra={catedra.pk}" if volver_turnos
+            else reverse("SCT:docente_turnos") if volver_listado
+            else _volver(
+                catedra,
+                _ancla(instancia) if instancia is not None and instancia.pk else ancla_padre,
+            )
+        ),
     })
 
 
@@ -457,6 +531,40 @@ def materia_actividad_eliminar(request, pk, obj_pk):
         "actividad": actividad,
         "turnos": Turno.objects.filter(actividad=actividad).count(),
         "url_volver": _volver(catedra, f"actividad-{actividad.pk}"),
+        "error": error,
+    })
+
+
+@login_required
+@never_cache
+@require_http_methods(["GET", "POST"])
+def materia_turno_eliminar(request, pk, obj_pk):
+    exigir_gestion(request.user, "turnos")
+    catedra = get_object_or_404(catedras_visibles(request.user), pk=pk)
+    turno = get_object_or_404(
+        Turno.objects.select_related(
+            "actividad__tipo", "actividad__unidad__cursada__catedra",
+        ),
+        pk=obj_pk, actividad__unidad__cursada__catedra=catedra,
+    )
+    motivo_bloqueo = motivo_no_eliminar_turno(turno)
+    error = None
+    if request.method == "POST":
+        try:
+            eliminar_turno(request.user, turno.pk)
+        except ValidationError as exc:
+            error = exc.messages[0]
+        else:
+            messages.success(
+                request, f"Turno de «{turno.actividad.nombre}» eliminado del cronograma.",
+            )
+            return redirect("SCT:docente_turnos")
+    return render(request, "academico/turno_eliminar.html", {
+        "catedra": catedra,
+        "turno": turno,
+        "numeros": sorted(turno.comisiones.values_list("numero", flat=True)),
+        "url_volver": reverse("SCT:docente_turnos"),
+        "motivo_bloqueo": motivo_bloqueo,
         "error": error,
     })
 

@@ -40,7 +40,7 @@ class CuentaForm(forms.Form):
     nombre = forms.CharField(max_length=150)
     apellido = forms.CharField(max_length=150)
     correo = forms.EmailField()
-    rol = forms.ChoiceField(label="Rol", choices=[('', 'Seleccioná un rol'), *PerfilUsuario.Rol.choices])
+    rol = forms.ChoiceField(label="Rol", choices=[('', 'Seleccionar una opción'), *PerfilUsuario.Rol.choices])
     legajo = forms.RegexField(regex=r"\A[0-9]+/[0-9]+\Z", max_length=30, required=False,
                               error_messages={"invalid": "Ingresá el legajo con el formato 25853/6."})
     catedras = forms.ModelMultipleChoiceField(label="Cátedras del docente", queryset=Catedra.objects.all(), required=False)
@@ -51,6 +51,18 @@ class CuentaForm(forms.Form):
         widget=forms.Textarea(attrs={"rows": 3}),
         help_text="Obligatorio si desmarcás una comisión vigente.",
     )
+
+    def __init__(self, *args, actor=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        if actor is not None:
+            visibles = catedras_visibles(actor)
+            self.fields["catedras"].queryset = visibles.order_by("nombre", "pk")
+            self.fields["comisiones"].queryset = Comision.objects.filter(
+                cursada__desactivada_en__isnull=True,
+                cursada__catedra__in=visibles,
+            ).select_related("cursada__catedra").order_by(
+                "cursada__catedra__nombre", "-cursada__periodo", "numero",
+            )
 
     def clean(self):
         datos = super().clean()
@@ -64,7 +76,7 @@ class CuentaForm(forms.Form):
 
 
 class ImportacionForm(forms.Form):
-    cursada = forms.ModelChoiceField(label="Cursada", queryset=Cursada.objects.none(), empty_label="Seleccioná una cursada")
+    cursada = forms.ModelChoiceField(label="Cursada", queryset=Cursada.objects.none(), empty_label="Seleccionar una opción")
     archivo = forms.FileField(label="Padrón CSV", widget=forms.ClearableFileInput(attrs={"accept": ".csv"}),
                               help_text="UTF-8, separado por coma o punto y coma. Columnas: legajo, apellido, nombre, correo/email, comision. DNI opcional. Las comisiones que no existan se crean automáticamente con el número indicado.")
 

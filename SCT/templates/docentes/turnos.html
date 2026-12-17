@@ -1,4 +1,5 @@
 {% extends 'usuarios/base.html' %}
+{% load static %}
 
 {% block title %}Turnos y actividades · SCT{% endblock %}
 
@@ -8,7 +9,7 @@
     <a class="boton boton--primario turnos-crear-accion__boton" href="{% url 'SCT:docente_turnos_crear' %}">Crear Turno/Actividad</a>
 </div>
 <div class="turnos-filtros-barra">
-    <form class="usuarios-busqueda turnos-filtros" method="get">
+    <form class="usuarios-busqueda turnos-filtros" method="get" data-filtro-turnos>
         {{ formulario.as_div }}
         <button class="boton boton--primario" type="submit">Filtrar</button>
         <a class="boton boton--secundario" href="{% url 'SCT:docente_turnos' %}">Limpiar</a>
@@ -32,13 +33,19 @@
                 <tr>
                     <td>{{ turno.inicio|date:"d/m/Y, H:i" }} a {{ turno.fin|date:"H:i" }}</td>
                     <td>
-                        {{ turno.actividad.nombre }}<br>
-                        <small>{{ turno.actividad.unidad.cursada.catedra.nombre }} · Unidad {{ turno.actividad.unidad.numero }} · {{ turno.actividad.tipo.nombre }}{% if turno.es_recuperacion %} · Recuperación{% endif %}</small>
+                        {{ turno.actividad.nombre }}{% if turno.es_recuperacion %} <span class="nivel nivel--recuperacion">Recuperación</span>{% endif %}<br>
+                        <small>{{ turno.actividad.unidad.cursada.catedra.nombre }} · Unidad {{ turno.actividad.unidad.numero }} · {{ turno.actividad.tipo.nombre }}</small>
                     </td>
                     <td>{{ turno.numeros|join:", " }}</td>
                     <td>{{ turno.aula }}</td>
                     <td><span class="nivel {% if turno.estado == 'habilitado' %}nivel--ok{% elif turno.estado == 'suspendido' %}nivel--advertencia{% else %}nivel--critica{% endif %}">{{ turno.get_estado_display }}</span></td>
-                    <td><a class="boton boton--secundario" href="{% url 'SCT:docente_turno' turno.pk %}">Ver</a></td>
+                    <td>
+                        <div class="acciones-fila">
+                            <a class="boton boton--secundario" href="{% url 'SCT:docente_turno' turno.pk %}">Ver</a>
+                            <a class="boton boton--secundario" href="{% url 'SCT:materia_recurso_editar' turno.catedra_id 'turnos' turno.pk %}?volver=listado">Editar</a>
+                            <a class="boton boton--peligro" href="{% url 'SCT:materia_turno_eliminar' turno.catedra_id turno.pk %}">Eliminar</a>
+                        </div>
+                    </td>
                 </tr>
             {% empty %}
                 <tr><td colspan="6">No hay turnos para estos filtros.</td></tr>
@@ -47,4 +54,9 @@
     </table>
 </div>
 {% include 'usuarios/paginacion.html' %}
+{% endblock %}
+
+{% block extra_js %}
+    {{ block.super }}
+    <script defer src="{% static 'SCT/js/filtros-turnos.js' %}?v=1"></script>
 {% endblock %}

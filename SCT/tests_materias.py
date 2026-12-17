@@ -238,6 +238,21 @@ class DetalleMateriaTests(TestCase):
         self.assertRedirects(r, reverse("SCT:materia_detalle", args=[self.cat.pk]) + f"#actividad-{actividad.pk}", fetch_redirect_response=False)
         self.assertEqual(Turno.objects.filter(actividad=actividad).count(), 1)
 
+    def test_creacion_de_recursos_academicos_usa_ancho_completo(self):
+        self.client.force_login(self.doc)
+        casos = {
+            "unidades": "campos-creacion",
+            "actividades": "campos-creacion",
+            "turnos": "campos-creacion",
+        }
+        for recurso, marcador in casos.items():
+            with self.subTest(recurso=recurso):
+                respuesta = self.client.get(
+                    reverse("SCT:materia_recurso_nuevo", args=[self.cat.pk, recurso]),
+                )
+                self.assertContains(respuesta, "formulario-gestion--ancho")
+                self.assertContains(respuesta, marcador)
+
     def test_rf93_modificar_actividad(self):
         from SCT.models import Actividad
         actividad = Actividad.objects.create(unidad=self.unidad, tipo=self.tipo, nombre="TP viejo")
@@ -555,6 +570,7 @@ class DesactivarCursadaTests(TestCase):
         self.client.force_login(self.admin)
         detalle = reverse("SCT:materia_detalle", args=[self.cat_otra.pk])
         r = self.client.get(detalle)
+        self.assertContains(r, 'data-confirmacion-tono="peligro"')
         self.assertContains(r, "La cursada ya terminó · Desactivar cursada")
         self.assertContains(r, "boton--advertencia")
         self.assertNotContains(r, "data-confirmacion-doble-mensaje=")

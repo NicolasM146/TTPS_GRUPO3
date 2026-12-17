@@ -101,8 +101,20 @@ def solicitar_registro(legajo, password, base_url):
 
 @transaction.atomic
 def invitar_cuenta(actor, p, base_url):
-    from SCT.services.usuarios import exigir_admin
-    exigir_admin(actor)
+    from django.core.exceptions import PermissionDenied
+
+    from SCT.services.academico import catedras_visibles, perfil
+
+    rol_actor = perfil(actor).rol
+    if rol_actor != PerfilUsuario.Rol.ADMIN:
+        if rol_actor != PerfilUsuario.Rol.DOCENTE or p.rol != PerfilUsuario.Rol.ALUMNO:
+            raise PermissionDenied
+        visibles = catedras_visibles(actor)
+        if not p.inscripcion_set.filter(
+            fecha_baja__isnull=True,
+            comision__cursada__catedra__in=visibles,
+        ).exists():
+            raise PermissionDenied
     p = PerfilUsuario.objects.select_for_update().select_related("usuario").get(pk=p.pk)
     if p.desactivado_en or p.usuario.is_active or p.email_confirmado_en:
         raise ValidationError("La cuenta ya fue activada.")

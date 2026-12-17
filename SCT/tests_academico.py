@@ -17,8 +17,9 @@ from SCT.models import (
     Turno, TurnoComision, Unidad,
 )
 from SCT.services.academico import (
-    _unidades_visibles, alcance, apertura_unidad, cronograma_alumno, cupos, eliminar_actividad, exigir_gestion, guardar,
-    guardar_catedra,
+    _unidades_visibles, alcance, apertura_unidad, cronograma_alumno, cupos, eliminar_actividad,
+    eliminar_turno, exigir_gestion, guardar, guardar_catedra, motivo_no_editar_turno,
+    motivo_no_eliminar_turno,
 )
 from SCT.services.cambios import ventana_solicitud
 from SCT.tests import RestriccionesSCTTests
@@ -568,6 +569,288 @@ class AcademicoTests(TestCase):
         self.actividad.refresh_from_db()
         self.assertEqual(self.actividad.nombre, "TP 1")
         self.assertFalse(EventoAuditoria.objects.exists())
+
+    def test_editar_turno_desde_listado_guarda_y_muestra_resultado(self):
+        self.client.force_login(self.docente)
+        url = reverse(
+            "SCT:materia_recurso_editar",
+            args=[self.cursada.catedra.pk, "turnos", self.turnos[0].pk],
+        ) + "?volver=listado"
+
+        respuesta = self.client.post(
+            url,
+            self.datos_turno(aula="Aula actualizada"),
+        )
+
+        self.assertRedirects(
+            respuesta, reverse("SCT:docente_turnos"), fetch_redirect_response=False,
+        )
+        self.turnos[0].refresh_from_db()
+        self.assertEqual(self.turnos[0].aula, "Aula actualizada")
+        self.assertEqual(
+            self.turnos[0].turnocomision_set.get().tipo_vinculo,
+            TurnoComision.Vinculo.HABITUAL,
+        )
+        self.assertTrue(EventoAuditoria.objects.filter(
+            operacion="edicion_academica", entidad="turno", entidad_id=self.turnos[0].pk,
+        ).exists())
+        listado = self.client.get(reverse("SCT:docente_turnos"))
+        self.assertContains(listado, "Turno actualizado correctamente.")
+        self.assertContains(
+            listado,
+            reverse("SCT:materia_turno_eliminar", args=[
+                self.cursada.catedra.pk, self.turnos[0].pk,
+            ]),
+        )
+
+    def test_editar_turno_ofrece_suspender_y_cancelar_con_modales(self):
+        self.client.force_login(self.docente)
+        url = reverse(
+            "SCT:materia_recurso_editar",
+            args=[self.cursada.catedra.pk, "turnos", self.turnos[0].pk],
+        ) + "?volver=listado"
+
+        pantalla = self.client.get(url)
+
+        self.assertContains(pantalla, "Estado del turno")
+        self.assertContains(pantalla, "Suspender turno")
+        self.assertContains(pantalla, "Cancelar turno")
+        self.assertContains(pantalla, "boton--advertencia-solid")
+        self.assertContains(pantalla, "boton--peligro-solid")
+        self.assertContains(pantalla, 'data-confirmacion-tono="advertencia"')
+        self.assertContains(pantalla, 'data-confirmacion-tono="peligro"')
+        self.assertContains(pantalla, 'data-confirmacion-modal="true"')
+
+        respuesta = self.client.post(url, {
+            "accion_estado": "suspendido",
+            "motivo_estado": "Paro docente",
+            "volver": "listado",
+        })
+
+        self.assertRedirects(
+            respuesta, reverse("SCT:docente_turnos"), fetch_redirect_response=False,
+        )
+        self.turnos[0].refresh_from_db()
+        self.assertEqual(self.turnos[0].estado, "suspendido")
+        self.assertTrue(EventoAuditoria.objects.filter(
+            operacion="RF10", entidad="turno", entidad_id=self.turnos[0].pk,
+        ).exists())
+        pantalla_suspendido = self.client.get(url)
+        self.assertNotContains(pantalla_suspendido, "Suspender turno")
+        self.assertContains(pantalla_suspendido, "Cancelar turno")
+
+    def test_editar_turno_exige_motivo_al_cambiar_estado(self):
+        self.client.force_login(self.docente)
+        url = reverse(
+            "SCT:materia_recurso_editar",
+            args=[self.cursada.catedra.pk, "turnos", self.turnos[0].pk],
+        )
+        respuesta = self.client.post(url, {"accion_estado": "cancelado", "motivo_estado": "  "})
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertContains(respuesta, "Indicá el motivo del cambio de estado.")
+        self.turnos[0].refresh_from_db()
+        self.assertEqual(self.turnos[0].estado, "habilitado")
+
+    def test_guarda_turno_sin_modificar_su_estado(self):
+        self.client.force_login(self.docente)
+        url = reverse(
+            "SCT:materia_recurso_editar",
+            args=[self.cursada.catedra.pk, "turnos", self.turnos[0].pk],
+        )
+        respuesta = self.client.post(url, self.datos_turno(aula="Aula estado intacto"))
+        self.assertEqual(respuesta.status_code, 302)
+        self.turnos[0].refresh_from_db()
+        self.assertEqual(self.turnos[0].aula, "Aula estado intacto")
+        self.assertEqual(self.turnos[0].estado, "habilitado")
+
+    def test_editar_turno_con_sct_en_cualquier_estado_se_rechaza(self):
+        for estado in CambioTransitorio.Estado.values:
+            with self.subTest(estado=estado):
+                cambio = CambioTransitorio.objects.create(
+                    inscripcion=self.inscripcion, actividad=self.actividad,
+                    turno_origen=self.turnos[0], turno_destino=self.turnos[1], estado=estado,
+                )
+                form = formulario("turnos")(
+                    self.datos_turno(aula=f"Aula {estado}"),
+                    instance=Turno.objects.get(pk=self.turnos[0].pk), user=self.admin,
+                )
+                with self.assertRaisesMessage(ValidationError, "SCT vinculados"):
+                    guardar(self.admin, "turnos", form)
+                self.assertIsNotNone(motivo_no_editar_turno(self.turnos[0]))
+                cambio.delete()
+
+    def test_no_cambia_comisiones_de_turno_con_regulares_esperados(self):
+        nueva = Comision.objects.create(cursada=self.cursada, numero=99)
+        form = formulario("turnos")(
+            self.datos_turno(comisiones=[nueva.pk]),
+            instance=self.turnos[0], user=self.admin,
+        )
+
+        with self.assertRaisesMessage(ValidationError, "estudiantes regulares esperados"):
+            guardar(self.admin, "turnos", form)
+
+        self.turnos[0].refresh_from_db()
+        self.assertEqual(list(self.turnos[0].comisiones.values_list("pk", flat=True)), [self.comision.pk])
+        self.assertFalse(EventoAuditoria.objects.exists())
+
+    def test_no_reprograma_turno_futuro_a_una_fecha_pasada(self):
+        unidad = self.actividad.unidad
+        unidad.fecha_inicio = timezone.localdate() - timedelta(days=5)
+        unidad.save(update_fields=["fecha_inicio"])
+        datos = self.datos_turno(
+            dia=(timezone.localdate() - timedelta(days=1)).isoformat(),
+        )
+        form = formulario("turnos")(
+            datos,
+            instance=Turno.objects.get(pk=self.turnos[0].pk), user=self.admin,
+        )
+
+        with self.assertRaisesMessage(ValidationError, "La nueva fecha del turno debe ser futura"):
+            guardar(self.admin, "turnos", form)
+
+        self.turnos[0].refresh_from_db()
+        self.assertGreater(self.turnos[0].inicio, timezone.now())
+        self.assertFalse(EventoAuditoria.objects.exists())
+
+    def test_turno_de_recuperacion_puede_editarse_sin_perder_vinculo_habilitado(self):
+        recuperacion = Turno.objects.create(
+            actividad=self.actividad, inicio=self.turnos[0].inicio + timedelta(days=2),
+            fin=self.turnos[0].fin + timedelta(days=2), aula="Aula recuperación",
+            capacidad=5, es_recuperacion=True,
+        )
+        TurnoComision.objects.create(
+            turno=recuperacion, comision=self.comision,
+            tipo_vinculo=TurnoComision.Vinculo.HABILITADA,
+        )
+        form = formulario("turnos")(
+            self.datos_turno(aula="Aula recuperación editada"),
+            instance=recuperacion, user=self.admin,
+        )
+
+        guardado = guardar(self.admin, "turnos", form)
+
+        self.assertTrue(guardado.es_recuperacion)
+        self.assertEqual(
+            guardado.turnocomision_set.get().tipo_vinculo,
+            TurnoComision.Vinculo.HABILITADA,
+        )
+        self.assertTrue(EventoAuditoria.objects.filter(
+            operacion="RF23", entidad="turno", entidad_id=recuperacion.pk,
+        ).exists())
+
+    def test_no_elimina_turno_con_regulares_esperados_y_explica_motivo(self):
+        motivo = motivo_no_eliminar_turno(self.turnos[0])
+
+        self.assertEqual(motivo, "El turno tiene estudiantes regulares esperados; no se puede eliminar.")
+        self.client.force_login(self.admin)
+        url = reverse(
+            "SCT:materia_turno_eliminar",
+            args=[self.cursada.catedra.pk, self.turnos[0].pk],
+        )
+        confirmacion = self.client.get(url)
+        self.assertContains(confirmacion, "estudiantes regulares esperados")
+        self.assertNotContains(confirmacion, "Eliminar turno</button>")
+        rechazo = self.client.post(url)
+        self.assertContains(rechazo, "estudiantes regulares esperados")
+        with self.assertRaisesMessage(ValidationError, "estudiantes regulares esperados"):
+            eliminar_turno(self.admin, self.turnos[0].pk)
+        self.assertTrue(Turno.objects.filter(pk=self.turnos[0].pk).exists())
+        self.assertFalse(EventoAuditoria.objects.exists())
+
+    def test_elimina_turno_vacio_desde_confirmacion_y_audita(self):
+        self.client.force_login(self.admin)
+        url = reverse(
+            "SCT:materia_turno_eliminar",
+            args=[self.cursada.catedra.pk, self.turnos[1].pk],
+        )
+
+        confirmacion = self.client.get(url)
+        self.assertEqual(confirmacion.status_code, 200)
+        self.assertContains(confirmacion, "¿Confirmás?")
+        respuesta = self.client.post(url)
+
+        self.assertRedirects(
+            respuesta, reverse("SCT:docente_turnos"), fetch_redirect_response=False,
+        )
+        self.assertFalse(Turno.objects.filter(pk=self.turnos[1].pk).exists())
+        evento = EventoAuditoria.objects.get(operacion="baja_turno")
+        self.assertEqual(evento.entidad_id, self.turnos[1].pk)
+        self.assertEqual(evento.antes["aula"], self.turnos[1].aula)
+        listado = self.client.get(reverse("SCT:docente_turnos"))
+        self.assertContains(listado, "eliminado del cronograma")
+
+    def test_no_elimina_turno_con_asignacion_docente_rotativa(self):
+        comision_vacia = Comision.objects.create(cursada=self.cursada, numero=98)
+        TurnoComision.objects.create(
+            turno=self.turnos[1], comision=comision_vacia,
+            tipo_vinculo=TurnoComision.Vinculo.HABITUAL,
+        )
+        AsignacionDocente.objects.create(
+            docente=self.docente.perfilusuario, comision=comision_vacia,
+            unidad=self.actividad.unidad, turno=self.turnos[1], modalidad="rotativa",
+        )
+
+        with self.assertRaisesMessage(ValidationError, "asignaciones docentes rotativas"):
+            eliminar_turno(self.admin, self.turnos[1].pk)
+
+        self.assertTrue(Turno.objects.filter(pk=self.turnos[1].pk).exists())
+        self.assertFalse(EventoAuditoria.objects.exists())
+
+    def test_no_quita_comision_asignada_a_docente_rotativo(self):
+        comision_nueva = Comision.objects.create(cursada=self.cursada, numero=98)
+        AsignacionDocente.objects.create(
+            docente=self.docente.perfilusuario, comision=self.comision,
+            unidad=self.actividad.unidad, turno=self.turnos[1], modalidad="rotativa",
+        )
+        form = formulario("turnos")(
+            self.datos_turno(comisiones=[comision_nueva.pk]),
+            instance=Turno.objects.get(pk=self.turnos[1].pk), user=self.admin,
+        )
+
+        with self.assertRaisesMessage(ValidationError, "comisión asignada a un docente rotativo"):
+            guardar(self.admin, "turnos", form)
+
+        self.assertFalse(EventoAuditoria.objects.exists())
+
+    def test_edicion_y_baja_respetan_permisos_y_alcance_de_catedra(self):
+        turno = self.turnos[1]
+        editar = reverse(
+            "SCT:materia_recurso_editar",
+            args=[self.cursada.catedra.pk, "turnos", turno.pk],
+        )
+        eliminar = reverse(
+            "SCT:materia_turno_eliminar",
+            args=[self.cursada.catedra.pk, turno.pk],
+        )
+
+        self.client.force_login(self.alumno.usuario)
+        self.assertEqual(self.client.get(editar).status_code, 302)
+        self.assertEqual(self.client.post(eliminar).status_code, 302)
+
+        docente_ajeno = self.cuenta("docente_ajeno", "docente")
+        self.client.force_login(docente_ajeno)
+        self.assertEqual(self.client.get(editar).status_code, 404)
+        self.assertEqual(self.client.get(eliminar).status_code, 404)
+
+        self.client.force_login(self.admin)
+        self.assertEqual(self.client.get(editar).status_code, 200)
+        self.assertEqual(self.client.get(eliminar).status_code, 200)
+
+    def test_bloquea_edicion_y_baja_de_turno_pasado_o_actividad_cancelada(self):
+        turno = self.turnos[1]
+        turno.inicio = timezone.now() - timedelta(hours=2)
+        turno.fin = timezone.now() - timedelta(hours=1)
+        turno.save(update_fields=["inicio", "fin"])
+        self.assertIn("ya comenzó o finalizó", motivo_no_editar_turno(turno))
+        self.assertIn("ya comenzó o finalizó", motivo_no_eliminar_turno(turno))
+
+        turno.inicio = timezone.now() + timedelta(days=2)
+        turno.fin = turno.inicio + timedelta(hours=2)
+        turno.save(update_fields=["inicio", "fin"])
+        self.actividad.estado = "cancelado"
+        self.actividad.save(update_fields=["estado"])
+        self.assertIn("actividad está cancelada", motivo_no_editar_turno(turno))
+        self.assertIn("actividad está cancelada", motivo_no_eliminar_turno(turno))
 
     def test_regulares_pendientes_de_activar_tambien_ocupan_cupo(self):
         self.alumno.usuario.is_active = False

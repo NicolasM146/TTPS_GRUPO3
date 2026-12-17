@@ -4,64 +4,12 @@ from django.utils import timezone
 
 from SCT.forms.academico import etiqueta
 from SCT.models import (
-    AsignacionDocente, Catedra, Comision, MembresiaDocente, PerfilUsuario, TipoActividad, Turno, Unidad,
+    Actividad, AsignacionDocente, Catedra, Comision, Cursada, MembresiaDocente,
+    PerfilUsuario, TipoActividad, Turno, Unidad,
 )
 from SCT.services.academico import alcance, alcance_activo, catedras_visibles
 
-
-class FiltroTurnosForm(forms.Form):
-    catedra = forms.ModelChoiceField(
-        label="Cátedra", queryset=Catedra.objects.none(), required=False,
-        empty_label="Todas las cátedras",
-    )
-    unidad = forms.ModelChoiceField(
-        label="Unidad", queryset=Unidad.objects.none(), required=False,
-        empty_label="Todas las unidades",
-    )
-    tipo = forms.ModelChoiceField(
-        label="Tipo de actividad", queryset=TipoActividad.objects.none(), required=False,
-        empty_label="Todos los tipos",
-    )
-    desde = forms.DateField(label="Desde", required=False,
-                            widget=forms.DateInput(format="%Y-%m-%d", attrs={"type": "date"}))
-    hasta = forms.DateField(label="Hasta", required=False,
-                            widget=forms.DateInput(format="%Y-%m-%d", attrs={"type": "date"}))
-
-    def __init__(self, *args, user, **kwargs):
-        super().__init__(*args, **kwargs)
-        self.fields["catedra"].queryset = (
-            catedras_visibles(user)
-            .filter(cursada__desactivada_en__isnull=True)
-            .distinct()
-            .order_by("nombre", "pk")
-        )
-        self.fields["unidad"].queryset = alcance_activo(user, Unidad).select_related(
-            "cursada__catedra").order_by("cursada__catedra__nombre", "numero")
-        self.fields["unidad"].label_from_instance = etiqueta
-        self.fields["tipo"].queryset = alcance(user, TipoActividad).order_by("nombre")
-        self.fields["tipo"].label_from_instance = lambda tipo: tipo.nombre
-
-    def clean(self):
-        datos = super().clean()
-        if datos.get("desde") and datos.get("hasta") and datos["desde"] > datos["hasta"]:
-            raise ValidationError("La fecha desde debe ser anterior o igual a la fecha hasta.")
-        return datos
-
-
-class SelectorCatedraForm(forms.Form):
-    catedra = forms.ModelChoiceField(
-        label="Cátedra", queryset=Catedra.objects.none(),
-        empty_label="Seleccioná una cátedra",
-    )
-
-    def __init__(self, *args, user, **kwargs):
-        super().__init__(*args, **kwargs)
-        self.fields["catedra"].queryset = (
-            catedras_visibles(user)
-            .filter(cursada__desactivada_en__isnull=True)
-            .distinct()
-            .order_by("nombre", "pk")
-        )
+SELECCIONAR = "Seleccionar una opción"
 
 
 class SelectConDatos(forms.Select):
@@ -80,10 +28,96 @@ class SelectConDatos(forms.Select):
         return opcion
 
 
+class FiltroTurnosForm(forms.Form):
+    catedra = forms.ModelChoiceField(
+        label="Cátedra", queryset=Catedra.objects.none(), required=False,
+        empty_label="Todas las cátedras", widget=SelectConDatos,
+    )
+    unidad = forms.ModelChoiceField(
+        label="Unidad", queryset=Unidad.objects.none(), required=False,
+        empty_label="Todas las unidades", widget=SelectConDatos,
+    )
+    tipo = forms.ModelChoiceField(
+        label="Tipo de actividad", queryset=TipoActividad.objects.none(), required=False,
+        empty_label="Todos los tipos", widget=SelectConDatos,
+    )
+    desde = forms.DateField(label="Desde", required=False,
+                            widget=forms.DateInput(format="%Y-%m-%d", attrs={"type": "date"}))
+    hasta = forms.DateField(label="Hasta", required=False,
+                            widget=forms.DateInput(format="%Y-%m-%d", attrs={"type": "date"}))
+
+    def __init__(self, *args, user, **kwargs):
+        super().__init__(*args, **kwargs)
+        catedras = catedras_visibles(user)
+        self.fields["catedra"].queryset = (
+            catedras
+            .filter(cursada__desactivada_en__isnull=True)
+            .distinct()
+            .order_by("nombre", "pk")
+        )
+        unidades = alcance_activo(user, Unidad).select_related(
+            "cursada__catedra").order_by("cursada__catedra__nombre", "numero")
+        self.fields["unidad"].queryset = unidades
+        self.fields["unidad"].label_from_instance = etiqueta
+        self.fields["unidad"].widget.datos = {
+            str(u.pk): {"data-catedra": u.cursada.catedra_id} for u in unidades
+        }
+        self.fields["tipo"].queryset = alcance(user, TipoActividad).order_by("nombre")
+        self.fields["tipo"].label_from_instance = lambda tipo: tipo.nombre
+
+        tipos = {}
+        for tipo_id, catedra_id, unidad_id in Actividad.objects.filter(
+            unidad__cursada__catedra__in=catedras,
+        ).values_list("tipo_id", "unidad__cursada__catedra_id", "unidad_id"):
+            datos = tipos.setdefault(tipo_id, {"catedras": set(), "unidades": set()})
+            datos["catedras"].add(catedra_id)
+            datos["unidades"].add(unidad_id)
+        self.fields["tipo"].widget.datos = {
+            str(tipo_id): {
+                "data-catedras": ",".join(str(x) for x in sorted(datos["catedras"])),
+                "data-unidades": ",".join(str(x) for x in sorted(datos["unidades"])),
+            } for tipo_id, datos in tipos.items()
+        }
+
+        if self.is_bound:
+            try:
+                catedra_id = int(self.data.get(self.add_prefix("catedra"), ""))
+            except (TypeError, ValueError):
+                catedra_id = None
+            if catedra_id is not None:
+                catedra = self.fields["catedra"].queryset.filter(pk=catedra_id).first()
+                if catedra is not None:
+                    self.fields["unidad"].queryset = self.fields["unidad"].queryset.filter(
+                        cursada__catedra=catedra,
+                    )
+
+    def clean(self):
+        datos = super().clean()
+        if datos.get("desde") and datos.get("hasta") and datos["desde"] > datos["hasta"]:
+            raise ValidationError("La fecha desde debe ser anterior o igual a la fecha hasta.")
+        return datos
+
+
+class SelectorCatedraForm(forms.Form):
+    catedra = forms.ModelChoiceField(
+        label="Cátedra", queryset=Catedra.objects.none(),
+        empty_label=SELECCIONAR,
+    )
+
+    def __init__(self, *args, user, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["catedra"].queryset = (
+            catedras_visibles(user)
+            .filter(cursada__desactivada_en__isnull=True)
+            .distinct()
+            .order_by("nombre", "pk")
+        )
+
+
 class DocenteAsignacionForm(forms.Form):
     """RF22: docente al que se le cargan una o más filas de asignación."""
     docente = forms.ModelChoiceField(label="Docente", queryset=PerfilUsuario.objects.none(),
-                                     empty_label="Seleccioná un docente", widget=SelectConDatos)
+                                     empty_label=SELECCIONAR, widget=SelectConDatos)
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -109,16 +143,16 @@ class FilaAsignacionForm(forms.Form):
     pertenezca a la materia de la fila, aunque el navegador no filtre las opciones.
     """
     catedra = forms.ModelChoiceField(label="Materia", queryset=Catedra.objects.none(),
-                                     empty_label="Elegí una materia")
+                                     empty_label=SELECCIONAR)
     comision = forms.ModelChoiceField(label="Comisión", queryset=Comision.objects.none(),
-                                      empty_label="Elegí una comisión", widget=SelectConDatos)
+                                      empty_label=SELECCIONAR, widget=SelectConDatos)
     unidad = forms.ModelChoiceField(label="Unidad temática", queryset=Unidad.objects.none(),
-                                    empty_label="Elegí una unidad", widget=SelectConDatos)
+                                    empty_label=SELECCIONAR, widget=SelectConDatos)
     modalidad = forms.ChoiceField(label="Modalidad", choices=AsignacionDocente.Modalidad.choices,
                                   initial=AsignacionDocente.Modalidad.FIJA)
     turno = forms.ModelChoiceField(
         label="Turno (solo rotativa)", queryset=Turno.objects.none(), required=False,
-        empty_label="Elegí un turno", widget=SelectConDatos,
+        empty_label=SELECCIONAR, widget=SelectConDatos,
     )
 
     def __init__(self, *args, **kwargs):
@@ -227,20 +261,85 @@ class SuspensionForm(MotivoForm):
 
 class ExcepcionalForm(forms.Form):
     """RF20: cambio forzado con sobrecupo. La justificación es obligatoria."""
-    legajo = forms.CharField(label="Legajo del estudiante", max_length=30)
-    turno = forms.ModelChoiceField(label="Turno de destino", queryset=Turno.objects.none(),
-                                   empty_label="Seleccioná un turno")
+    legajo = forms.CharField(
+        label="Estudiante seleccionado", max_length=30, widget=forms.HiddenInput,
+    )
+    cursada = forms.ModelChoiceField(
+        label="Cursada", queryset=Cursada.objects.none(), required=False,
+        empty_label="Todas las cursadas", widget=SelectConDatos,
+    )
+    unidad = forms.ModelChoiceField(
+        label="Unidad", queryset=Unidad.objects.none(), required=False,
+        empty_label="Todas las unidades", widget=SelectConDatos,
+    )
+    fecha = forms.DateField(
+        label="Fecha", required=False,
+        widget=forms.DateInput(format="%Y-%m-%d", attrs={"type": "date"}),
+    )
+    turno = forms.ModelChoiceField(
+        label="Turno de destino", queryset=Turno.objects.none(),
+        empty_label=SELECCIONAR, widget=SelectConDatos,
+    )
     justificacion = forms.CharField(label="Justificación", max_length=1000,
                                     widget=forms.Textarea(attrs={"rows": 3}))
 
     def __init__(self, *args, actor, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields["turno"].queryset = alcance_activo(actor, Turno).filter(
+        cursadas = alcance_activo(actor, Cursada).select_related(
+            "catedra",
+        ).order_by("catedra__nombre", "-periodo", "pk")
+        unidades = alcance_activo(actor, Unidad).select_related(
+            "cursada__catedra",
+        ).order_by("cursada__catedra__nombre", "-cursada__periodo", "numero", "pk")
+        turnos = alcance_activo(actor, Turno).filter(
             estado="habilitado", actividad__estado="habilitado", inicio__gt=timezone.now(),
         ).select_related(
-            "actividad__unidad__cursada__catedra",
+            "actividad__unidad__cursada__catedra", "actividad__unidad",
         ).prefetch_related("turnocomision_set__comision").order_by("inicio", "pk")
+        self.fields["cursada"].queryset = cursadas
+        self.fields["cursada"].label_from_instance = etiqueta
+        self.fields["cursada"].widget.datos = {
+            str(cursada.pk): {"data-cursada": cursada.pk} for cursada in cursadas
+        }
+
+        valores = self.data if self.is_bound else self.initial
+
+        def seleccionado(nombre, queryset):
+            try:
+                pk = int(valores.get(self.add_prefix(nombre), ""))
+            except (TypeError, ValueError):
+                return None
+            return queryset.filter(pk=pk).first()
+
+        cursada = seleccionado("cursada", cursadas)
+        if cursada is not None:
+            unidades = unidades.filter(cursada=cursada)
+            turnos = turnos.filter(actividad__unidad__cursada=cursada)
+        self.fields["unidad"].queryset = unidades
+        self.fields["unidad"].label_from_instance = etiqueta
+        self.fields["unidad"].widget.datos = {
+            str(unidad.pk): {"data-cursada": unidad.cursada_id} for unidad in unidades
+        }
+        unidad = seleccionado("unidad", unidades)
+        if unidad is not None:
+            turnos = turnos.filter(actividad__unidad=unidad)
+
+        try:
+            fecha = self.fields["fecha"].clean(valores.get(self.add_prefix("fecha"), ""))
+        except ValidationError:
+            fecha = None
+        if fecha is not None:
+            turnos = turnos.filter(inicio__date=fecha)
+
+        self.fields["turno"].queryset = turnos
         self.fields["turno"].label_from_instance = self._etiqueta_turno
+        self.fields["turno"].widget.datos = {
+            str(turno.pk): {
+                "data-cursada": turno.actividad.unidad.cursada_id,
+                "data-unidad": turno.actividad.unidad_id,
+                "data-fecha": timezone.localtime(turno.inicio).date().isoformat(),
+            } for turno in turnos
+        }
 
     @staticmethod
     def _etiqueta_turno(turno):
@@ -248,6 +347,22 @@ class ExcepcionalForm(forms.Form):
             str(n) for n in sorted(v.comision.numero for v in turno.turnocomision_set.all())
         )
         return (
-            f"{turno.actividad.unidad.cursada.catedra.nombre} · {turno.actividad.nombre} · "
+            f"{etiqueta(turno.actividad.unidad.cursada)} · Unidad {turno.actividad.unidad.numero} · "
+            f"{turno.actividad.nombre} · "
             f"{timezone.localtime(turno.inicio):%d/%m %H:%M} · {turno.aula} · Com. {comisiones}"
         )
+
+    def clean(self):
+        datos = super().clean()
+        cursada, unidad, fecha, turno = (
+            datos.get("cursada"), datos.get("unidad"), datos.get("fecha"), datos.get("turno"),
+        )
+        if cursada and unidad and unidad.cursada_id != cursada.pk:
+            self.add_error("unidad", "La unidad no pertenece a la cursada elegida.")
+        if turno and cursada and turno.actividad.unidad.cursada_id != cursada.pk:
+            self.add_error("turno", "El turno no pertenece a la cursada elegida.")
+        if turno and unidad and turno.actividad.unidad_id != unidad.pk:
+            self.add_error("turno", "El turno no pertenece a la unidad elegida.")
+        if turno and fecha and timezone.localtime(turno.inicio).date() != fecha:
+            self.add_error("turno", "El turno no corresponde a la fecha elegida.")
+        return datos

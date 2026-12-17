@@ -36,7 +36,7 @@
         </div>
         <a class="boton boton--secundario" href="{% url 'SCT:padron' %}">Limpiar</a>
     </form>
-    {% if user.perfilusuario.rol == 'administrador' %}
+    {% if user.perfilusuario.rol != 'alumno' %}
         <a class="boton boton--primario boton-crear-usuario" href="{% url 'SCT:crear_alumno' %}">Crear alumno</a>
     {% endif %}
 </div>

@@ -383,13 +383,50 @@ class VistasTests(BaseDocentes):
         self.assertContains(r, "Crear unidad")
         self.assertContains(r, "Crear tipo de actividad")
         self.assertContains(
+            r, reverse("SCT:docente_tipo_actividad_nuevo") + f"?catedra={self.catedra.pk}",
+        )
+        self.assertContains(
             r, reverse("SCT:materia_recurso_nuevo", args=[self.catedra.pk, "unidades"]) + "?desde=turnos",
         )
 
+    def test_filtro_de_unidades_y_tipos_se_acota_por_catedra(self):
+        turno_ajeno = self.crear_turno_fuera_de_alcance()
+        unidad_ajena = turno_ajeno.actividad.unidad
+        unidad_extra = Unidad.objects.create(
+            cursada=self.cursada, numero=2,
+            fecha_inicio=timezone.localdate(),
+            fecha_fin=timezone.localdate() + timedelta(days=30),
+        )
+        tipo_propio = TipoActividad.objects.create(nombre="TdD1")
+        Actividad.objects.create(unidad=self.unidad, tipo=tipo_propio, nombre="TdD1 propio")
+        tipo_ajeno = TipoActividad.objects.create(nombre="TdD2")
+        Actividad.objects.create(unidad=unidad_ajena, tipo=tipo_ajeno, nombre="TdD2 ajeno")
+
+        self.entrar(self.admin)
+        url = reverse("SCT:docente_turnos")
+        r = self.client.get(url, {"catedra": self.catedra.pk})
+        self.assertEqual(r.status_code, 200)
+        form = r.context["formulario"]
+        self.assertEqual(set(form.fields["unidad"].queryset), {self.unidad, unidad_extra})
+        self.assertContains(r, f'data-catedra="{self.catedra.pk}"')
+        self.assertContains(
+            r, f'value="{tipo_propio.pk}" data-catedras="{self.catedra.pk}" data-unidades="{self.unidad.pk}"',
+        )
+        self.assertContains(
+            r,
+            f'value="{tipo_ajeno.pk}" data-catedras="{unidad_ajena.cursada.catedra_id}" '
+            f'data-unidades="{unidad_ajena.pk}"',
+        )
+        self.assertContains(r, "filtros-turnos.js")
+
+        r = self.client.get(url, {"catedra": self.catedra.pk, "unidad": unidad_ajena.pk})
+        self.assertFalse(r.context["formulario"].is_valid())
+        self.assertIn("unidad", r.context["formulario"].errors)
+
     def test_docente_crea_actividad_y_turno_desde_turnos(self):
         self.entrar(self.doc1)
-        inicio = self.inicio + timedelta(days=1)
-        fin = inicio + timedelta(hours=2)
+        inicio = (self.inicio + timedelta(days=1)).replace(hour=10, minute=0)
+        fin = inicio.replace(hour=12)
         crear_actividad = reverse("SCT:docente_turnos_crear") + f"?catedra={self.catedra.pk}"
         r = self.client.get(crear_actividad)
         self.assertEqual(r.status_code, 200)
@@ -442,15 +479,18 @@ class VistasTests(BaseDocentes):
         })
         self.assertRedirects(r, crear_actividad, fetch_redirect_response=False)
 
-    def test_admin_puede_crear_tipo_de_actividad_desde_turnos(self):
+    def test_admin_puede_crear_tipo_de_actividad_desde_actividad(self):
         self.entrar(self.admin)
-        url_crear = reverse("SCT:docente_turnos_crear")
-        r = self.client.get(url_crear, {"catedra": self.catedra.pk})
+        url_actividad = reverse("SCT:materia_recurso_nuevo", args=[self.catedra.pk, "actividades"])
+        r = self.client.get(url_actividad)
         self.assertContains(r, "Crear tipo de actividad")
         url_tipo = reverse("SCT:docente_tipo_actividad_nuevo") + f"?catedra={self.catedra.pk}"
         self.assertContains(r, url_tipo)
+        url_crear = reverse("SCT:docente_turnos_crear")
         r = self.client.get(url_tipo)
         self.assertEqual(r.status_code, 200)
+        self.assertContains(r, "formulario-gestion--ancho")
+        self.assertContains(r, "campos-creacion")
         r = self.client.post(url_tipo, {
             "desde": "turnos", "catedra": self.catedra.pk,
             "nombre": "Seminario", "descripcion": "Actividad especial",
@@ -460,7 +500,7 @@ class VistasTests(BaseDocentes):
         )
         self.assertTrue(TipoActividad.objects.filter(nombre="Seminario").exists())
 
-    def test_admin_ve_el_acceso_a_crear_tipo_en_las_altas_academicas(self):
+    def test_admin_ve_el_acceso_a_crear_tipo_solo_en_actividades(self):
         self.entrar(self.admin)
         esperado = reverse("SCT:docente_tipo_actividad_nuevo") + f"?catedra={self.catedra.pk}"
         for recurso in ("unidades", "actividades", "turnos"):
@@ -468,17 +508,23 @@ class VistasTests(BaseDocentes):
                 respuesta = self.client.get(
                     reverse("SCT:materia_recurso_nuevo", args=[self.catedra.pk, recurso]),
                 )
-                self.assertContains(respuesta, "Crear tipo de actividad")
-                self.assertContains(respuesta, esperado)
+                if recurso == "actividades":
+                    self.assertContains(respuesta, "Crear tipo de actividad")
+                    self.assertContains(respuesta, esperado)
+                else:
+                    self.assertNotContains(respuesta, "Crear tipo de actividad")
 
-    def test_docente_ve_el_acceso_a_crear_tipo_en_las_altas_academicas(self):
+    def test_docente_ve_el_acceso_a_crear_tipo_solo_en_actividades(self):
         self.entrar(self.doc1)
         for recurso in ("unidades", "actividades", "turnos"):
             with self.subTest(recurso=recurso):
                 respuesta = self.client.get(
                     reverse("SCT:materia_recurso_nuevo", args=[self.catedra.pk, recurso]),
                 )
-                self.assertContains(respuesta, "Crear tipo de actividad")
+                if recurso == "actividades":
+                    self.assertContains(respuesta, "Crear tipo de actividad")
+                else:
+                    self.assertNotContains(respuesta, "Crear tipo de actividad")
 
     def test_docente_no_puede_crear_tipo_de_actividad_sin_catedra(self):
         self.entrar(self.doc1)

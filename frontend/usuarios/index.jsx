@@ -85,7 +85,7 @@ function Campo({ campo, onChange, cuenta, archivo, onArchivoChange }) {
     control = (
       <details className="selector-multiple selector-importacion">
         <summary id={campo.id} aria-label="Cursada" aria-describedby={campo.descripcion || undefined}>
-          {seleccionada ? seleccionada.etiqueta : 'Seleccioná una cursada'}
+          {seleccionada ? seleccionada.etiqueta : 'Seleccionar una opción'}
         </summary>
         <div className="selector-multiple__opciones">
           {opciones.length ? opciones.map(opcion => (
@@ -229,7 +229,7 @@ function Formulario({ datos, cancelar, volver }) {
       <div className="formulario-acciones">
         {volver && <a className="boton boton--primario" href={volver}>Volver</a>}
         {datos.cuenta && <a className="boton boton--peligro-solid" href={cancelar}>Cancelar</a>}
-        <button className={`boton ${volver ? 'boton--peligro-solid' : 'boton--primario'}`} type="submit" disabled={datos.archivo && !archivoSeleccionado}>{datos.boton}</button>
+        <button className={`boton ${datos.peligro ? 'boton--peligro-solid' : 'boton--primario'}`} type="submit" disabled={datos.archivo && !archivoSeleccionado}>{datos.boton}</button>
       </div>
     </form>
   );

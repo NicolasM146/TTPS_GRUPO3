@@ -6,7 +6,10 @@ register = template.Library()
 
 
 @register.simple_tag(takes_context=True)
-def datos_formulario(context, formulario, boton, metodo='post', archivo=False, confirmar=False, cuenta=False):
+def datos_formulario(
+    context, formulario, boton, metodo='post', archivo=False, confirmar=False,
+    cuenta=False, peligro=False,
+):
     campos = []
     if formulario is not None:
         for campo in formulario:
@@ -46,6 +49,7 @@ def datos_formulario(context, formulario, boton, metodo='post', archivo=False, c
             })
     return {'campos': campos, 'metodo': metodo, 'csrf': get_token(context['request']) if metodo == 'post' else '',
             'boton': boton, 'archivo': archivo, 'confirmar': confirmar, 'cuenta': cuenta,
+            'peligro': peligro,
             'editando_cuenta': bool(context.get('editando_cuenta')),
             'crear_alumno': bool(context.get('crear_alumno')),
             'errores': [str(e) for e in formulario.non_field_errors()] if formulario else []}

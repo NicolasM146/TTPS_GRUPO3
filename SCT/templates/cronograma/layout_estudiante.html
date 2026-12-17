@@ -2,8 +2,8 @@
 {% load static %}
 
 {% block estilos_seccion %}
-    <link rel="stylesheet" href="{% static 'SCT/css/academico.css' %}?v=6">
-    <link rel="stylesheet" href="{% static 'SCT/css/panel-materias.css' %}?v=4">
+    <link rel="stylesheet" href="{% static 'SCT/css/academico.css' %}?v=7">
+    <link rel="stylesheet" href="{% static 'SCT/css/panel-materias.css' %}?v=6">
 {% endblock %}
 
 {% block contenido_layout %}
@@ -11,7 +11,7 @@
         <aside class="barra-materias">
             <button class="boton boton--icono alternar-materias" type="button" aria-controls="panel-materias"
                     aria-expanded="true" aria-label="Ocultar cátedras" title="Ocultar cátedras" hidden>
-                <span aria-hidden="true">☰</span><span class="alternar-materias__texto">Cátedras</span>
+                <span aria-hidden="true">☰</span><span class="alternar-materias__texto">{% if materia %}{{ materia.catedra.nombre }}{% else %}Cátedras{% endif %}</span>
             </button>
             <nav class="listado-materias" id="panel-materias" aria-labelledby="titulo-materias">
                 <h2 id="titulo-materias">Mis cátedras</h2>

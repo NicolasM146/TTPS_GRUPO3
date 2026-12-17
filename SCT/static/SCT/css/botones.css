@@ -33,3 +33,5 @@
 .boton--peligro-solid:hover:not(:disabled) { background: #7c2e2e; border-color: #7c2e2e; }
 .boton--advertencia { color: #5c3a00; background: #fff0c7; border-color: #d99b26; font-weight: 700; }
 .boton--advertencia:hover:not(:disabled) { color: #452b00; background: #ffe49c; border-color: #bc7e12; }
+.boton--advertencia-solid { color: #fff; background: #c06a00; border-color: #c06a00; }
+.boton--advertencia-solid:hover:not(:disabled) { background: #9d5600; border-color: #9d5600; }

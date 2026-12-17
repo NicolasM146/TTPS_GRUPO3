@@ -11,12 +11,25 @@ from SCT.models import (
     CambioTransitorio, Catedra, Comision, EventoAuditoria, Inscripcion,
     MembresiaDocente, PerfilUsuario, TokenConfirmacion, Turno,
 )
-from SCT.services.academico import perfil
+from SCT.services.academico import catedras_visibles, perfil
 
 
 def exigir_admin(actor):
     if perfil(actor).rol != PerfilUsuario.Rol.ADMIN:
         raise PermissionDenied
+
+
+def exigir_gestion_cuenta(actor, datos, cuenta_id):
+    rol_actor = perfil(actor).rol
+    if rol_actor == PerfilUsuario.Rol.ADMIN:
+        return
+    if (
+        rol_actor == PerfilUsuario.Rol.DOCENTE
+        and cuenta_id is None
+        and datos.get("rol") == PerfilUsuario.Rol.ALUMNO
+    ):
+        return
+    raise PermissionDenied
 
 
 def registrar(actor, obj, operacion, antes=None, despues=None, motivo="", catedra=None):
@@ -70,13 +83,17 @@ def inscribir(p, comision):
 
 @transaction.atomic
 def guardar_cuenta(actor, datos, cuenta_id=None):
-    exigir_admin(actor)
+    exigir_gestion_cuenta(actor, datos, cuenta_id)
     bloquear_catedras()
     list(PerfilUsuario.objects.select_for_update().filter(rol=PerfilUsuario.Rol.ADMIN).order_by("pk"))
     nueva = cuenta_id is None
     comisiones = list(datos.get("comisiones", []))
     catedras = list(datos.get("catedras", []))
     rol = datos["rol"]
+    if perfil(actor).rol == PerfilUsuario.Rol.DOCENTE:
+        visibles = set(catedras_visibles(actor).values_list("pk", flat=True))
+        if any(comision.cursada.catedra_id not in visibles for comision in comisiones):
+            raise PermissionDenied
     if rol == PerfilUsuario.Rol.ALUMNO and (
         not datos.get("legajo") or (nueva and not comisiones)
     ):

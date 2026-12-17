@@ -1,0 +1,37 @@
+{% extends 'usuarios/base.html' %}
+
+{% block title %}Eliminar turno · SCT{% endblock %}
+
+{% block gestion %}
+<section class="formulario-gestion formulario-gestion--confirmacion">
+    <h1>Eliminar turno</h1>
+    <p><strong>{{ turno.actividad.nombre }}</strong> · {{ catedra.nombre }}</p>
+    <p>
+        Turno: {{ turno.inicio|date:"l d/m/Y, H:i" }} a {{ turno.fin|date:"H:i" }} ·
+        {{ turno.aula }} · Comisiones: {{ numeros|join:", " }} · Estado: {{ turno.get_estado_display }}
+    </p>
+    {% if error %}
+        <p role="alert" class="errorlist">{{ error }}</p>
+        <div class="formulario-acciones">
+            <a class="boton boton--primario" href="{{ url_volver }}">Volver a turnos</a>
+        </div>
+    {% elif motivo_bloqueo %}
+        <p role="alert" class="errorlist">{{ motivo_bloqueo }}</p>
+        <div class="formulario-acciones">
+            <a class="boton boton--primario" href="{{ url_volver }}">Volver a turnos</a>
+        </div>
+    {% else %}
+        <p>
+            El turno se eliminará del cronograma y del listado de turnos.
+            Queda registrado en la auditoría. ¿Confirmás?
+        </p>
+        <form method="post" data-confirmacion-existente>
+            {% csrf_token %}
+            <div class="formulario-acciones">
+                <a class="boton boton--secundario" href="{{ url_volver }}">Cancelar</a>
+                <button class="boton boton--peligro-solid" type="submit">Eliminar turno</button>
+            </div>
+        </form>
+    {% endif %}
+</section>
+{% endblock %}

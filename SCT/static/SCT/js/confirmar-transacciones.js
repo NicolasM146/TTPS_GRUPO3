@@ -30,13 +30,13 @@
         pendiente = null;
     };
 
-    // El aceptar es rojo por defecto (acciones destructivas). Las confirmaciones
-    // que no destruyen nada —p. ej. solicitar un cambio de turno— pueden pedir
-    // el tono primario con data-confirmacion-tono="primario".
+    // El tono puede declararse en el formulario o en el botón que dispara el envío.
     const aplicarTono = (tono) => {
-        const primario = tono === 'primario';
-        aceptar.classList.toggle('boton--primario', primario);
-        aceptar.classList.toggle('boton--peligro-solid', !primario);
+        const peligro = tono === 'peligro';
+        const advertencia = tono === 'advertencia';
+        aceptar.classList.toggle('boton--primario', !peligro && !advertencia);
+        aceptar.classList.toggle('boton--peligro-solid', peligro);
+        aceptar.classList.toggle('boton--advertencia-solid', advertencia);
     };
 
     document.addEventListener('submit', (evento) => {
@@ -48,16 +48,22 @@
         }
         if (formulario.matches(
             '[data-cierre-sesion], [data-confirmacion-existente], [data-sin-confirmacion]',
-        ) || formulario.closest('.formulario-gestion--confirmacion')
+        ) || (
+            formulario.closest('.formulario-gestion--confirmacion')
+            && formulario.dataset.confirmacionModal !== 'true'
+        )
             || document.body.classList.contains('pagina-acceso')) return;
 
         evento.preventDefault();
         delete formulario.dataset.confirmacionPaso;
+        const origen = evento.submitter || formulario;
         pendiente = { formulario, submitter: evento.submitter };
-        titulo.textContent = formulario.dataset.confirmacionTitulo || '¿Confirmás esta acción?';
-        mensaje.textContent = formulario.dataset.confirmacionMensaje
+        titulo.textContent = origen.dataset.confirmacionTitulo
+            || formulario.dataset.confirmacionTitulo || '¿Confirmás esta acción?';
+        mensaje.textContent = origen.dataset.confirmacionMensaje
+            || formulario.dataset.confirmacionMensaje
             || `Se enviará la acción «${evento.submitter?.textContent.trim() || 'Continuar'}». ¿Querés seguir?`;
-        aplicarTono(formulario.dataset.confirmacionTono);
+        aplicarTono(origen.dataset.confirmacionTono || formulario.dataset.confirmacionTono);
         if (!dialogo.open) dialogo.showModal();
     });
 

@@ -6,8 +6,8 @@ from django.urls import reverse
 from django.utils import timezone
 
 from SCT.models import (
-    CambioTransitorio, Catedra, EventoAuditoria, Inscripcion, MembresiaDocente,
-    PerfilUsuario, Turno,
+    Actividad, CambioTransitorio, Catedra, EventoAuditoria, Inscripcion,
+    MembresiaDocente, PerfilUsuario, Turno, Unidad,
 )
 from SCT.services import docentes as doc
 from SCT.services import sct_admin as adm
@@ -380,6 +380,21 @@ class VistasSctAdminTests(BaseSctAdmin):
         self.assertEqual(self.turno_b.estado, "suspendido")
         self.assertEqual(CambioTransitorio.objects.get().estado, "cancelado_admin")
 
+    def test_suspender_turno_ofrece_botones_propios_con_modales(self):
+        self.entrar(self.doc1)
+        url = reverse("SCT:docente_turno_suspender", args=[self.turno_b.pk])
+
+        pantalla = self.client.get(url)
+
+        self.assertContains(pantalla, 'name="estado" value="suspendido"')
+        self.assertContains(pantalla, 'name="estado" value="cancelado"')
+        self.assertContains(pantalla, "boton--advertencia-solid")
+        self.assertContains(pantalla, "boton--peligro-solid")
+        self.assertContains(pantalla, 'data-confirmacion-tono="advertencia"')
+        self.assertContains(pantalla, 'data-confirmacion-tono="peligro"')
+        self.assertContains(pantalla, 'data-confirmacion-modal="true"')
+        self.assertNotContains(pantalla, '<select name="estado"')
+
     def test_suspender_turno_ajeno_da_404(self):
         self.entrar(self.doc4)
         url = reverse("SCT:docente_turno_suspender", args=[self.turno_b.pk])
@@ -396,7 +411,29 @@ class VistasSctAdminTests(BaseSctAdmin):
     def test_cambio_excepcional(self):
         url = reverse("SCT:docente_excepcional")
         self.entrar(self.doc1)
+        pantalla = self.client.get(url)
+        self.assertEqual(pantalla.status_code, 200)
+        self.assertContains(pantalla, 'data-confirmacion-modal="true"')
+        self.assertContains(pantalla, 'data-confirmacion-tono="primario"')
+        self.assertContains(pantalla, "Filtrar turnos")
+        self.assertContains(pantalla, "filtros-cambio-excepcional.js")
+        self.assertContains(pantalla, "boton--secundario")
+        self.assertContains(pantalla, 'data-filtro-excepcional-post="cursada"')
+        self.assertContains(pantalla, 'data-filtro-excepcional-post="unidad"')
+        self.assertContains(pantalla, "formulario-gestion--ancho")
+        self.assertContains(pantalla, "cambio-excepcional-flujo")
+        html = pantalla.content.decode()
+        self.assertLess(
+            html.index('class="filtros-cambio-excepcional"'),
+            html.index('class="cambio-excepcional__destino"'),
+        )
+        self.assertLess(
+            html.index('class="cambio-excepcional__destino"'),
+            html.index('name="legajo"'),
+        )
+        self.entrar(self.admin)
         self.assertEqual(self.client.get(url).status_code, 200)
+        self.entrar(self.doc1)
         r = self.client.post(url, {"legajo": "00000/0", "turno": self.turno_b.pk,
                                    "justificacion": "Motivo"})
         self.assertEqual(r.status_code, 200)
@@ -407,6 +444,48 @@ class VistasSctAdminTests(BaseSctAdmin):
         cambio = CambioTransitorio.objects.get()
         self.assertTrue(cambio.es_excepcional)
         self.assertEqual(cambio.creado_por, self.doc1.usuario)
+
+    def test_formulario_excepcional_filtra_turnos_por_cursada_y_unidad(self):
+        unidad_dos = Unidad.objects.create(
+            cursada=self.cursada, numero=2, fecha_inicio=timezone.localdate(),
+            fecha_fin=timezone.localdate() + timedelta(days=30),
+        )
+        actividad_dos = Actividad.objects.create(
+            unidad=unidad_dos, tipo=self.actividad.tipo, nombre="TP unidad dos",
+        )
+        turno_dos = crear_turno(
+            actividad_dos, self.inicio + timedelta(days=5), "Aula unidad dos", [self.com2],
+        )
+        self.entrar(self.doc1)
+        url = reverse("SCT:docente_excepcional")
+
+        todas = self.client.get(url, {"cursada": self.cursada.pk})
+        self.assertEqual(
+            set(todas.context["formulario"].fields["turno"].queryset),
+            {self.turno_a, self.turno_b, turno_dos},
+        )
+        self.assertContains(
+            todas,
+            f'value="{turno_dos.pk}" data-cursada="{self.cursada.pk}" '
+            f'data-unidad="{unidad_dos.pk}"',
+        )
+
+        por_unidad = self.client.get(
+            url, {"cursada": self.cursada.pk, "unidad": unidad_dos.pk},
+        )
+        self.assertEqual(
+            set(por_unidad.context["formulario"].fields["turno"].queryset),
+            {turno_dos},
+        )
+        self.assertContains(por_unidad, "Unidad 2")
+
+        rechazado = self.client.post(url, {
+            "legajo": "90001/1", "cursada": self.cursada.pk,
+            "unidad": unidad_dos.pk, "turno": self.turno_a.pk,
+            "justificacion": "Turno de otra unidad",
+        })
+        self.assertEqual(rechazado.status_code, 200)
+        self.assertFalse(CambioTransitorio.objects.exists())
 
     def test_excepcional_con_turno_fuera_de_alcance(self):
         self.entrar(self.doc4)

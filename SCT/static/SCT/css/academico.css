@@ -238,6 +238,10 @@ small { display: block; margin-top: 7px; color: #5a6f68; }
     background: #fbe7e7;
     color: #8c2b2b;
 }
+.turno-estado--recuperacion {
+    background: #efe7fb;
+    color: #5b3a99;
+}
 .turno-cupo {
     color: #23634f;
     font-size: 14px;
@@ -251,4 +255,30 @@ small { display: block; margin-top: 7px; color: #5a6f68; }
     padding: 10px 12px;
     color: #4b666b;
     font-size: 14px;
+}
+
+@media (max-width: 620px) {
+    .filtro-turnos {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 10px;
+        margin: 16px 0;
+        padding: 14px 16px;
+        border: 1px solid #d4e3e3;
+        border-radius: 10px;
+        background: #f8fbf9;
+    }
+    .filtro-turnos > div { width: 100%; }
+    .filtro-turnos label { margin-bottom: 4px; }
+    .filtro-turnos select {
+        box-sizing: border-box;
+        width: 100%;
+        min-height: 44px;
+    }
+    .filtro-turnos .boton {
+        width: 100%;
+        min-height: 44px;
+        justify-content: center;
+    }
+    .filtro-turnos a { align-self: flex-start; padding: 4px 0; }
 }

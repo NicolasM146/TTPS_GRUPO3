@@ -7,7 +7,7 @@
 <div class="turno-detalle-resumen">
     <p>
     {{ turno.actividad.unidad.cursada.catedra.nombre }} · Unidad {{ turno.actividad.unidad.numero }} ·
-    {{ turno.actividad.tipo.nombre }}{% if turno.es_recuperacion %} · Recuperación{% endif %}
+    {{ turno.actividad.tipo.nombre }}{% if turno.es_recuperacion %} <span class="nivel nivel--recuperacion">Recuperación</span>{% endif %}
     </p>
     <p>Turno: {{ turno.inicio|date:"l d/m/Y, H:i" }} a {{ turno.fin|date:"H:i" }} · {{ turno.aula }}</p>
     <p>Comisiones: {{ numeros|join:", " }} · Estado: {{ turno.get_estado_display }}</p>

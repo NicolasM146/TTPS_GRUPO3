@@ -7,7 +7,7 @@ from django.contrib.auth import authenticate, login, logout
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.forms import PasswordChangeForm
 from django.contrib.auth import update_session_auth_hash
-from django.core.exceptions import ValidationError
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.paginator import Paginator
 from django.db import IntegrityError, transaction
 from django.db.models import Q
@@ -253,15 +253,18 @@ def usuarios(request):
         "tipo": "usuarios", "filas": datos, "total": pagina.paginator.count, "csrf": get_token(request)}})
 
 
-@restringida(admin=True)
+@restringida()
 @require_http_methods(["GET", "POST"])
 def cuenta(request, pk=None, crear_alumno=False):
+    es_admin = perfil(request.user).rol == PerfilUsuario.Rol.ADMIN
+    if not es_admin and (pk is not None or not crear_alumno):
+        raise PermissionDenied
     p = get_object_or_404(PerfilUsuario.objects.select_related("usuario"), pk=pk) if pk else None
     inicial = cuentas.datos_publicables(p) if p else {}
     if p:
         inicial["comisiones"] = p.inscripcion_set.filter(fecha_baja__isnull=True).values_list("comision_id", flat=True)
         inicial["catedras"] = MembresiaDocente.objects.filter(docente=p).values_list("catedra_id", flat=True)
-    form = CuentaForm(request.POST or None, initial=inicial)
+    form = CuentaForm(request.POST or None, initial=inicial, actor=request.user)
     if p:
         form.fields["comisiones"].queryset = Comision.objects.filter(
             Q(cursada__desactivada_en__isnull=True) | Q(pk__in=inicial["comisiones"]),
@@ -274,7 +277,7 @@ def cuenta(request, pk=None, crear_alumno=False):
         form.fields['rol'].disabled = True
         form.fields['rol'].widget = forms.HiddenInput()
     elif not p:
-        form.fields['rol'].choices = [('', 'Seleccioná un rol'), (PerfilUsuario.Rol.DOCENTE, 'Docente'), (PerfilUsuario.Rol.ADMIN, 'Administrador')]
+        form.fields['rol'].choices = [('', 'Seleccionar una opción'), (PerfilUsuario.Rol.DOCENTE, 'Docente'), (PerfilUsuario.Rol.ADMIN, 'Administrador')]
     if request.method == "POST" and form.is_valid():
         try:
             with transaction.atomic():

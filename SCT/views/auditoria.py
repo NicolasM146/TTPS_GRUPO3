@@ -43,6 +43,7 @@ ACCIONES = {
     'alta_academica': 'Alta académica',
     'edicion_academica': 'Edición académica',
     'baja_actividad': 'Baja de actividad',
+    'baja_turno': 'Baja de turno',
     'carga_demo': 'Carga de datos de demostración',
     'carga_datos_prueba': 'Carga de datos de prueba',
 }

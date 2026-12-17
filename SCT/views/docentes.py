@@ -7,9 +7,10 @@ from django.contrib import messages
 from django.core.exceptions import ValidationError
 from django.core.paginator import Paginator
 from django.db.models import Q
-from django.http import Http404, HttpResponse
+from django.http import Http404, HttpResponse, JsonResponse
 from django.shortcuts import redirect, render
 from django.utils import timezone
+from django.utils.dateparse import parse_date
 from django.views.decorators.http import require_http_methods, require_safe
 
 from SCT.forms.docentes import (
@@ -17,7 +18,9 @@ from SCT.forms.docentes import (
     SelectorCatedraForm,
     SuspensionForm,
 )
-from SCT.models import Actividad, AsignacionDocente, CambioTransitorio, Turno
+from SCT.models import (
+    Actividad, AsignacionDocente, CambioTransitorio, Inscripcion, Turno, TurnoComision,
+)
 from SCT.services import docentes as doc
 from SCT.services.docentes import ErrorAsignacionFilas
 from SCT.services import sct_admin as adm
@@ -70,6 +73,7 @@ def turnos(request):
     pagina = Paginator(qs.order_by("inicio", "pk"), 12).get_page(request.GET.get("pagina"))
     for turno in pagina:
         turno.numeros = _numeros_comisiones(turno)
+        turno.catedra_id = turno.actividad.unidad.cursada.catedra_id
     consulta = request.GET.copy()
     consulta.pop("pagina", None)
     return render(request, "docentes/turnos.html", {
@@ -277,6 +281,13 @@ def suspender_turno(request, pk):
         "advertencia": "Se deshabilitan nuevas solicitudes hacia este turno y se cancelan "
                        "automáticamente los cambios transitorios que iban hacia él.",
         "formulario": form, "boton": "Confirmar", "peligro": True, "volver": "SCT:docente_turnos",
+        "mostrar_botones_estado": True, "estado_actual": turno.estado,
+        "titulo_suspender": "¿Suspender el turno?",
+        "mensaje_suspender": "El turno quedará suspendido y se cancelarán los SCT activos "
+                             "que iban hacia él.",
+        "titulo_cancelar": "¿Cancelar el turno?",
+        "mensaje_cancelar": "El turno quedará cancelado y se cancelarán los SCT activos "
+                            "que iban hacia él.",
     })
 
 
@@ -307,14 +318,106 @@ def suspender_actividad(request, pk):
         "advertencia": "Afecta a todos los turnos de la actividad: se cancelan todos sus cambios "
                        "transitorios activos.",
         "formulario": form, "boton": "Confirmar", "peligro": True, "volver": "SCT:docente_turnos",
+        "mostrar_botones_estado": True, "estado_actual": actividad.estado,
+        "titulo_suspender": "¿Suspender la actividad completa?",
+        "mensaje_suspender": "La actividad y todos sus turnos quedarán suspendidos; se cancelarán "
+                             "sus SCT activos.",
+        "titulo_cancelar": "¿Cancelar la actividad completa?",
+        "mensaje_cancelar": "La actividad y todos sus turnos quedarán cancelados; se cancelarán "
+                            "sus SCT activos.",
     })
 
 
 # ---------------------------------------------------------------- RF20
 @restringida()
+@require_safe
+def buscar_estudiantes_excepcional(request):
+    termino = request.GET.get("q", "").strip()[:100]
+    turno_id = request.GET.get("turno", "")
+    if len(termino) < 2 or not turno_id.isdigit():
+        return JsonResponse({"resultados": []})
+    try:
+        turno = adm.turno_en_alcance(request.user, turno_id)
+    except Turno.DoesNotExist:
+        raise Http404
+
+    cursada = turno.actividad.unidad.cursada
+    ahora = timezone.now()
+    if (
+        turno.estado != "habilitado" or turno.actividad.estado != "habilitado"
+        or turno.inicio <= ahora or cursada.desactivada_en is not None
+    ):
+        return JsonResponse({"resultados": []})
+    unidad_id = request.GET.get("unidad")
+    fecha = parse_date(request.GET.get("fecha", ""))
+    if (
+        request.GET.get("cursada") not in (None, "", str(cursada.pk))
+        or unidad_id not in (None, "", str(turno.actividad.unidad_id))
+        or (request.GET.get("fecha") and fecha != timezone.localtime(turno.inicio).date())
+    ):
+        return JsonResponse({"resultados": []})
+
+    inscripciones = Inscripcion.objects.filter(
+        cursada=cursada,
+        fecha_baja__isnull=True,
+        alumno__desactivado_en__isnull=True,
+    )
+    comisiones_origen = TurnoComision.objects.filter(
+        turno__actividad=turno.actividad,
+        tipo_vinculo=TurnoComision.Vinculo.HABITUAL,
+    ).values("comision_id")
+    inscripciones = inscripciones.filter(comision_id__in=comisiones_origen)
+    if turno.es_recuperacion:
+        comisiones = TurnoComision.objects.filter(
+            turno=turno, tipo_vinculo=TurnoComision.Vinculo.HABILITADA,
+        ).values("comision_id")
+        inscripciones = inscripciones.filter(comision_id__in=comisiones)
+    else:
+        comisiones_destino = TurnoComision.objects.filter(
+            turno=turno, tipo_vinculo=TurnoComision.Vinculo.HABITUAL,
+        ).values("comision_id")
+        inscripciones = inscripciones.exclude(comision_id__in=comisiones_destino)
+
+    cambios_activos = CambioTransitorio.objects.filter(
+        actividad=turno.actividad, estado=CambioTransitorio.Estado.ACTIVO,
+    ).values("inscripcion_id")
+    inscripciones = inscripciones.exclude(pk__in=cambios_activos)
+    for palabra in termino.replace(",", " ").split():
+        inscripciones = inscripciones.filter(
+            Q(alumno__legajo__icontains=palabra)
+            | Q(alumno__usuario__first_name__icontains=palabra)
+            | Q(alumno__usuario__last_name__icontains=palabra)
+        )
+
+    resultados = [
+        {
+            "legajo": inscripcion.alumno.legajo,
+            "nombre": (
+                f"{inscripcion.alumno.usuario.last_name}, "
+                f"{inscripcion.alumno.usuario.first_name}"
+            ).strip(", "),
+        }
+        for inscripcion in inscripciones.select_related(
+            "alumno__usuario",
+        ).order_by(
+            "alumno__usuario__last_name", "alumno__usuario__first_name", "alumno__legajo",
+        )[:10]
+    ]
+    return JsonResponse({"resultados": resultados})
+
+
+@restringida()
 @require_http_methods(["GET", "POST"])
 def cambio_excepcional(request):
-    form = ExcepcionalForm(request.POST or None, actor=request.user)
+    filtros = request.POST if request.method == "POST" else request.GET
+    iniciales = {
+        nombre: filtros.get(nombre)
+        for nombre in ("cursada", "unidad", "fecha")
+        if filtros.get(nombre)
+    }
+    form = ExcepcionalForm(
+        request.POST or None, actor=request.user, initial=iniciales,
+    )
     if request.method == "POST" and form.is_valid():
         turno = form.cleaned_data["turno"]
         try:
@@ -333,5 +436,11 @@ def cambio_excepcional(request):
         "advertencia": "Omite el control de cupos y puede generar sobrecupo. Queda registrado "
                        "como cambio forzado, con tu usuario y la justificación.",
         "formulario": form, "boton": "Registrar cambio", "peligro": False,
+        "filtrar_turnos_excepcionales": True,
+        "modal_confirmacion": True,
+        "titulo_confirmacion": "¿Registrar cambio excepcional?",
+        "mensaje_confirmacion": (
+            "Se registrará el cambio con sobrecupo y quedará asentada la justificación."
+        ),
         "volver": "SCT:docente_cambios",
     })

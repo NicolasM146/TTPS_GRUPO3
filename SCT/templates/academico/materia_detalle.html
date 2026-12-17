@@ -64,6 +64,7 @@
                         <form class="cursada__desactivar-form"
                                   method="post"
                                   action="{% url 'SCT:materia_cursada_desactivar' catedra.pk cursada.obj.pk %}"
+                                  data-confirmacion-tono="peligro"
                                   data-confirmacion-titulo="{% if cursada.cierre_pasado %}¿Desactivar cursada finalizada?{% else %}La cursada aún no termina{% endif %}"
                                   data-confirmacion-mensaje="{% if cursada.cierre_pasado %}La cursada «{{ cursada.obj.periodo }}» ya pasó su fecha de cierre ({{ cursada.obj.fecha_cierre|date:'d/m/Y' }}). Al desactivarla dejará de aparecer en los listados para importar padrón, crear turnos o inscribir alumnos.{% else %}La cursada «{{ cursada.obj.periodo }}» aún no termina{% if cursada.obj.fecha_cierre %} (fecha de cierre: {{ cursada.obj.fecha_cierre|date:'d/m/Y' }}){% endif %}. Si la desactivás ahora dejará de aparecer en los listados para importar padrón, crear turnos, asignar docentes o inscribir alumnos. ¿Querés continuar?{% endif %}"
                                   {% if not cursada.cierre_pasado %}
@@ -138,7 +139,7 @@
                                         {% endfor %}
                                         {% for t in a.turnos_recuperacion %}
                                             <li class="turno-fila turno-fila--recuperacion">
-                                                <span class="nivel nivel--advertencia">Recuperación</span>
+                                                <span class="nivel nivel--recuperacion">Recuperación</span>
                                                 <span class="turno-fila__horario">{{ t.obj.inicio|date:"d/m/Y H:i" }}–{{ t.obj.fin|date:"H:i" }}</span>
                                                 <span class="turno-fila__detalle">{{ t.obj.aula }} · Cupo {{ t.obj.capacidad }} · Comisiones habilitadas: {{ t.comisiones|join:", " }}</span>
                                                 <span class="nivel {% if t.obj.estado == 'habilitado' %}nivel--ok{% elif t.obj.estado == 'suspendido' %}nivel--advertencia{% else %}nivel--critica{% endif %}">{{ t.obj.get_estado_display }}</span>

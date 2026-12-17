@@ -1,19 +1,97 @@
 {% extends 'usuarios/base.html' %}
+{% load static %}
 
 {% block title %}{{ titulo }} · SCT{% endblock %}
 
 {% block gestion %}
-<section class="formulario-gestion formulario-gestion--confirmacion">
+<section class="formulario-gestion formulario-gestion--confirmacion{% if filtrar_turnos_excepcionales %} formulario-gestion--ancho{% endif %}">
     <h1>{{ titulo }}</h1>
     {% for linea in resumen %}<p>{{ linea }}</p>{% endfor %}
     {% if advertencia %}<p role="note"><strong>Importante:</strong> {{ advertencia }}</p>{% endif %}
-    <form method="post" data-confirmacion-existente>
+    {% if filtrar_turnos_excepcionales %}<div class="cambio-excepcional-flujo">{% endif %}
+    {% if filtrar_turnos_excepcionales %}
+        <form class="filtros-cambio-excepcional" method="get"
+              action="{% url 'SCT:docente_excepcional' %}" data-filtro-cambio-excepcional>
+            <fieldset>
+                <legend>Filtrar turnos</legend>
+                <div class="filtros-cambio-excepcional__campos">
+                    {{ formulario.cursada.as_field_group }}
+                    {{ formulario.unidad.as_field_group }}
+                    {{ formulario.fecha.as_field_group }}
+                </div>
+                <div class="filtros-cambio-excepcional__acciones">
+                    <button class="boton boton--secundario" type="submit">Filtrar</button>
+                </div>
+            </fieldset>
+        </form>
+    {% endif %}
+    <form method="post"{% if modal_confirmacion %}
+          data-confirmacion-modal="true"
+          data-confirmacion-titulo="{{ titulo_confirmacion }}"
+          data-confirmacion-mensaje="{{ mensaje_confirmacion }}"
+          data-confirmacion-tono="primario"
+          {% elif mostrar_botones_estado %} data-confirmacion-modal="true"
+          {% else %} data-confirmacion-existente{% endif %}>
         {% csrf_token %}
-        {{ formulario.as_div }}
+        {% if filtrar_turnos_excepcionales %}
+            <input type="hidden" name="cursada" value="{{ formulario.cursada.value|default_if_none:'' }}" data-filtro-excepcional-post="cursada">
+            <input type="hidden" name="unidad" value="{{ formulario.unidad.value|default_if_none:'' }}" data-filtro-excepcional-post="unidad">
+            <input type="hidden" name="fecha" value="{{ formulario.fecha.value|default_if_none:'' }}" data-filtro-excepcional-post="fecha">
+            <div class="cambio-excepcional__destino">
+                {{ formulario.turno.as_field_group }}
+            </div>
+            {{ formulario.legajo }}
+            <div class="buscador-estudiante">
+                <label for="buscar-estudiante">Buscar estudiante por nombre o legajo</label>
+                <input id="buscar-estudiante" type="search" autocomplete="off"
+                       aria-autocomplete="list" aria-controls="resultados-estudiantes"
+                       aria-expanded="false" data-buscar-estudiante
+                       data-url="{% url 'SCT:docente_excepcional_estudiantes' %}">
+                <div id="resultados-estudiantes" class="buscador-estudiante__resultados"
+                     role="listbox" aria-label="Resultados de estudiantes" hidden></div>
+                <p class="buscador-estudiante__estado" role="status" aria-live="polite"
+                   data-estado-busqueda-estudiante></p>
+                {{ formulario.legajo.errors }}
+            </div>
+            {{ formulario.justificacion.as_field_group }}
+            {{ formulario.non_field_errors }}
+        {% elif mostrar_botones_estado %}
+            {{ formulario.motivo.as_field_group }}
+            {{ formulario.estado.errors }}
+            {{ formulario.non_field_errors }}
+        {% else %}
+            {{ formulario.as_div }}
+        {% endif %}
         <div class="formulario-acciones">
-            <a class="boton boton--primario" href="{% url volver %}">Volver</a>
-            <button class="boton {% if peligro %}boton--peligro-solid{% else %}boton--primario{% endif %}" type="submit">{{ boton }}</button>
+            <a class="boton boton--secundario" href="{% url volver %}">Volver</a>
+            {% if mostrar_botones_estado %}
+                {% if estado_actual == 'habilitado' %}
+                    <button class="boton boton--advertencia-solid" type="submit"
+                            name="estado" value="suspendido"
+                            data-confirmacion-titulo="{{ titulo_suspender }}"
+                            data-confirmacion-mensaje="{{ mensaje_suspender }}"
+                            data-confirmacion-tono="advertencia">Suspender</button>
+                {% endif %}
+                {% if estado_actual != 'cancelado' %}
+                    <button class="boton boton--peligro-solid" type="submit"
+                            name="estado" value="cancelado"
+                            data-confirmacion-titulo="{{ titulo_cancelar }}"
+                            data-confirmacion-mensaje="{{ mensaje_cancelar }}"
+                            data-confirmacion-tono="peligro">Cancelar</button>
+                {% endif %}
+            {% else %}
+                <button class="boton {% if peligro %}boton--peligro-solid{% else %}boton--primario{% endif %}" type="submit">{{ boton }}</button>
+            {% endif %}
         </div>
     </form>
+    {% if filtrar_turnos_excepcionales %}</div>{% endif %}
 </section>
+{% endblock %}
+
+{% block extra_js %}
+    {{ block.super }}
+    {% if filtrar_turnos_excepcionales %}
+        <script defer src="{% static 'SCT/js/filtros-cambio-excepcional.js' %}?v=2"></script>
+        <script defer src="{% static 'SCT/js/busqueda-estudiantes-excepcional.js' %}?v=1"></script>
+    {% endif %}
 {% endblock %}

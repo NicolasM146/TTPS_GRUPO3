@@ -23,6 +23,7 @@ class FormularioAcademico(forms.ModelForm):
                     else alcance_activo(user, campo.queryset.model)
                 )
                 campo.label_from_instance = etiqueta
+                campo.empty_label = "Seleccionar una opción"
             if isinstance(campo, forms.DateTimeField):
                 campo.widget = forms.DateTimeInput(
                     format="%Y-%m-%dT%H:%M", attrs={"type": "datetime-local"},
@@ -35,7 +36,7 @@ class FormularioAcademico(forms.ModelForm):
             "anticipacion_minutos": "Minutos antes de la clase para cancelar un SCT",
             "dias_apertura": "Días de anticipación para visualizar la unidad y habilitar SCT",
             "limite_sct_por_defecto": "Límite de ingresos SCT por defecto",
-            "numero": "Número", "periodo": "Período académico", "cursada": "Cátedra",
+            "numero": "Número", "periodo": "Período académico", "cursada": "Cursada",
             "fecha_cierre": "Fecha de cierre (opcional)",
             "anticipacion_minutos_sct": "Minutos antes de la clase para cancelar un SCT (opcional)",
             "dias_anticipacion_visualizacion": "Días de anticipación para visualizar la unidad y habilitar SCT (opcional)",
@@ -62,6 +63,8 @@ class FormularioAcademico(forms.ModelForm):
             }
             campo.widget.attrs.update({"min": 1, "step": 1, "inputmode": "numeric"})
             campo.help_text = "Solo números enteros positivos (1, 2, 3…)."
+        if "descripcion" in self.fields:
+            self.fields["descripcion"].widget.attrs.setdefault("rows", 3)
         if isinstance(self.instance, Catedra):
             for nombre in ("anticipacion_minutos", "dias_apertura", "limite_sct_por_defecto"):
                 self.fields[nombre].required = True
@@ -90,7 +93,7 @@ class FormularioAcademico(forms.ModelForm):
             self.fields["comisiones"].widget = forms.CheckboxSelectMultiple(
                 attrs={"class": "selector-comisiones"},
             )
-            if self.instance.pk and not self.is_bound:
+            if self.instance.pk:
                 self.initial["comisiones"] = self.instance.comisiones.all()
                 inicio = timezone.localtime(self.instance.inicio)
                 fin = timezone.localtime(self.instance.fin)
@@ -213,7 +216,10 @@ CAMPOS = {
     ],
     "tipos": ["nombre", "descripcion"],
     "actividades": ["unidad", "tipo", "nombre"],
-    "turnos": ["actividad", "dia", "hora_inicio", "hora_fin", "aula", "capacidad", "limite_sct", "comisiones"],
+    "turnos": [
+        "actividad", "dia", "hora_inicio", "hora_fin", "aula", "capacidad",
+        "limite_sct", "comisiones",
+    ],
 }
 
 

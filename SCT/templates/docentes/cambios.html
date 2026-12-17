@@ -3,7 +3,10 @@
 {% block title %}Cambios transitorios · SCT{% endblock %}
 
 {% block gestion %}
-<h1>Cambios transitorios</h1>
+<div class="cambios-encabezado">
+    <h1>Cambios transitorios</h1>
+    <a class="boton boton--primario cambios-encabezado__accion" href="{% url 'SCT:docente_excepcional' %}">Cambio excepcional</a>
+</div>
 <div class="usuarios-herramientas">
     <form class="usuarios-busqueda" method="get" role="search">
         <label class="solo-lectores" for="buscar-cambios">Buscar estudiantes</label>
@@ -12,7 +15,6 @@
         <button class="boton boton--primario" type="submit">Buscar</button>
         <a class="boton boton--secundario" href="{% url 'SCT:docente_cambios' %}">Limpiar</a>
     </form>
-    <a class="boton boton--primario" href="{% url 'SCT:docente_excepcional' %}">Cambio excepcional</a>
 </div>
 
 <h2>Cambios activos</h2>

@@ -4,7 +4,7 @@
 {% block title %}{{ titulo }} · SCT{% endblock %}
 
 {% block gestion %}
-<section class="formulario-gestion formulario-gestion--ancho">
+<section class="formulario-gestion formulario-gestion--ancho{% if es_turno %} formulario-gestion--turno{% endif %}">
     <h1>{{ titulo }}</h1>
     {% if subtitulo %}<p>{{ subtitulo }}</p>{% endif %}
     {% if url_tipo_actividad %}

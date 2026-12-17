@@ -612,6 +612,7 @@ class AcademicoTests(TestCase):
 
         pantalla = self.client.get(url)
 
+        self.assertContains(pantalla, "formulario-gestion--turno")
         self.assertContains(pantalla, "Estado del turno")
         self.assertContains(pantalla, "Suspender turno")
         self.assertContains(pantalla, "Cancelar turno")

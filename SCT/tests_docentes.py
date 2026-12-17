@@ -593,6 +593,8 @@ class VistasTests(BaseDocentes):
         self.assertNotContains(selector_creacion, "Otra materia")
         cambios = self.client.get(reverse("SCT:docente_cambios"))
         self.assertNotContains(cambios, "Ajena")
+        self.assertContains(cambios, "cambios-encabezado")
+        self.assertContains(cambios, "cambios-encabezado__accion")
         excepcional = self.client.get(reverse("SCT:docente_excepcional"))
         self.assertNotContains(excepcional, "Otra materia")
         self.assertTrue(all(

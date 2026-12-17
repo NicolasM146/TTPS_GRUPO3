@@ -762,6 +762,16 @@ td a { display: inline-block; margin: 0 12px 8px 0; }
     .formulario-acciones { gap: 10px; }
     .formulario-acciones > * { flex: 1 1 100%; }
     .formulario-acciones > .boton { min-width: 0; width: 100%; }
+    .formulario-gestion--turno .formulario-acciones { flex-wrap: nowrap; gap: 10px; }
+    .formulario-gestion--turno .formulario-acciones > * { flex: 1 1 0; width: auto; min-width: 0; }
+    .formulario-gestion--turno .formulario-acciones > .boton,
+    .formulario-gestion--turno .formulario-acciones > button {
+        width: auto;
+        min-width: 0;
+        padding-left: 10px;
+        padding-right: 10px;
+        font-size: 14px;
+    }
 }
 
 @media (max-width: 480px) {
@@ -934,11 +944,103 @@ td a { display: inline-block; margin: 0 12px 8px 0; }
     }
     .tabla-movil.tabla-turnos tbody tr.fila-movil.fila-movil--abierta td:nth-child(3),
     .tabla-movil.tabla-turnos tbody tr.fila-movil.fila-movil--abierta td:nth-child(4),
-    .tabla-movil.tabla-turnos tbody tr.fila-movil.fila-movil--abierta td:nth-child(5),
-    .tabla-movil.tabla-turnos tbody tr.fila-movil.fila-movil--abierta td:nth-child(6) {
+    .tabla-movil.tabla-turnos tbody tr.fila-movil.fila-movil--abierta td:nth-child(5) {
         grid-column: span 1;
     }
     .tabla-movil.tabla-turnos tbody tr.fila-movil.fila-movil--abierta td:nth-child(6) {
-        align-self: end;
+        grid-column: 1 / -1;
+        margin-top: 4px;
+        text-align: center;
+    }
+    .tabla-movil.tabla-turnos tbody tr.fila-movil.fila-movil--abierta td[data-etiqueta="Acción"]::before {
+        text-align: center;
+    }
+}
+
+/* Encabezado de cambios transitorios: título y acción en una sola línea también en móvil. */
+.gestion .cambios-encabezado {
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin: 0 0 clamp(16px, 2.5vw, 24px);
+}
+.gestion .cambios-encabezado h1 { margin: 0; min-width: 0; }
+.cambios-encabezado__accion { flex: 0 0 auto; white-space: nowrap; }
+
+@media (max-width: 640px) {
+    .gestion .cambios-encabezado { gap: 6px; }
+    .gestion .cambios-encabezado h1 {
+        font-size: clamp(17px, 5vw, 20px);
+        font-weight: 800;
+        letter-spacing: -.03em;
+    }
+    .cambios-encabezado__accion {
+        min-height: 36px;
+        padding: 6px 7px;
+        font-size: 11px;
+        line-height: 1.15;
+    }
+}
+
+/* Detalle de turno en móvil: acciones principales y de cierre en una fila. */
+@media (max-width: 640px) {
+    .gestion .formulario-acciones.turno-detalle-acciones:not(.turno-detalle-conteo) {
+        flex-wrap: nowrap;
+        justify-content: center;
+        gap: 8px;
+    }
+    .gestion .formulario-acciones.turno-detalle-acciones:not(.turno-detalle-conteo) > .boton {
+        flex: 1 1 0;
+        min-width: 0;
+        width: auto;
+    }
+    .gestion .formulario-acciones.turno-detalle-conteo {
+        flex-wrap: wrap;
+        justify-content: center;
+    }
+    .gestion .turno-detalle-conteo__acciones {
+        width: 100%;
+        flex-wrap: nowrap;
+        gap: 8px;
+    }
+    .gestion .turno-detalle-acciones > .boton,
+    .gestion .turno-detalle-conteo__acciones > .boton {
+        min-width: 0;
+        padding: 9px 8px;
+        font-size: 13px;
+        line-height: 1.15;
+        white-space: normal;
+    }
+    .gestion .turno-detalle-conteo__acciones > .boton {
+        flex: 1 1 0;
+        width: auto;
+    }
+}
+
+/* En móvil, el resumen de las tablas conserva la tipografía normal del texto. */
+@media (max-width: 760px) {
+    .gestion .tabla-movil tbody tr.fila-movil td.celda-resumen {
+        font-weight: 400;
+        color: inherit;
+    }
+
+    /* Turnos: al desplegar una fila, Ver / Editar / Eliminar ocupan todo el ancho. */
+    .gestion .tabla-movil.tabla-turnos tbody tr.fila-movil.fila-movil--abierta td[data-etiqueta="Acción"] .acciones-fila {
+        flex-wrap: nowrap;
+        gap: 8px;
+        width: 100%;
+    }
+    .gestion .tabla-movil.tabla-turnos tbody tr.fila-movil.fila-movil--abierta td[data-etiqueta="Acción"] .acciones-fila > .boton {
+        flex: 1 1 0;
+        width: auto;
+        min-width: 0;
+        min-height: 46px;
+        margin: 0;
+        padding: 10px 8px;
+        font-size: 14px;
+        line-height: 1.15;
+        white-space: nowrap;
     }
 }

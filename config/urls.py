@@ -17,7 +17,10 @@ Including another URLconf
 from django.contrib import admin
 from django.urls import include, path
 
+from SCT.views import health
+
 urlpatterns = [
+    path('healthz/', health.healthz, name='healthz'),
     path('', include('SCT.urls')),
     path('admin/', admin.site.urls),
 ]

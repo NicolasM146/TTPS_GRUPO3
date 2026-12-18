@@ -1,6 +1,7 @@
 """Casos de acceso, privacidad, importación, permisos y bajas del módulo 1."""
 import hashlib
 import re
+import smtplib
 from datetime import timedelta
 from io import StringIO
 from unittest.mock import patch
@@ -471,6 +472,42 @@ class UsuariosTests(TestCase):
         self.assertNotIn(NUEVA, eventos)
         self.assertNotIn(secreto, eventos)
         self.assertNotIn('pbkdf2', eventos)
+
+    @patch(
+        'SCT.services.autenticacion.mail.send_mail',
+        side_effect=smtplib.SMTPRecipientsRefused({'ficticio@example.com': (550, b'no existe')}),
+    )
+    def test_alta_con_correo_rechazado_no_devuelve_500_y_conserva_cuenta(self, enviar):
+        self.client.force_login(self.admin)
+        datos = {
+            'nombre': 'Docente', 'apellido': 'Sin correo', 'correo': 'ficticio@example.com',
+            'rol': 'docente', 'catedras': [self.catedra.pk],
+        }
+
+        with self.captureOnCommitCallbacks(execute=True):
+            respuesta = self.client.post(reverse('SCT:crear_usuario'), datos)
+
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertContains(respuesta, 'La cuenta fue creada, pero no se pudo enviar el correo de activación.')
+        self.assertTrue(PerfilUsuario.objects.filter(correo='ficticio@example.com').exists())
+        enviar.assert_called_once()
+
+    @patch(
+        'SCT.services.autenticacion.mail.send_mail',
+        side_effect=OSError('conexión SMTP rechazada'),
+    )
+    def test_reenvio_con_error_smtp_no_devuelve_500(self, enviar):
+        self.client.force_login(self.admin)
+
+        with self.captureOnCommitCallbacks(execute=True):
+            respuesta = self.client.post(
+                reverse('SCT:invitar_usuario', args=[self.alumno.perfilusuario.pk]),
+                follow=True,
+            )
+
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertContains(respuesta, 'La cuenta fue creada, pero no se pudo enviar el correo de activación.')
+        enviar.assert_called_once()
 
     def test_alta_estudiante_requiere_legajo_comision_y_conserva_identidad(self):
         datos = {'nombre': 'Nuevo', 'apellido': 'Estudiante', 'correo': 'nuevo@example.com', 'rol': 'alumno', 'legajo': '30001/1', 'comisiones': [self.comision, self.comision_otra]}

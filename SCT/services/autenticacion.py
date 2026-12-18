@@ -1,6 +1,7 @@
 """Identificación, enlaces de un uso y límites persistentes sin guardar secretos."""
 import hashlib
 import secrets
+import smtplib
 from datetime import timedelta
 
 from django.conf import settings
@@ -16,6 +17,10 @@ from django.utils import timezone
 
 from SCT.models import Inscripcion, LimiteIntentos, PerfilUsuario, TokenConfirmacion
 from SCT.services.usuarios import registrar
+
+
+class EmailDeliveryError(Exception):
+    """El proveedor no pudo aceptar o entregar un correo del sistema."""
 
 
 class AccesoSCTBackend(ModelBackend):
@@ -97,12 +102,20 @@ def _enviar(correo, enlace):
         # Resend procesa este destinatario simulado sin enviar a una casilla real.
         destinatario = settings.SCT_EMAIL_TEST_RECIPIENT
         remitente = "onboarding@resend.dev"
-    mail.send_mail("Acceso al Sistema de Cambios Transitorios", 
-                   "Para continuar con tu solicitud de acceso al SCT, abrí este enlace de un solo uso:\n\n" + enlace,
-                   remitente, [destinatario])
+    try:
+        enviado = mail.send_mail(
+            "Acceso al Sistema de Cambios Transitorios",
+            "Para continuar con tu solicitud de acceso al SCT, abrí este enlace de un solo uso:\n\n" + enlace,
+            remitente,
+            [destinatario],
+        )
+    except (smtplib.SMTPException, OSError) as exc:
+        raise EmailDeliveryError from exc
+    if enviado != 1:
+        raise EmailDeliveryError
 
 
-def emitir_token(p, finalidad, base_url):
+def emitir_token(p, finalidad, base_url, *, enviar=True):
     ahora = timezone.now()
     TokenConfirmacion.objects.filter(perfil=p, finalidad=finalidad, usado_en__isnull=True,
                                     invalidado_en__isnull=True).update(invalidado_en=ahora)
@@ -112,11 +125,18 @@ def emitir_token(p, finalidad, base_url):
                                     finalidad=finalidad, correo_destino=p.correo,
                                     vence_en=ahora + timedelta(seconds=segundos))
     enlace = (settings.SCT_URL_PUBLICA or base_url).rstrip("/") + reverse("SCT:confirmar_enlace", args=[secreto])
-    transaction.on_commit(lambda: _enviar(p.correo, enlace))
+    if enviar:
+        transaction.on_commit(lambda: _enviar(p.correo, enlace))
+    return p.correo, enlace
+
+
+def enviar_token(datos):
+    """Envía un token ya persistido, fuera de la transacción que lo creó."""
+    _enviar(*datos)
 
 
 @transaction.atomic
-def solicitar_registro(legajo, password, base_url):
+def solicitar_registro(legajo, password, base_url, *, enviar=True):
     p = PerfilUsuario.objects.select_for_update().select_related("usuario").filter(rol="alumno", legajo=legajo).first()
     if not p or p.desactivado_en or p.usuario.is_active or p.email_confirmado_en:
         return
@@ -125,12 +145,12 @@ def solicitar_registro(legajo, password, base_url):
     validate_password(password, p.usuario)
     p.usuario.set_password(password)
     p.usuario.save(update_fields=["password"])
-    emitir_token(p, "activacion", base_url)
     registrar(None, p, "RF03_solicitud", despues={"activacion_pendiente": True})
+    return emitir_token(p, "activacion", base_url, enviar=enviar)
 
 
 @transaction.atomic
-def invitar_cuenta(actor, p, base_url):
+def invitar_cuenta(actor, p, base_url, *, enviar=True):
     from django.core.exceptions import PermissionDenied
 
     from SCT.services.academico import catedras_visibles, perfil
@@ -150,11 +170,11 @@ def invitar_cuenta(actor, p, base_url):
         raise ValidationError("La cuenta ya fue activada.")
     if p.rol == "alumno" and not Inscripcion.objects.filter(alumno=p, fecha_baja__isnull=True).exists():
         raise ValidationError("El estudiante requiere una inscripción vigente.")
-    emitir_token(p, "activacion", base_url)
+    return emitir_token(p, "activacion", base_url, enviar=enviar)
 
 
 @transaction.atomic
-def solicitar_recuperacion(identificador, base_url):
+def solicitar_recuperacion(identificador, base_url, *, enviar=True):
     p = identificar(identificador)
     if p is None:
         # RF07 admite también el correo del estudiante.
@@ -163,7 +183,7 @@ def solicitar_recuperacion(identificador, base_url):
         return
     p = PerfilUsuario.objects.select_for_update().select_related("usuario").get(pk=p.pk)
     if p.usuario.is_active and p.email_confirmado_en:
-        emitir_token(p, "recuperacion", base_url)
+        return emitir_token(p, "recuperacion", base_url, enviar=enviar)
 
 
 def buscar_token(secreto):

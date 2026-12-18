@@ -109,6 +109,10 @@ Decisiones confirmadas con el usuario durante esta implementación:
   en X-Forwarded-For. El despliegue deberá configurar el proxy según corresponda.
 - Correos en consola, sin SMTP ni credenciales. `SCT_URL_PUBLICA` permite fijar
   el origen de los enlaces; en su ausencia se usa el origen validado por Django.
+- El formato del correo se valida con `EmailField`, pero la existencia del buzón
+  solo puede conocerse al intentar entregarlo. Las altas y reenvíos confirman
+  primero la cuenta/token y luego capturan rechazos SMTP o errores de conexión:
+  muestran un aviso accionable y dejan disponible el reenvío, sin responder 500.
 - Baja de inscripción separada de desactivación global. Ambas conservan historia;
   las otras cátedras permanecen vigentes ante una baja individual. Se cancelan
   administrativamente SCT activos con origen o destino futuro de las inscripciones

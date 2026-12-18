@@ -25,6 +25,10 @@ from SCT.services import autenticacion as auth, padron as pad, usuarios as cuent
 from SCT.services.academico import perfil
 
 MENSAJE_CORREO = "Si los datos corresponden a una cuenta habilitada para este trámite, recibirás un correo con los pasos a seguir."
+MENSAJE_CORREO_FALLIDO = (
+    "La cuenta fue creada, pero no se pudo enviar el correo de activación. "
+    "Verificá que la dirección sea correcta e intentá reenviar la activación."
+)
 
 
 def restringida(admin=False):
@@ -104,8 +108,13 @@ def registro(request):
                 form.add_error("legajo", "El legajo no figura en el padrón.")
                 return pantalla_form(request, "Primer ingreso", form)
             try:
-                auth.solicitar_registro(form.cleaned_data["legajo"], form.cleaned_data["password"], request.build_absolute_uri("/"))
-            except ValidationError:
+                correo_pendiente = auth.solicitar_registro(
+                    form.cleaned_data["legajo"], form.cleaned_data["password"], request.build_absolute_uri("/"),
+                    enviar=False,
+                )
+                if correo_pendiente:
+                    auth.enviar_token(correo_pendiente)
+            except (ValidationError, auth.EmailDeliveryError):
                 # Los detalles dependientes de una identidad no se revelan al visitante.
                 pass
         messages.success(request, MENSAJE_CORREO)
@@ -119,7 +128,14 @@ def recuperar(request):
     form = RecuperacionForm(request.POST or None)
     if request.method == "POST" and form.is_valid():
         if auth.permitir_peticion(request, "recuperar", form.cleaned_data["identificador"]):
-            auth.solicitar_recuperacion(form.cleaned_data["identificador"], request.build_absolute_uri("/"))
+            correo_pendiente = auth.solicitar_recuperacion(
+                form.cleaned_data["identificador"], request.build_absolute_uri("/"), enviar=False,
+            )
+            if correo_pendiente:
+                try:
+                    auth.enviar_token(correo_pendiente)
+                except auth.EmailDeliveryError:
+                    pass
         messages.success(request, MENSAJE_CORREO)
         return redirect("SCT:inicio")
     return pantalla_form(request, "Recuperar contraseña", form)
@@ -294,13 +310,20 @@ def cuenta(request, pk=None, crear_alumno=False):
     elif not p:
         form.fields['rol'].choices = [('', 'Seleccionar una opción'), (PerfilUsuario.Rol.DOCENTE, 'Docente'), (PerfilUsuario.Rol.ADMIN, 'Administrador')]
     if request.method == "POST" and form.is_valid():
+        correo_pendiente = None
         try:
             with transaction.atomic():
                 guardado = cuentas.guardar_cuenta(request.user, form.cleaned_data, pk)
                 if p is None:
-                    auth.invitar_cuenta(request.user, guardado, request.build_absolute_uri("/"))
+                    correo_pendiente = auth.invitar_cuenta(
+                        request.user, guardado, request.build_absolute_uri("/"), enviar=False,
+                    )
+            if correo_pendiente:
+                auth.enviar_token(correo_pendiente)
         except ValidationError as exc:
             form.add_error(None, exc)
+        except auth.EmailDeliveryError:
+            form.add_error(None, MENSAJE_CORREO_FALLIDO)
         except IntegrityError:
             form.add_error(None, "Los datos coinciden con otra cuenta existente.")
         else:
@@ -377,8 +400,13 @@ def reenviar_invitacion(request, pk):
     p = get_object_or_404(PerfilUsuario, pk=pk)
     try:
         if auth.permitir_peticion(request, "invitacion", str(pk)):
-            auth.invitar_cuenta(request.user, p, request.build_absolute_uri("/"))
+            correo_pendiente = auth.invitar_cuenta(
+                request.user, p, request.build_absolute_uri("/"), enviar=False,
+            )
+            auth.enviar_token(correo_pendiente)
             messages.success(request, "Se envió un nuevo enlace de activación.")
     except ValidationError as exc:
         messages.error(request, " ".join(exc.messages))
+    except auth.EmailDeliveryError:
+        messages.error(request, MENSAJE_CORREO_FALLIDO)
     return redirect("SCT:usuarios")

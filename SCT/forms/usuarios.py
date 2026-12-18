@@ -88,7 +88,7 @@ class ImportacionForm(forms.Form):
                 desactivada_en__isnull=True,
             )
             .select_related("catedra")
-            .order_by("-periodo", "-pk")
+            .order_by("-pk")
         )
 
 
@@ -101,6 +101,8 @@ class FiltrosPadronForm(forms.Form):
     legajo = forms.RegexField(regex=r"\A[0-9]+/[0-9]+\Z", required=False, max_length=30,
                               error_messages={"invalid": "Ingresá el legajo con el formato 25853/6."})
     nombre = forms.CharField(label="Apellido o nombre", required=False, max_length=150)
+    desde = forms.DateField(label="Alta desde", required=False, input_formats=["%Y-%m-%d"])
+    hasta = forms.DateField(label="Alta hasta", required=False, input_formats=["%Y-%m-%d"])
 
     def __init__(self, *args, actor, **kwargs):
         super().__init__(*args, **kwargs)
@@ -110,6 +112,12 @@ class FiltrosPadronForm(forms.Form):
         """Cátedras a consultar: las elegidas o, si no hay ninguna, todas las visibles."""
         elegidas = self.cleaned_data.get("catedras") if hasattr(self, "cleaned_data") else None
         return elegidas if elegidas else self.fields["catedras"].queryset
+
+    def clean(self):
+        datos = super().clean()
+        if datos.get("desde") and datos.get("hasta") and datos["desde"] > datos["hasta"]:
+            raise ValidationError("La fecha desde debe ser anterior o igual a la fecha hasta.")
+        return datos
     
 class MotivoForm(forms.Form):
     motivo = forms.CharField(label="Motivo", max_length=1000, widget=forms.Textarea(attrs={"rows": 3}))

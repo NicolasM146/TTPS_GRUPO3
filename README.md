@@ -59,19 +59,20 @@ Esta configuración usa el servidor de desarrollo de Django.
 
 El Compose base conserva SQLite para desarrollo. Para probar la aplicación con
 PostgreSQL, completar en `.env` las variables `POSTGRES_DB`, `POSTGRES_USER` y
-`POSTGRES_PASSWORD`, y ejecutar:
+`POSTGRES_PASSWORD`, y ejecutar el Compose de pruebas:
 
 ```sh
-docker compose -f compose.yaml -f compose.postgres.yaml up --build -d
-docker compose -f compose.yaml -f compose.postgres.yaml run --rm web python manage.py migrate
-docker compose -f compose.yaml -f compose.postgres.yaml run --rm web python manage.py check
+docker compose -f compose.postgres.test.yaml up --build -d
+docker compose -f compose.postgres.test.yaml run --rm web python manage.py migrate
+docker compose -f compose.postgres.test.yaml run --rm web python manage.py check
 ```
 
 El servicio `db` guarda los datos en el volumen `postgres_data`. El entorno no
 carga datos de prueba automáticamente. Para detener los contenedores sin borrar
-la base, usar `docker compose -f compose.yaml -f compose.postgres.yaml down`.
+la base, usar `docker compose -f compose.postgres.test.yaml down`.
 
-Para una ejecución productiva, copiar `.env.production.example` como
+Para una ejecución productiva se usa exclusivamente `compose.production.yaml`.
+Copiar `.env.production.example` como
 `.env.production`, completar sus valores fuera de Git y ejecutar:
 
 ```sh

@@ -152,11 +152,11 @@ class Turno(models.Model):
             return self.actividad.estado
         if self.estado != EstadoCronograma.HABILITADO:
             if self.estado == EstadoCronograma.SUSPENDIDO and self.inicio <= timezone.now():
-                return EstadoCronograma.CANCELADO
+                return EstadoCronograma.CANCELADO.value
             return self.estado
-        if self.fin <= timezone.now():
-            return EstadoCronograma.FINALIZADO
-        return EstadoCronograma.HABILITADO
+        if self.inicio <= timezone.now():
+            return EstadoCronograma.FINALIZADO.value
+        return EstadoCronograma.HABILITADO.value
 
     @property
     def estado_visible_etiqueta(self):

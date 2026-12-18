@@ -1,5 +1,17 @@
 # Decisiones de modelado
 
+## Compose y PostgreSQL
+
+`compose.production.yaml` es el único Compose productivo. `compose.postgres.test.yaml`
+es un entorno auxiliar para pruebas locales sobre PostgreSQL y no debe usarse para
+desplegar la aplicación. La producción exige variables de entorno y no publica el
+puerto de Django.
+
+La auditoría se protege en la aplicación y mediante triggers: SQLite usa triggers
+desde migraciones anteriores y PostgreSQL agrega el trigger
+`sct_eventoauditoria_inmutable` en la migración 0012. La cuenta de aplicación no
+debe ser superusuario de PostgreSQL.
+
 - Se conserva el usuario de Django porque sus migraciones ya se aplicaron en
   SQLite. PerfilUsuario agrega rol, legajo y correo de padrón sin duplicar
   contraseñas. La futura activación debe usar el correo del perfil y el login de

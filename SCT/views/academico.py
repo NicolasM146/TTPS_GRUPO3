@@ -1,4 +1,5 @@
 from django import forms
+from django.contrib.auth import BACKEND_SESSION_KEY
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
@@ -12,7 +13,7 @@ from django.utils import timezone
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_http_methods, require_safe
 
-from SCT.acceso_demo import acceso_local, sesion_demo
+from SCT.acceso_demo import BACKEND_DEMO, acceso_local, habilitado, sesion_demo
 from SCT.forms.academico import formulario
 from SCT.models import (
     Actividad, Catedra, Comision, Cursada, Inscripcion, PerfilUsuario, Turno, Unidad,
@@ -33,6 +34,8 @@ from SCT.views.usuarios import restringida
 def cronograma(request):
     demo = False
     mostrar_cierre_demo = False
+    if request.session.get(BACKEND_SESSION_KEY) == BACKEND_DEMO and not habilitado():
+        raise PermissionDenied("El acceso demo no está disponible fuera de desarrollo.")
     if request.user.is_authenticated:
         alumno = perfil(request.user)
         if alumno.rol != PerfilUsuario.Rol.ALUMNO:

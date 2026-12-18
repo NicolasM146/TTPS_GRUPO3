@@ -21,7 +21,7 @@ from SCT.services.docentes import exigir_personal
 from SCT.services.usuarios import registrar
 
 Estado = CambioTransitorio.Estado
-ESTADOS_SUSPENSION = (EstadoCronograma.SUSPENDIDO,)
+ESTADOS_SUSPENSION = (EstadoCronograma.SUSPENDIDO, EstadoCronograma.CANCELADO)
 
 
 # ---------------------------------------------------------------- consultas con alcance

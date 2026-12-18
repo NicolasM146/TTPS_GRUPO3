@@ -8,7 +8,6 @@
 <div class="usuarios-herramientas">
     <form method="get" class="usuarios-busqueda busqueda-padron" role="search"
           data-busqueda-dinamica="resultados-padron">
-        <input type="hidden" name="f" value="1">
         <div class="busqueda-padron__texto">
             <label class="solo-lectores" for="id_buscar">Buscar estudiantes</label>
             <input id="id_buscar" type="search" name="buscar" value="{{ formulario.buscar.value|default_if_none:'' }}"

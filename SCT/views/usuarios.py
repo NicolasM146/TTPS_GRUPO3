@@ -171,7 +171,7 @@ def padron(request):
     inscripciones = Inscripcion.objects.none()
     if valido:
         filtros = dict(form.cleaned_data)
-        if "f" in request.GET:
+        if "catedras" in request.GET:
             # El usuario ya usó el filtro: se respeta lo marcado; si no marcó ninguna, no hay resultados.
             sin_catedras = not filtros["catedras"]
         else:

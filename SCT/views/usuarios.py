@@ -273,11 +273,12 @@ def usuarios(request):
     datos = [{"id": p.pk, "nombre": f"{p.usuario.first_name} {p.usuario.last_name}",
               "correo": p.correo, "legajo": p.legajo, "rol": p.get_rol_display(),
               "rol_codigo": p.rol,
-              "estado": "Desactivada" if p.desactivado_en else "Activa" if p.usuario.is_active else "Pendiente de activación",
-              "estado_codigo": "desactivada" if p.desactivado_en else "activa" if p.usuario.is_active else "pendiente",
+              "estado": "Eliminada" if p.eliminado_en else "Desactivada" if p.desactivado_en else "Activa" if p.usuario.is_active else "Pendiente de activación",
+              "estado_codigo": "eliminada" if p.eliminado_en else "desactivada" if p.desactivado_en else "activa" if p.usuario.is_active else "pendiente",
               "editar": reverse("SCT:editar_usuario", args=[p.pk]),
-              "desactivar": reverse("SCT:desactivar_usuario", args=[p.pk]) if not p.desactivado_en else None,
-              "reactivar": reverse("SCT:reactivar_usuario", args=[p.pk]) if p.desactivado_en else None,
+              "desactivar": reverse("SCT:desactivar_usuario", args=[p.pk]) if not p.desactivado_en and not p.eliminado_en else None,
+              "reactivar": reverse("SCT:reactivar_usuario", args=[p.pk]) if p.desactivado_en and not p.eliminado_en else None,
+              "eliminar": reverse("SCT:eliminar_usuario", args=[p.pk]) if not p.desactivado_en and not p.eliminado_en else None,
               "invitar": reverse("SCT:invitar_usuario", args=[p.pk]) if not p.desactivado_en and not p.email_confirmado_en and not p.usuario.is_active else None}
              for p in pagina]
     return render(request, "usuarios/lista.html", {"pagina": pagina, "busqueda": busqueda, "rol": rol, "consulta": consulta.urlencode(), "tabla_react": {
@@ -364,6 +365,19 @@ def reactivar(request, pk):
         messages.error(request, " ".join(exc.messages))
     else:
         messages.success(request, "Cuenta reactivada. Se conserva su historial.")
+    return redirect("SCT:usuarios")
+
+
+@restringida(admin=True)
+@require_POST
+def eliminar_logicamente(request, pk):
+    p = get_object_or_404(PerfilUsuario, pk=pk)
+    try:
+        cuentas.eliminar_cuenta_logica(request.user, pk, request.POST.get("motivo", ""))
+    except ValidationError as exc:
+        messages.error(request, " ".join(exc.messages))
+    else:
+        messages.success(request, "Usuario eliminado lógicamente. Se conserva su historial.")
     return redirect("SCT:usuarios")
 
 

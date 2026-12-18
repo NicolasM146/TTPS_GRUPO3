@@ -58,17 +58,37 @@
                             <a class="boton boton--secundario" href="{% url 'SCT:editar_usuario' p.pk %}">
                                 Editar
                             </a>
-                            {% if not p.desactivado_en %}
-                                <a class="boton boton--peligro usuario-accion-estado" href="{% url 'SCT:desactivar_usuario' p.pk %}">
+                            {% if not p.desactivado_en and not p.eliminado_en %}
+                                <button class="boton boton--peligro usuario-accion-estado" type="button" data-desplegar-acciones="acciones-usuario-{{ p.pk }}" aria-expanded="false">
                                     Desactivar
-                                </a>
+                                </button>
+                                <div id="acciones-usuario-{{ p.pk }}" class="acciones-usuario__desplegable" hidden>
+                                    <button class="boton boton--peligro" type="button" data-confirmar-modal="confirmar-desactivacion-{{ p.pk }}">Desactivar cuenta</button>
+                                    <button class="boton boton--peligro-solid" type="button" data-confirmar-modal="confirmar-eliminacion-{{ p.pk }}">Eliminar lógicamente</button>
+                                </div>
+                                <dialog id="confirmar-desactivacion-{{ p.pk }}" class="modal-confirmacion" aria-labelledby="titulo-desactivacion-{{ p.pk }}">
+                                    <h2 id="titulo-desactivacion-{{ p.pk }}">¿Desactivar esta cuenta?</h2>
+                                    <p id="descripcion-desactivacion-{{ p.pk }}">La cuenta quedará inactiva, pero podrá reactivarse. Indicá el motivo.</p>
+                                    <form method="post" action="{% url 'SCT:desactivar_usuario' p.pk %}">
+                                        {% csrf_token %}<label for="motivo-desactivacion-{{ p.pk }}">Motivo</label><textarea id="motivo-desactivacion-{{ p.pk }}" name="motivo" required maxlength="1000" rows="3"></textarea>
+                                        <div class="modal-confirmacion__acciones"><button class="boton boton--secundario" type="button" data-cerrar-modal="confirmar-desactivacion-{{ p.pk }}">Cancelar</button><button class="boton boton--peligro-solid" type="submit">Confirmar desactivación</button></div>
+                                    </form>
+                                </dialog>
+                                <dialog id="confirmar-eliminacion-{{ p.pk }}" class="modal-confirmacion" aria-labelledby="titulo-eliminacion-{{ p.pk }}">
+                                    <h2 id="titulo-eliminacion-{{ p.pk }}">¿Eliminar lógicamente este usuario?</h2>
+                                    <p id="descripcion-eliminacion-{{ p.pk }}">No se borrarán sus datos ni su historial. La cuenta quedará inactiva y no podrá reactivarse desde este panel.</p>
+                                    <form method="post" action="{% url 'SCT:eliminar_usuario' p.pk %}">
+                                        {% csrf_token %}<label for="motivo-eliminacion-{{ p.pk }}">Motivo</label><textarea id="motivo-eliminacion-{{ p.pk }}" name="motivo" required maxlength="1000" rows="3"></textarea>
+                                        <div class="modal-confirmacion__acciones"><button class="boton boton--secundario" type="button" data-cerrar-modal="confirmar-eliminacion-{{ p.pk }}">Cancelar</button><button class="boton boton--peligro-solid" type="submit">Confirmar eliminación lógica</button></div>
+                                    </form>
+                                </dialog>
                                 {% if not p.email_confirmado_en and not p.usuario.is_active %}
                                     <form method="post" action="{% url 'SCT:invitar_usuario' p.pk %}">
                                         {% csrf_token %}
                                         <button class="boton boton--primario" type="submit">Reenviar activación</button>
                                     </form>
                                 {% endif %}
-                            {% else %}
+                            {% elif p.desactivado_en %}
                                 <button class="boton boton--reactivar usuario-accion-estado" type="button" data-confirmar-modal="confirmar-reactivacion-{{ p.pk }}">
                                     Reactivar
                                 </button>
@@ -83,6 +103,8 @@
                                         </form>
                                     </div>
                                 </dialog>
+                            {% else %}
+                                <span class="pill pill--estado-eliminada">Eliminada</span>
                             {% endif %}
                         </td>
                     </tr>

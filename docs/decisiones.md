@@ -128,6 +128,11 @@ Decisiones confirmadas con el usuario durante esta implementación:
   Tampoco cambia el correo confirmado desde este formulario: requiere revisión
   de identidad. Una inscripción no seleccionada al editar no se elimina: se usa
   explícitamente su acción de baja con motivo.
+- La eliminación lógica de una cuenta es distinta de la desactivación reversible:
+  guarda `PerfilUsuario.eliminado_en`, inhabilita el acceso, conserva datos,
+  inscripciones, movimientos y auditoría, y no permite reactivación desde el
+  panel. Ambas acciones exigen motivo, están disponibles solo para
+  administradores y se confirman en modales separados.
 - La raíz abre el login real. El cronograma y las rutas demo existentes conservan
   su comportamiento de desarrollo; el acceso demo sigue restringido a loopback,
   DEBUG y la bandera correspondiente. La estética institucional se conserva.

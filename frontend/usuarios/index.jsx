@@ -268,7 +268,15 @@ function FilaUsuario({ fila, csrf }) {
       <TableCell><Pill tone={`estado-${fila.estado_codigo}`}>{fila.estado}</Pill></TableCell>
       <TableCell align="right" className="acciones-usuario">
         <a className="boton boton--secundario" href={fila.editar}>Editar</a>
-        {fila.desactivar && <a className="boton boton--peligro usuario-accion-estado" href={fila.desactivar}>Desactivar</a>}
+        {fila.desactivar && <>
+          <button className="boton boton--peligro usuario-accion-estado" type="button" data-desplegar-acciones={`acciones-usuario-${fila.id}`} aria-expanded="false">Desactivar</button>
+          <div id={`acciones-usuario-${fila.id}`} className="acciones-usuario__desplegable" hidden>
+            <button className="boton boton--peligro" type="button" data-confirmar-modal={`confirmar-desactivacion-${fila.id}`}>Desactivar cuenta</button>
+            <button className="boton boton--peligro-solid" type="button" data-confirmar-modal={`confirmar-eliminacion-${fila.id}`}>Eliminar lógicamente</button>
+          </div>
+          <dialog id={`confirmar-desactivacion-${fila.id}`} className="modal-confirmacion"><h2>¿Desactivar esta cuenta?</h2><p>Quedará inactiva, pero podrá reactivarse. Indicá el motivo.</p><form method="post" action={fila.desactivar}><input type="hidden" name="csrfmiddlewaretoken" value={csrf}/><label>Motivo<textarea name="motivo" required maxLength="1000" rows="3"/></label><div className="modal-confirmacion__acciones"><button className="boton boton--secundario" type="button" data-cerrar-modal={`confirmar-desactivacion-${fila.id}`}>Cancelar</button><button className="boton boton--peligro-solid" type="submit">Confirmar desactivación</button></div></form></dialog>
+          <dialog id={`confirmar-eliminacion-${fila.id}`} className="modal-confirmacion"><h2>¿Eliminar lógicamente este usuario?</h2><p>No se borrarán sus datos ni su historial. No podrá reactivarse desde este panel.</p><form method="post" action={fila.eliminar}><input type="hidden" name="csrfmiddlewaretoken" value={csrf}/><label>Motivo<textarea name="motivo" required maxLength="1000" rows="3"/></label><div className="modal-confirmacion__acciones"><button className="boton boton--secundario" type="button" data-cerrar-modal={`confirmar-eliminacion-${fila.id}`}>Cancelar</button><button className="boton boton--peligro-solid" type="submit">Confirmar eliminación lógica</button></div></form></dialog>
+        </>}
         {fila.reactivar && (
           <>
             <button className="boton boton--reactivar usuario-accion-estado" type="button" data-confirmar-modal={`confirmar-reactivacion-${fila.id}`}>

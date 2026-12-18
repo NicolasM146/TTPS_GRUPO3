@@ -43,7 +43,8 @@ def registrar(actor, obj, operacion, antes=None, despues=None, motivo="", catedr
 def datos_publicables(p):
     return {"nombre": p.usuario.first_name, "apellido": p.usuario.last_name,
             "correo": p.correo, "legajo": p.legajo, "dni": p.dni,
-            "rol": p.rol, "activo": p.usuario.is_active}
+            "rol": p.rol, "activo": p.usuario.is_active,
+            "eliminado": bool(p.eliminado_en)}
 
 
 def bloquear_catedras():
@@ -109,6 +110,8 @@ def guardar_cuenta(actor, datos, cuenta_id=None):
         inscripciones_a_dar_de_baja = []
     else:
         p = PerfilUsuario.objects.select_for_update().select_related("usuario").get(pk=cuenta_id)
+        if p.eliminado_en:
+            raise ValidationError("Una cuenta eliminada lógicamente no se puede editar.")
         antes = datos_publicables(p)
         if p.rol != rol:
             raise ValidationError("Para conservar el historial, esta pantalla no permite cambiar el rol de una cuenta existente.")
@@ -187,16 +190,16 @@ def baja_inscripcion(actor, inscripcion_id, motivo):
 
 
 @transaction.atomic
-def desactivar_cuenta(actor, cuenta_id, motivo):
+def _cambiar_estado_cuenta(actor, cuenta_id, motivo, *, eliminar=False):
     exigir_admin(actor)
     if not motivo.strip():
-        raise ValidationError("Indicá el motivo de la desactivación.")
+        raise ValidationError("Indicá el motivo de la eliminación lógica." if eliminar else "Indicá el motivo de la desactivación.")
     bloquear_catedras()
     list(PerfilUsuario.objects.select_for_update().filter(rol="administrador").order_by("pk"))
     p = PerfilUsuario.objects.select_for_update().select_related("usuario").get(pk=cuenta_id)
     if actor.pk == p.usuario_id:
         raise ValidationError("No podés desactivar tu propia cuenta.")
-    if p.desactivado_en:
+    if p.desactivado_en or p.eliminado_en:
         return
     if p.rol == "administrador" and not PerfilUsuario.objects.filter(
         rol="administrador", usuario__is_active=True,
@@ -205,8 +208,11 @@ def desactivar_cuenta(actor, cuenta_id, motivo):
     antes = datos_publicables(p)
     for i in Inscripcion.objects.select_for_update().filter(alumno=p, fecha_baja__isnull=True).order_by("pk"):
         _baja_inscripcion(actor, i, motivo)
-    p.desactivado_en = timezone.now()
-    p.save(update_fields=["desactivado_en"])
+    ahora = timezone.now()
+    p.desactivado_en = ahora
+    if eliminar:
+        p.eliminado_en = ahora
+    p.save(update_fields=["desactivado_en", "eliminado_en"] if eliminar else ["desactivado_en"])
     p.usuario.is_active = False
     p.usuario.save(update_fields=["is_active"])
     from django.contrib.sessions.models import Session
@@ -215,13 +221,24 @@ def desactivar_cuenta(actor, cuenta_id, motivo):
         if str(sesion.get_decoded().get(SESSION_KEY)) == str(p.usuario_id):
             sesion.delete()
     TokenConfirmacion.objects.filter(perfil=p, usado_en__isnull=True, invalidado_en__isnull=True).update(invalidado_en=timezone.now())
-    registrar(actor, p, "RF08.4", antes, datos_publicables(p), motivo)
+    registrar(actor, p, "RF08.4_eliminacion_logica" if eliminar else "RF08.4", antes, datos_publicables(p), motivo)
+
+
+def desactivar_cuenta(actor, cuenta_id, motivo):
+    return _cambiar_estado_cuenta(actor, cuenta_id, motivo)
+
+
+def eliminar_cuenta_logica(actor, cuenta_id, motivo):
+    """Inhabilita la cuenta y conserva todos sus datos e historial."""
+    return _cambiar_estado_cuenta(actor, cuenta_id, motivo, eliminar=True)
 
 
 @transaction.atomic
 def reactivar_cuenta(actor, cuenta_id):
     exigir_admin(actor)
     p = PerfilUsuario.objects.select_for_update().select_related("usuario").get(pk=cuenta_id)
+    if p.eliminado_en:
+        raise ValidationError("Una cuenta eliminada lógicamente no se puede reactivar.")
     if not p.desactivado_en:
         raise ValidationError("La cuenta no está desactivada.")
     antes = datos_publicables(p)

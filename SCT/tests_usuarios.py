@@ -602,6 +602,32 @@ class UsuariosTests(TestCase):
         with self.assertRaises(PermissionDenied):
             cuentas.desactivar_cuenta(self.docente, self.admin.perfilusuario.pk, 'Sin permiso')
 
+    def test_eliminacion_logica_solo_admin_conserva_historial_y_no_reactiva(self):
+        with self.assertRaises(PermissionDenied):
+            cuentas.eliminar_cuenta_logica(self.docente, self.admin.perfilusuario.pk, 'Sin permiso')
+
+        cuentas.eliminar_cuenta_logica(self.admin, self.docente.perfilusuario.pk, 'Fin de vínculo')
+        perfil = PerfilUsuario.objects.get(pk=self.docente.perfilusuario.pk)
+        self.assertIsNotNone(perfil.eliminado_en)
+        self.assertIsNotNone(perfil.desactivado_en)
+        self.assertFalse(perfil.usuario.is_active)
+        self.assertTrue(EventoAuditoria.objects.filter(
+            entidad='perfilusuario', entidad_id=perfil.pk,
+            operacion='RF08.4_eliminacion_logica', justificacion='Fin de vínculo',
+        ).exists())
+        with self.assertRaises(ValidationError):
+            cuentas.reactivar_cuenta(self.admin, perfil.pk)
+
+    def test_endpoint_eliminacion_logica_requiere_post_y_admin(self):
+        url = reverse('SCT:eliminar_usuario', args=[self.docente.perfilusuario.pk])
+        self.client.force_login(self.docente)
+        self.assertEqual(self.client.post(url, {'motivo': 'No autorizado'}).status_code, 403)
+        self.client.force_login(self.admin)
+        self.assertEqual(self.client.get(url).status_code, 405)
+        respuesta = self.client.post(url, {'motivo': 'Baja administrativa'})
+        self.assertRedirects(respuesta, reverse('SCT:usuarios'))
+        self.assertIsNotNone(PerfilUsuario.objects.get(pk=self.docente.perfilusuario.pk).eliminado_en)
+
     def test_csrf_y_mutaciones_por_post(self):
         c = Client(enforce_csrf_checks=True)
         c.force_login(self.admin)

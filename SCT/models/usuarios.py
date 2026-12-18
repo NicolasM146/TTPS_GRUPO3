@@ -15,6 +15,7 @@ class PerfilUsuario(models.Model):
     correo = models.EmailField()
     dni = models.CharField(max_length=20, blank=True, db_index=True)
     desactivado_en = models.DateTimeField(null=True, blank=True)
+    eliminado_en = models.DateTimeField(null=True, blank=True)
     email_confirmado_en = models.DateTimeField(null=True, blank=True)
 
     class Meta:

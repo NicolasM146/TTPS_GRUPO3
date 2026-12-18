@@ -55,6 +55,22 @@ Docker Compose carga ese archivo. La clave predeterminada es solo para desarroll
 
 Esta configuración usa el servidor de desarrollo de Django.
 
+### Probar PostgreSQL con Docker
+
+El Compose base conserva SQLite para desarrollo. Para probar la aplicación con
+PostgreSQL, completar en `.env` las variables `POSTGRES_DB`, `POSTGRES_USER` y
+`POSTGRES_PASSWORD`, y ejecutar:
+
+```sh
+docker compose -f compose.yaml -f compose.postgres.yaml up --build -d
+docker compose -f compose.yaml -f compose.postgres.yaml run --rm web python manage.py migrate
+docker compose -f compose.yaml -f compose.postgres.yaml run --rm web python manage.py check
+```
+
+El servicio `db` guarda los datos en el volumen `postgres_data`. El entorno no
+carga datos de prueba automáticamente. Para detener los contenedores sin borrar
+la base, usar `docker compose -f compose.yaml -f compose.postgres.yaml down`.
+
 ## Módulo 2: estructura académica y cronograma
 
 Abrir http://localhost:8000/cronograma/ para ver el cronograma de desarrollo. En desarrollo se puede

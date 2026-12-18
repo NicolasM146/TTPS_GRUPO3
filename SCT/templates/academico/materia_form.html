@@ -39,11 +39,22 @@
                 {% if campo.is_hidden %}
                     {{ campo }}
                 {% else %}
-                    <div class="campo-creacion{% if campo.name == 'comisiones' %} campo-creacion--ancho{% endif %}">
-                        {{ campo.label_tag }}
+                    <div class="campo-creacion{% if campo.name == 'comisiones' %} campo-creacion--ancho{% endif %}{% if campo.name == 'asignarme' %} campo-creacion--asignarme{% endif %}">
+                        {% if campo.name != 'asignarme' %}
+                            {{ campo.label_tag }}
+                        {% endif %}
                         <div class="campo-creacion__control">
-                            {{ campo }}
-                            {% if campo.help_text %}<div class="helptext">{{ campo.help_text }}</div>{% endif %}
+                            {% if campo.name == 'asignarme' %}
+                                {{ campo.label_tag }}
+                            {% endif %}
+                            {% if campo.name == 'comisiones' %}
+                                <div class="selector-comisiones-todas">
+                                    <input type="checkbox" id="comisiones-todas">
+                                    <label for="comisiones-todas" data-texto-seleccionar-todas>Seleccionar todas</label>
+                                </div>
+                            {% endif %}
+                            {% if campo.name == 'asignarme' %}<span class="asignarme-control">{{ campo }}</span>{% else %}{{ campo }}{% endif %}
+                            {% if campo.name != 'asignarme' and campo.help_text %}<div class="helptext">{{ campo.help_text }}</div>{% endif %}
                             {{ campo.errors }}
                         </div>
                     </div>
@@ -106,4 +117,9 @@
         </section>
     {% endif %}
 </section>
+{% endblock %}
+
+{% block extra_js %}
+    {{ block.super }}
+    <script defer src="{% static 'SCT/js/seleccionar-comisiones.js' %}?v=1"></script>
 {% endblock %}

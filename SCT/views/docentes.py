@@ -127,11 +127,13 @@ def turnos(request):
 @require_safe
 def crear_turno_recurso(request):
     form = SelectorCatedraForm(request.GET or None, user=request.user)
-    catedra = form.cleaned_data.get("catedra") if form.is_valid() else None
+    cursada = form.cleaned_data.get("cursada") if form.is_valid() else None
+    catedra = cursada.catedra if cursada else None
     return render(request, "docentes/turnos_crear.html", {
         "formulario": form,
+        "cursada": cursada,
         "catedra": catedra,
-        "catedras_disponibles": form.fields["catedra"].queryset.exists(),
+        "cursadas_disponibles": form.fields["cursada"].queryset.exists(),
         "es_admin": es_admin(request.user),
     })
 

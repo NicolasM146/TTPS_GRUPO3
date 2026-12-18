@@ -151,6 +151,8 @@ class Turno(models.Model):
         if self.actividad.estado != EstadoCronograma.HABILITADO:
             return self.actividad.estado
         if self.estado != EstadoCronograma.HABILITADO:
+            if self.estado == EstadoCronograma.SUSPENDIDO and self.inicio <= timezone.now():
+                return EstadoCronograma.CANCELADO
             return self.estado
         if self.fin <= timezone.now():
             return EstadoCronograma.FINALIZADO

@@ -112,19 +112,19 @@ class FiltroTurnosForm(forms.Form):
 
 
 class SelectorCatedraForm(forms.Form):
-    catedra = forms.ModelChoiceField(
-        label="Cátedra", queryset=Catedra.objects.none(),
-        empty_label=SELECCIONAR,
+    cursada = forms.ModelChoiceField(
+        label="Cursada", queryset=Cursada.objects.none(),
+        required=False, empty_label=SELECCIONAR,
     )
 
     def __init__(self, *args, user, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields["catedra"].queryset = (
-            catedras_visibles(user)
-            .filter(cursada__desactivada_en__isnull=True)
-            .distinct()
-            .order_by("nombre", "pk")
-        )
+        catedras = catedras_visibles(user)
+        self.fields["cursada"].queryset = Cursada.objects.filter(
+            catedra__in=catedras,
+            desactivada_en__isnull=True,
+        ).select_related("catedra").order_by("catedra__nombre", "-pk")
+        self.fields["cursada"].label_from_instance = etiqueta
 
 
 class DocenteAsignacionForm(forms.Form):

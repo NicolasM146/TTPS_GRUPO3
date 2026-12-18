@@ -12,8 +12,8 @@ import json
 
 from SCT.models import (
     Actividad, AsignacionDocente, CambioTransitorio, Catedra, Comision,
-    Cursada, EventoAuditoria, Inscripcion, PerfilUsuario, TipoActividad,
-    Turno, TurnoComision, Unidad,
+    Cursada, EventoAuditoria, Inscripcion, MembresiaDocente, PerfilUsuario,
+    TipoActividad, Turno, TurnoComision, Unidad,
 )
 
 MODELOS = {
@@ -242,6 +242,9 @@ def guardar(user, recurso, form):
         raise ValidationError("Revisá los datos del formulario antes de guardar.")
     obj = form.instance
     nuevo = obj.pk is None
+    asignarme = bool(form.cleaned_data.get("asignarme", False))
+    docente_asignado = form.cleaned_data.get("docente_asignado")
+    admin = es_admin(user)
     anterior = None
     if not nuevo:
         anterior = alcance(user, type(obj)).select_for_update().get(pk=obj.pk)
@@ -318,6 +321,28 @@ def guardar(user, recurso, form):
             )
             vinculo.full_clean()
             vinculo.save()
+        if nuevo:
+            docente_para_asignar = docente_asignado if admin else (
+                user.perfilusuario if asignarme else None
+            )
+            if docente_para_asignar is not None:
+                catedra_turno = obj.actividad.unidad.cursada.catedra
+                if (
+                    docente_para_asignar.rol != PerfilUsuario.Rol.DOCENTE
+                    or docente_para_asignar.desactivado_en is not None
+                    or not MembresiaDocente.objects.filter(
+                        docente=docente_para_asignar, catedra=catedra_turno,
+                    ).exists()
+                ):
+                    raise ValidationError(
+                        "El docente seleccionado debe estar asociado a la cátedra del turno."
+                    )
+                AsignacionDocente.objects.get_or_create(
+                    docente=docente_para_asignar,
+                    comision=form.cleaned_data["comisiones"].first(),
+                    unidad=obj.actividad.unidad, turno=obj,
+                    defaults={"modalidad": "fija"},
+                )
     if isinstance(obj, Catedra):
         _auditar_catedra(user, obj, antes)
         if nuevo:

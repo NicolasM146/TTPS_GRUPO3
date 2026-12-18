@@ -425,6 +425,9 @@ td a { display: inline-block; margin: 0 12px 8px 0; }
 #id_comisiones.selector-comisiones label { display: flex; align-items: center; gap: 10px; min-height: 42px; margin: 0; padding: 6px 8px; border-radius: 4px; font-weight: 500; cursor: pointer; }
 #id_comisiones.selector-comisiones label:hover { background: #eef7f2; }
 #id_comisiones.selector-comisiones input[type="checkbox"] { flex: 0 0 20px; width: 20px; min-width: 20px; height: 20px; min-height: 20px; margin: 0; padding: 0; }
+.selector-comisiones-todas { display: inline-flex; align-items: center; gap: 8px; margin: 8px 0 0; }
+.selector-comisiones-todas input[type="checkbox"] { width: 20px; height: 20px; margin: 0; }
+.selector-comisiones-todas label { margin: 0; font-weight: 700; cursor: pointer; }
 .selector-asignacion { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 4px 12px; max-height: 260px; overflow-y: auto; margin: 8px 0 0; padding: 10px; list-style: none; border: 1px solid #c1cfcc; border-radius: 6px; background: #fff; }
 .selector-asignacion li { min-width: 0; }
 .selector-asignacion label { display: flex; align-items: center; gap: 10px; min-height: 42px; margin: 0; padding: 6px 8px; border-radius: 4px; font-weight: 500; cursor: pointer; }
@@ -461,6 +464,37 @@ td a { display: inline-block; margin: 0 12px 8px 0; }
     line-height: 1.3;
 }
 .campo-creacion__control { min-width: 0; width: 100%; }
+.campos-creacion > .campo-creacion.campo-creacion--asignarme {
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    text-align: center;
+}
+.campos-creacion > .campo-creacion.campo-creacion--asignarme .campo-creacion__control {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    width: 100%;
+    text-align: center;
+}
+.campos-creacion > .campo-creacion.campo-creacion--asignarme .campo-creacion__control > label {
+    margin: 0;
+    text-align: center;
+}
+.campos-creacion > .campo-creacion.campo-creacion--asignarme .asignarme-control {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+#id_asignarme {
+    width: 20px;
+    min-width: 20px;
+    height: 20px;
+    min-height: 20px;
+    margin: 0;
+    padding: 0;
+}
 .campo-creacion__control .helptext { margin-top: 4px; font-size: 13px; }
 .campo-creacion__control .errorlist { margin: 4px 0 0; padding-left: 18px; }
 .campos-creacion > .errorlist { flex-basis: 100%; margin: 0; text-align: center; }

@@ -316,17 +316,35 @@ def _padre_del_contexto(request, recurso, catedra, instancia):
         return catedra
     if instancia is not None and instancia.pk:
         return getattr(instancia, campo)
-    filtro = RESTRICCION_CAMPOS[(recurso, campo)]
-    candidatos = modelo.objects.filter(**{filtro: catedra})
+    if modelo == Cursada:
+        candidatos = modelo.objects.filter(catedra=catedra)
+    elif modelo == Unidad:
+        candidatos = modelo.objects.filter(cursada__catedra=catedra)
+    elif modelo == Actividad:
+        candidatos = modelo.objects.filter(unidad__cursada__catedra=catedra)
+    else:
+        candidatos = modelo.objects.all()
     filtro_activa = FILTROS_CURSADA_ACTIVA.get(modelo)
     if filtro_activa:
         candidatos = candidatos.filter(**filtro_activa)
+    cursada_id = request.GET.get("cursada")
+    if cursada_id and cursada_id.isdigit():
+        cursada = Cursada.objects.filter(
+            pk=int(cursada_id), catedra=catedra,
+        ).first()
+        if cursada:
+            if modelo == Cursada:
+                candidatos = candidatos.filter(pk=cursada.pk)
+            elif modelo == Unidad:
+                candidatos = candidatos.filter(cursada=cursada)
+            elif modelo == Actividad:
+                candidatos = candidatos.filter(unidad__cursada=cursada)
     pedido = request.GET.get(campo)
     if pedido and pedido.isdigit():
         elegido = candidatos.filter(pk=int(pedido)).first()
         if elegido:
             return elegido
-    if recurso in ("comisiones", "unidades") and candidatos.count() == 1:
+    if recurso in ("comisiones", "unidades", "actividades", "turnos") and candidatos.count() == 1:
         return candidatos.first()
     return None
 
@@ -410,7 +428,9 @@ def materia_recurso(request, pk, recurso, obj_pk=None, recuperacion=False):
         if request.method == "POST" and estado_accion is None
         else None
     )
-    form = formulario(recurso)(datos_form, instance=instancia, user=request.user)
+    form = formulario(recurso)(
+        datos_form, instance=instancia, user=request.user, catedra=catedra,
+    )
     for (rec, campo), ruta in RESTRICCION_CAMPOS.items():
         if rec == recurso and campo in form.fields:
             valor = catedra.pk if ruta == "pk" else catedra

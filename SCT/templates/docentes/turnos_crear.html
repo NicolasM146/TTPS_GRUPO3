@@ -8,19 +8,19 @@
         <p class="crear-turno-eyebrow">Turnos y actividades</p>
         <h1>Crear en el cronograma</h1>
         <p class="crear-turno-intro">
-            Elegí una cátedra y después el tipo de registro que querés agregar.
-            Cada opción respeta las comisiones, unidades y turnos de esa cátedra.
+            Elegí una cursada y después el tipo de registro que querés agregar.
+            Cada opción respeta las comisiones, unidades y turnos de esa cursada.
         </p>
     </div>
     <a class="boton boton--secundario" href="{% url 'SCT:docente_turnos' %}">Volver a turnos</a>
 </header>
 
-{% if catedras_disponibles %}
+{% if cursadas_disponibles %}
     <section class="crear-turno-paso" aria-labelledby="paso-catedra">
         <span class="crear-turno-paso__numero" aria-hidden="true">1</span>
         <div class="crear-turno-paso__cuerpo">
-            <h2 id="paso-catedra">Elegí la cátedra</h2>
-            <p>Las opciones de creación se habilitan para la cátedra seleccionada.</p>
+            <h2 id="paso-catedra">Elegí la cursada</h2>
+            <p>Las opciones de creación se habilitan para la cursada seleccionada.</p>
             <form class="turnos-crear-selector" method="get">
                 {{ formulario.as_div }}
                 <button class="boton boton--primario" type="submit">Continuar</button>
@@ -29,21 +29,21 @@
     </section>
 {% else %}
     <section class="crear-turno-vacio" role="status">
-        <h2>Sin cátedras asignadas</h2>
-        <p>Pedile a administración que te asigne una cátedra para gestionar su cronograma.</p>
+        <h2>Sin cursadas disponibles</h2>
+        <p>Pedile a administración que te asigne una cátedra con cursadas activas para gestionar su cronograma.</p>
         <a class="boton boton--secundario" href="{% url 'SCT:docente_turnos' %}">Volver a turnos</a>
     </section>
 {% endif %}
 
-{% if catedra %}
+{% if cursada %}
     <section class="crear-turno-paso" aria-labelledby="paso-opciones">
         <span class="crear-turno-paso__numero" aria-hidden="true">2</span>
         <div class="crear-turno-paso__cuerpo">
-            <h2 id="paso-opciones">¿Qué querés crear en {{ catedra.nombre }}?</h2>
+            <h2 id="paso-opciones">¿Qué querés crear en {{ cursada.catedra.nombre }} · {{ cursada.periodo }}?</h2>
             <p>Elegí una tarjeta para abrir el formulario correspondiente.</p>
 
             <div class="crear-turno-opciones">
-                <a class="crear-turno-opcion" href="{% url 'SCT:materia_recurso_nuevo' catedra.pk 'actividades' %}?desde=turnos">
+                <a class="crear-turno-opcion" href="{% url 'SCT:materia_recurso_nuevo' catedra.pk 'actividades' %}?desde=turnos&amp;cursada={{ cursada.pk }}">
                     <span class="crear-turno-opcion__icono" aria-hidden="true">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
                             <rect x="3" y="4" width="18" height="17" rx="3"></rect>
@@ -55,7 +55,7 @@
                     <span class="crear-turno-opcion__accion">Crear actividad</span>
                 </a>
 
-                <a class="crear-turno-opcion" href="{% url 'SCT:materia_recurso_nuevo' catedra.pk 'turnos' %}?desde=turnos">
+                <a class="crear-turno-opcion" href="{% url 'SCT:materia_recurso_nuevo' catedra.pk 'turnos' %}?desde=turnos&amp;cursada={{ cursada.pk }}">
                     <span class="crear-turno-opcion__icono" aria-hidden="true">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
                             <circle cx="12" cy="12" r="9"></circle>
@@ -67,7 +67,7 @@
                     <span class="crear-turno-opcion__accion">Crear turno</span>
                 </a>
 
-                <a class="crear-turno-opcion" href="{% url 'SCT:materia_recuperacion_nuevo' catedra.pk %}?desde=turnos">
+                <a class="crear-turno-opcion" href="{% url 'SCT:materia_recuperacion_nuevo' catedra.pk %}?desde=turnos&amp;cursada={{ cursada.pk }}">
                     <span class="crear-turno-opcion__icono" aria-hidden="true">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
                             <path d="M4 4v6h6"></path>
@@ -79,7 +79,7 @@
                     <span class="crear-turno-opcion__accion">Crear recuperación</span>
                 </a>
 
-                <a class="crear-turno-opcion" href="{% url 'SCT:materia_recurso_nuevo' catedra.pk 'unidades' %}?desde=turnos">
+                <a class="crear-turno-opcion" href="{% url 'SCT:materia_recurso_nuevo' catedra.pk 'unidades' %}?desde=turnos&amp;cursada={{ cursada.pk }}">
                     <span class="crear-turno-opcion__icono" aria-hidden="true">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
                             <path d="M12 3 3 8l9 5 9-5-9-5Z"></path>

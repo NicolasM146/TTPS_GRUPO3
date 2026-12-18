@@ -7,16 +7,20 @@ from django.db.models import Q
 from django.db.models.functions import Lower
 from django.utils import timezone
 
-from SCT.models import Actividad, Catedra, Comision, Cursada, Inscripcion, Turno, Unidad
-from SCT.services.academico import MODELOS, alcance, alcance_activo
+from SCT.models import (
+    Actividad, Catedra, Comision, Cursada, Inscripcion, MembresiaDocente,
+    PerfilUsuario, Turno, Unidad,
+)
+from SCT.services.academico import MODELOS, alcance, alcance_activo, es_admin
 
 
 class FormularioAcademico(forms.ModelForm):
-    def __init__(self, *args, user, **kwargs):
+    def __init__(self, *args, user, catedra=None, **kwargs):
+        self.catedra = catedra
         super().__init__(*args, **kwargs)
         self.user = user
-        for campo in self.fields.values():
-            if isinstance(campo, forms.ModelChoiceField):
+        for nombre, campo in self.fields.items():
+            if isinstance(campo, forms.ModelChoiceField) and nombre != "docente_asignado":
                 campo.queryset = (
                     alcance(user, campo.queryset.model)
                     if self.instance.pk
@@ -175,6 +179,19 @@ class FormularioAcademico(forms.ModelForm):
 
 
 class FormularioTurno(FormularioAcademico):
+    asignarme = forms.BooleanField(
+        label="Asignarme este turno",
+        required=False,
+        initial=True,
+        help_text="",
+    )
+    docente_asignado = forms.ModelChoiceField(
+        label="Docente asignado",
+        queryset=PerfilUsuario.objects.none(),
+        required=False,
+        empty_label="Seleccionar una opción",
+        help_text="Solo se listan docentes asociados a la cátedra del turno.",
+    )
     dia = forms.DateField(
         label="Día de cursada",
         help_text="Elegí la fecha concreta del turno.",
@@ -188,6 +205,58 @@ class FormularioTurno(FormularioAcademico):
         label="Hasta",
         widget=forms.TimeInput(format="%H:%M", attrs={"type": "time", "step": "60"}),
     )
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        catedra = self._catedra_del_turno()
+        limite = catedra.limite_sct_por_defecto if catedra is not None else None
+        if catedra is None:
+            self.fields["limite_sct"].help_text = (
+                "Si lo dejás vacío, se usa el límite por defecto de la cátedra."
+            )
+        elif limite is None:
+            self.fields["limite_sct"].help_text = (
+                "La cátedra no tiene un límite por defecto configurado; "
+                "si lo dejás vacío, no se aplica límite."
+            )
+        else:
+            self.fields["limite_sct"].help_text = (
+                f"Si lo dejás vacío, se usa el límite por defecto de la cátedra: {limite}."
+            )
+        if es_admin(self.user):
+            self.fields.pop("asignarme", None)
+            if catedra is not None:
+                self.fields["docente_asignado"].queryset = (
+                    PerfilUsuario.objects.filter(
+                        rol=PerfilUsuario.Rol.DOCENTE,
+                        desactivado_en__isnull=True,
+                        membresiadocente__catedra=catedra,
+                    ).select_related("usuario").distinct().order_by(
+                        "usuario__last_name", "usuario__first_name",
+                    )
+                )
+                self.fields["docente_asignado"].label_from_instance = lambda p: (
+                    f"{p.usuario.last_name}, {p.usuario.first_name} · {p.correo}"
+                )
+        else:
+            self.fields.pop("docente_asignado", None)
+
+    def _catedra_del_turno(self):
+        if self.catedra is not None:
+            return self.catedra
+        if self.instance.pk:
+            return self.instance.actividad.unidad.cursada.catedra
+        if self.is_bound:
+            valor = self.data.get(self.add_prefix("actividad"))
+            if valor:
+                try:
+                    actividad = Actividad.objects.select_related(
+                        "unidad__cursada__catedra",
+                    ).get(pk=valor)
+                except (Actividad.DoesNotExist, TypeError, ValueError):
+                    return None
+                return actividad.unidad.cursada.catedra
+        return None
 
 
 def etiqueta(obj):
@@ -218,7 +287,7 @@ CAMPOS = {
     "actividades": ["unidad", "tipo", "nombre"],
     "turnos": [
         "actividad", "dia", "hora_inicio", "hora_fin", "aula", "capacidad",
-        "limite_sct", "comisiones",
+        "limite_sct", "comisiones", "asignarme", "docente_asignado",
     ],
 }
 

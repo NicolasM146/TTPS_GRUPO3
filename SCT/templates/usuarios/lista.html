@@ -60,7 +60,7 @@
                             </a>
                             {% if not p.desactivado_en and not p.eliminado_en %}
                                 <button class="boton boton--peligro usuario-accion-estado" type="button" data-confirmar-modal="opciones-usuario-{{ p.pk }}">
-                                    Desactivar/eliminar
+                                    Gestionar
                                 </button>
                                 <dialog id="opciones-usuario-{{ p.pk }}" class="modal-confirmacion modal-confirmacion--opciones" aria-labelledby="titulo-opciones-{{ p.pk }}">
                                     <h2 id="titulo-opciones-{{ p.pk }}">¿Qué acción querés realizar?</h2>

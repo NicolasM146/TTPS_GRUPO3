@@ -223,6 +223,16 @@ SCT_CSV_MAX_FILAS = int(os.environ.get('SCT_CSV_MAX_FILAS', '10000'))
 SECURE_REFERRER_POLICY = 'same-origin'
 
 if not DEBUG:
+    if EMAIL_BACKEND != 'django.core.mail.backends.smtp.EmailBackend':
+        raise ImproperlyConfigured(
+            'EMAIL_BACKEND debe ser SMTP en producción para entregar activaciones.'
+        )
+    if not EMAIL_HOST_PASSWORD:
+        raise ImproperlyConfigured('RESEND_API_KEY o la contraseña SMTP es obligatoria en producción.')
+    if DEFAULT_FROM_EMAIL.endswith('@localhost') or DEFAULT_FROM_EMAIL.endswith('@resend.dev'):
+        raise ImproperlyConfigured(
+            'DEFAULT_FROM_EMAIL debe pertenecer a un dominio habilitado para producción.'
+        )
     SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
     SECURE_SSL_REDIRECT = True
     SESSION_COOKIE_SECURE = True

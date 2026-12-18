@@ -64,7 +64,7 @@ def crear_perfil(*, nombre, apellido, correo, rol, legajo=None, dni=""):
     return p
 
 
-def inscribir(p, comision):
+def inscribir(p, comision, *, permitir_reasignacion=False):
     if p.rol != PerfilUsuario.Rol.ALUMNO:
         raise ValidationError("La inscripción requiere un estudiante.")
     actual = Inscripcion.objects.filter(alumno=p, cursada=comision.cursada, fecha_baja__isnull=True).first()
@@ -72,7 +72,10 @@ def inscribir(p, comision):
         if actual.comision_id != comision.pk:
             raise ValidationError("El estudiante ya tiene otra comisión en esta cátedra. Requiere revisión.")
         return actual
-    if Inscripcion.objects.filter(alumno=p, cursada=comision.cursada).exists():
+    if (
+        Inscripcion.objects.filter(alumno=p, cursada=comision.cursada).exists()
+        and not permitir_reasignacion
+    ):
         raise ValidationError("Existe una baja previa en esta cátedra. Requiere revisión administrativa.")
     if comision.cursada.desactivada_en is not None:
         raise ValidationError("No se puede inscribir alumnos en una cursada desactivada.")
@@ -143,10 +146,15 @@ def guardar_cuenta(actor, datos, cuenta_id=None):
         p.usuario.save()
         p.save()
     if rol == PerfilUsuario.Rol.ALUMNO:
+        cursadas_reasignadas = {inscripcion.cursada_id for inscripcion in inscripciones_a_dar_de_baja}
         for inscripcion in inscripciones_a_dar_de_baja:
             _baja_inscripcion(actor, inscripcion, datos["motivo_baja"].strip())
         for comision in comisiones:
-            inscribir(p, comision)
+            inscribir(
+                p,
+                comision,
+                permitir_reasignacion=comision.cursada_id in cursadas_reasignadas,
+            )
     if rol == PerfilUsuario.Rol.DOCENTE:
         MembresiaDocente.objects.filter(docente=p).exclude(catedra__in=catedras).delete()
         for c in catedras:

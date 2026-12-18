@@ -64,6 +64,16 @@ class AcademicoTests(TestCase):
         PerfilUsuario.objects.create(usuario=usuario, rol=rol, correo=f"{nombre}@example.com")
         return usuario
 
+    def test_formulario_turno_no_muestra_opcion_vacia_en_comisiones(self):
+        form = formulario("turnos")(
+            instance=Turno(es_recuperacion=False),
+            user=self.docente,
+            catedra=self.cursada.catedra,
+        )
+        etiquetas = [str(etiqueta) for _, etiqueta in form.fields["comisiones"].choices]
+        self.assertNotIn("Seleccionar una opción", etiquetas)
+        self.assertTrue(form.fields["comisiones"].queryset.exists())
+
     def test_gestion_requiere_rol_y_el_alumno_entra_al_cronograma(self):
         for usuario in (AnonymousUser(), self.alumno.usuario):
             with self.assertRaises(PermissionDenied):

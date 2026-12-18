@@ -20,7 +20,11 @@ class FormularioAcademico(forms.ModelForm):
         super().__init__(*args, **kwargs)
         self.user = user
         for nombre, campo in self.fields.items():
-            if isinstance(campo, forms.ModelChoiceField) and nombre != "docente_asignado":
+            if (
+                isinstance(campo, forms.ModelChoiceField)
+                and not isinstance(campo, forms.ModelMultipleChoiceField)
+                and nombre != "docente_asignado"
+            ):
                 campo.queryset = (
                     alcance(user, campo.queryset.model)
                     if self.instance.pk

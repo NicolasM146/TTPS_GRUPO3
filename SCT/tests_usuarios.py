@@ -569,6 +569,22 @@ class UsuariosTests(TestCase):
         evento = EventoAuditoria.objects.get(operacion='RF21', entidad_id=self.inscripcion.pk)
         self.assertEqual(evento.justificacion, datos['motivo_baja'])
 
+    def test_editar_alumno_permite_cambiar_comision_en_la_misma_catedra(self):
+        nueva_comision = Comision.objects.create(cursada=self.cursada, numero=9)
+        datos = {
+            'nombre': self.alumno.first_name, 'apellido': self.alumno.last_name,
+            'correo': self.alumno.perfilusuario.correo, 'rol': 'alumno',
+            'legajo': self.alumno.perfilusuario.legajo, 'comisiones': [nueva_comision],
+            'motivo_baja': 'Reasignación de comisión.',
+        }
+
+        cuentas.guardar_cuenta(self.admin, datos, self.alumno.perfilusuario.pk)
+
+        self.inscripcion.refresh_from_db()
+        nueva = Inscripcion.objects.get(alumno=self.alumno.perfilusuario, comision=nueva_comision)
+        self.assertIsNotNone(self.inscripcion.fecha_baja)
+        self.assertIsNone(nueva.fecha_baja)
+
     def test_editar_alumno_puede_dar_de_baja_su_ultima_catedra(self):
         datos = {
             'nombre': self.alumno.first_name, 'apellido': self.alumno.last_name,

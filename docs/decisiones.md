@@ -133,6 +133,10 @@ Decisiones confirmadas con el usuario durante esta implementación:
   inscripciones, movimientos y auditoría, y no permite reactivación desde el
   panel. Ambas acciones exigen motivo, están disponibles solo para
   administradores y se confirman en modales separados.
+- El correo se mantiene en las cuentas eliminadas para preservar su historial,
+  pero la unicidad case-insensitive se aplica únicamente a perfiles con
+  `eliminado_en IS NULL`. Las cuentas eliminadas tampoco participan en login,
+  recuperación, activación ni búsqueda de identidad.
 - La raíz abre el login real. El cronograma y las rutas demo existentes conservan
   su comportamiento de desarrollo; el acceso demo sigue restringido a loopback,
   DEBUG y la bandera correspondiente. La estética institucional se conserva.

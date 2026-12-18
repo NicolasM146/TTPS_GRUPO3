@@ -640,6 +640,22 @@ class UsuariosTests(TestCase):
         with self.assertRaises(ValidationError):
             cuentas.reactivar_cuenta(self.admin, perfil.pk)
 
+    def test_correo_de_cuenta_eliminada_se_puede_reutilizar(self):
+        correo = self.docente.perfilusuario.correo
+        cuentas.eliminar_cuenta_logica(self.admin, self.docente.perfilusuario.pk, 'Fin de vínculo')
+        nueva = cuentas.guardar_cuenta(self.admin, {
+            'nombre': 'Nuevo', 'apellido': 'Docente', 'correo': correo.upper(),
+            'rol': PerfilUsuario.Rol.DOCENTE, 'catedras': [self.catedra],
+        })
+        self.assertNotEqual(nueva.pk, self.docente.perfilusuario.pk)
+        self.assertEqual(nueva.correo, correo.upper().lower())
+
+    def test_correo_de_cuenta_eliminada_no_se_usa_para_login_ni_recuperacion(self):
+        correo = self.docente.perfilusuario.correo
+        cuentas.eliminar_cuenta_logica(self.admin, self.docente.perfilusuario.pk, 'Fin de vínculo')
+        self.assertIsNone(auth.identificar(correo))
+        self.assertIsNone(auth.solicitar_recuperacion(correo, 'http://testserver'))
+
     def test_endpoint_eliminacion_logica_requiere_post_y_admin(self):
         url = reverse('SCT:eliminar_usuario', args=[self.docente.perfilusuario.pk])
         self.client.force_login(self.docente)

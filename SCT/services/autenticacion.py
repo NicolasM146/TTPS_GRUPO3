@@ -38,7 +38,8 @@ class AccesoSCTBackend(ModelBackend):
 def identificar(valor):
     valor = valor.strip()
     candidatos = PerfilUsuario.objects.select_related("usuario").filter(
-        Q(rol="alumno", legajo=valor) | Q(correo__iexact=valor)
+        Q(rol="alumno", legajo=valor) | Q(correo__iexact=valor),
+        eliminado_en__isnull=True,
     )
     # Identificadores ambiguos se rechazan, nunca se elige arbitrariamente una cuenta.
     filas = list(candidatos[:2])
@@ -138,7 +139,7 @@ def enviar_token(datos):
 @transaction.atomic
 def solicitar_registro(legajo, password, base_url, *, enviar=True):
     p = PerfilUsuario.objects.select_for_update().select_related("usuario").filter(rol="alumno", legajo=legajo).first()
-    if not p or p.desactivado_en or p.usuario.is_active or p.email_confirmado_en:
+    if not p or p.desactivado_en or p.eliminado_en or p.usuario.is_active or p.email_confirmado_en:
         return
     if not Inscripcion.objects.filter(alumno=p, fecha_baja__isnull=True).exists():
         return
@@ -166,7 +167,7 @@ def invitar_cuenta(actor, p, base_url, *, enviar=True):
         ).exists():
             raise PermissionDenied
     p = PerfilUsuario.objects.select_for_update().select_related("usuario").get(pk=p.pk)
-    if p.desactivado_en or p.usuario.is_active or p.email_confirmado_en:
+    if p.desactivado_en or p.eliminado_en or p.usuario.is_active or p.email_confirmado_en:
         raise ValidationError("La cuenta ya fue activada.")
     if p.rol == "alumno" and not Inscripcion.objects.filter(alumno=p, fecha_baja__isnull=True).exists():
         raise ValidationError("El estudiante requiere una inscripción vigente.")
@@ -178,7 +179,9 @@ def solicitar_recuperacion(identificador, base_url, *, enviar=True):
     p = identificar(identificador)
     if p is None:
         # RF07 admite también el correo del estudiante.
-        p = PerfilUsuario.objects.select_related("usuario").filter(correo__iexact=identificador.strip()).first()
+        p = PerfilUsuario.objects.select_related("usuario").filter(
+            correo__iexact=identificador.strip(), eliminado_en__isnull=True,
+        ).first()
     if p is None:
         return
     p = PerfilUsuario.objects.select_for_update().select_related("usuario").get(pk=p.pk)
@@ -188,6 +191,7 @@ def solicitar_recuperacion(identificador, base_url, *, enviar=True):
 
 def buscar_token(secreto):
     return TokenConfirmacion.objects.select_related("perfil__usuario").filter(
+        perfil__eliminado_en__isnull=True,
         resumen=hashlib.sha256(secreto.encode()).hexdigest(), usado_en__isnull=True,
         invalidado_en__isnull=True, vence_en__gt=timezone.now(),
     ).first()
@@ -201,7 +205,7 @@ def consumir_token(secreto, password=None):
     p = PerfilUsuario.objects.select_for_update().select_related("usuario").get(pk=preliminar.perfil_id)
     t = TokenConfirmacion.objects.select_for_update().get(pk=preliminar.pk)
     ahora = timezone.now()
-    if p.desactivado_en or t.usado_en or t.invalidado_en or t.vence_en <= ahora or t.correo_destino.lower() != p.correo.lower():
+    if p.desactivado_en or p.eliminado_en or t.usado_en or t.invalidado_en or t.vence_en <= ahora or t.correo_destino.lower() != p.correo.lower():
         raise ValidationError("El enlace venció o ya fue utilizado.")
     if t.finalidad == "recuperacion" and (not p.usuario.is_active or not p.email_confirmado_en):
         raise ValidationError("El enlace ya no está disponible.")

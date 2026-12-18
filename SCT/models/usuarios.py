@@ -20,7 +20,11 @@ class PerfilUsuario(models.Model):
 
     class Meta:
         constraints = [
-            models.UniqueConstraint(Lower("correo"), name="sct_correo_unico"),
+            models.UniqueConstraint(
+                Lower("correo"),
+                condition=models.Q(eliminado_en__isnull=True),
+                name="sct_correo_activo_unico",
+            ),
             models.CheckConstraint(
                 condition=~models.Q(rol="alumno") | (
                     models.Q(legajo__isnull=False) & ~models.Q(legajo="")

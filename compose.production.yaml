@@ -1,0 +1,49 @@
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:?Definí POSTGRES_DB en .env.production}
+      POSTGRES_USER: ${POSTGRES_USER:?Definí POSTGRES_USER en .env.production}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Definí POSTGRES_PASSWORD en .env.production}
+    volumes:
+      - postgres_production_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  web:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:?Definí DJANGO_SECRET_KEY en .env.production}
+      DJANGO_DEBUG: "False"
+      DJANGO_ALLOWED_HOSTS: ${DJANGO_ALLOWED_HOSTS:?Definí DJANGO_ALLOWED_HOSTS en .env.production}
+      CSRF_TRUSTED_ORIGINS: ${CSRF_TRUSTED_ORIGINS:?Definí CSRF_TRUSTED_ORIGINS en .env.production}
+      SCT_URL_PUBLICA: ${SCT_URL_PUBLICA:?Definí SCT_URL_PUBLICA en .env.production}
+      SCT_EMAIL_TEST_MODE: "False"
+      EMAIL_BACKEND: ${EMAIL_BACKEND:?Definí EMAIL_BACKEND en .env.production}
+      EMAIL_HOST: ${EMAIL_HOST:?Definí EMAIL_HOST en .env.production}
+      EMAIL_PORT: ${EMAIL_PORT:-587}
+      EMAIL_USE_TLS: ${EMAIL_USE_TLS:-True}
+      EMAIL_USE_SSL: ${EMAIL_USE_SSL:-False}
+      EMAIL_HOST_USER: ${EMAIL_HOST_USER:?Definí EMAIL_HOST_USER en .env.production}
+      RESEND_API_KEY: ${RESEND_API_KEY:?Definí RESEND_API_KEY en .env.production}
+      DEFAULT_FROM_EMAIL: ${DEFAULT_FROM_EMAIL:?Definí DEFAULT_FROM_EMAIL en .env.production}
+      SCT_DB_ENGINE: postgres
+      POSTGRES_DB: ${POSTGRES_DB:?Definí POSTGRES_DB en .env.production}
+      POSTGRES_USER: ${POSTGRES_USER:?Definí POSTGRES_USER en .env.production}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Definí POSTGRES_PASSWORD en .env.production}
+      POSTGRES_HOST: db
+      POSTGRES_PORT: ${POSTGRES_PORT:-5432}
+      POSTGRES_CONN_MAX_AGE: ${POSTGRES_CONN_MAX_AGE:-60}
+    expose:
+      - "8000"
+
+volumes:
+  postgres_production_data:

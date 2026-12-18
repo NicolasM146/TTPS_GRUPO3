@@ -71,6 +71,16 @@ El servicio `db` guarda los datos en el volumen `postgres_data`. El entorno no
 carga datos de prueba automáticamente. Para detener los contenedores sin borrar
 la base, usar `docker compose -f compose.yaml -f compose.postgres.yaml down`.
 
+Para una ejecución productiva, copiar `.env.production.example` como
+`.env.production`, completar sus valores fuera de Git y ejecutar:
+
+```sh
+docker compose --env-file .env.production -f compose.production.yaml up --build -d
+```
+
+El Compose productivo no monta el código fuente ni publica el puerto hacia
+Internet. El proxy HTTPS debe reenviar las solicitudes al puerto interno 8000.
+
 ## Módulo 2: estructura académica y cronograma
 
 Abrir http://localhost:8000/cronograma/ para ver el cronograma de desarrollo. En desarrollo se puede

@@ -23,10 +23,15 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 # See https://docs.djangoproject.com/en/6.1/howto/deployment/checklist/
 
 # SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = os.environ.get('DJANGO_SECRET_KEY', 'django-insecure-local-development-only')
-
-# SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = os.environ.get('DJANGO_DEBUG', 'True').lower() == 'true'
+if DEBUG:
+    SECRET_KEY = os.environ.get('DJANGO_SECRET_KEY', 'django-insecure-local-development-only')
+else:
+    SECRET_KEY = os.environ.get('DJANGO_SECRET_KEY', '')
+    if len(SECRET_KEY) < 50 or SECRET_KEY.startswith('django-insecure-'):
+        raise ImproperlyConfigured(
+            'DJANGO_SECRET_KEY debe ser una clave de producción de al menos 50 caracteres.'
+        )
 
 SCT_ACCESO_DEMO = DEBUG and os.environ.get('SCT_ACCESO_DEMO') == '1'
 if SCT_ACCESO_DEMO:
@@ -35,11 +40,28 @@ if SCT_ACCESO_DEMO:
         'SCT.acceso_demo.AccesoDemoBackend',
     ]
 
-ALLOWED_HOSTS = [
+_allowed_hosts = [
     host.strip()
-    for host in os.environ.get('DJANGO_ALLOWED_HOSTS', 'localhost,127.0.0.1,[::1]').split(',')
+    for host in os.environ.get(
+        'DJANGO_ALLOWED_HOSTS', 'localhost,127.0.0.1,[::1]' if DEBUG else ''
+    ).split(',')
     if host.strip()
 ]
+if not _allowed_hosts:
+    raise ImproperlyConfigured('DJANGO_ALLOWED_HOSTS debe tener al menos un host.')
+ALLOWED_HOSTS = _allowed_hosts
+
+SCT_URL_PUBLICA = os.environ.get('SCT_URL_PUBLICA', '').strip()
+CSRF_TRUSTED_ORIGINS = [
+    origen.strip()
+    for origen in os.environ.get('CSRF_TRUSTED_ORIGINS', '').split(',')
+    if origen.strip()
+]
+if not DEBUG:
+    if not SCT_URL_PUBLICA.startswith('https://'):
+        raise ImproperlyConfigured('SCT_URL_PUBLICA debe comenzar con https:// en producción.')
+    if not CSRF_TRUSTED_ORIGINS:
+        raise ImproperlyConfigured('CSRF_TRUSTED_ORIGINS es obligatorio en producción.')
 
 
 # Application definition
@@ -172,6 +194,8 @@ EMAIL_HOST_USER = os.environ.get('EMAIL_HOST_USER', 'resend')
 EMAIL_HOST_PASSWORD = os.environ.get('RESEND_API_KEY', '')
 SCT_EMAIL_TEST_MODE = os.environ.get('SCT_EMAIL_TEST_MODE', 'False').lower() == 'true'
 SCT_EMAIL_TEST_RECIPIENT = 'delivered@resend.dev'
+if not DEBUG and SCT_EMAIL_TEST_MODE:
+    raise ImproperlyConfigured('SCT_EMAIL_TEST_MODE debe ser False en producción.')
 
 if not SCT_ACCESO_DEMO:
     AUTHENTICATION_BACKENDS = ['SCT.services.autenticacion.AccesoSCTBackend']
@@ -183,9 +207,16 @@ SCT_LIMITE_INTENTOS = int(os.environ.get('SCT_LIMITE_INTENTOS', '5'))
 SCT_LIMITE_VENTANA_SEGUNDOS = int(os.environ.get('SCT_LIMITE_VENTANA_SEGUNDOS', '900'))
 SCT_CSV_MAX_BYTES = int(os.environ.get('SCT_CSV_MAX_BYTES', '2097152'))
 SCT_CSV_MAX_FILAS = int(os.environ.get('SCT_CSV_MAX_FILAS', '10000'))
-# Una URL pública explícita evita construir enlaces desde cabeceras no confiables.
-SCT_URL_PUBLICA = os.environ.get('SCT_URL_PUBLICA', '')
 SECURE_REFERRER_POLICY = 'same-origin'
+
+if not DEBUG:
+    SECURE_SSL_REDIRECT = True
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
+    SECURE_CONTENT_TYPE_NOSNIFF = True
+    SECURE_HSTS_SECONDS = 31536000
+    SECURE_HSTS_INCLUDE_SUBDOMAINS = True
+    SECURE_HSTS_PRELOAD = True
 
 # Seteo de la duración de la cookie de sesión a 5 horas (en segundos)
 SESSION_COOKIE_AGE = 60 * 60 * 5

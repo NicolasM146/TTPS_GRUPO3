@@ -56,6 +56,22 @@
         </form>
     </div>
 
+    {% if url_activacion_manual %}
+        <section class="activacion-manual" aria-live="polite">
+            <h2>Activación pendiente</h2>
+            <p>No se pudo enviar el correo. Podés activar la cuenta manualmente y crear la contraseña ahora.</p>
+            <button class="boton boton--primario" type="button" data-confirmar-modal="confirmar-activacion-manual">Activar manualmente</button>
+        </section>
+        <dialog id="confirmar-activacion-manual" class="modal-confirmacion" aria-labelledby="titulo-activacion-manual" aria-describedby="descripcion-activacion-manual">
+            <h2 id="titulo-activacion-manual">¿Activar manualmente?</h2>
+            <p id="descripcion-activacion-manual">Se abrirá el formulario para crear la contraseña de esta cuenta.</p>
+            <div class="modal-confirmacion__acciones">
+                <button class="boton boton--secundario" type="button" data-cerrar-modal="confirmar-activacion-manual">Cancelar</button>
+                <a class="boton boton--primario" href="{{ url_activacion_manual }}">Continuar</a>
+            </div>
+        </dialog>
+    {% endif %}
+
     {% if acceso %}
         <nav class="enlaces-acceso" aria-label="Ayuda de acceso">
             <a href="{% url 'SCT:registro' %}">Primer ingreso</a>

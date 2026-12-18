@@ -312,6 +312,7 @@ def cuenta(request, pk=None, crear_alumno=False):
         form.fields['rol'].widget = forms.HiddenInput()
     elif not p:
         form.fields['rol'].choices = [('', 'Seleccionar una opción'), (PerfilUsuario.Rol.DOCENTE, 'Docente'), (PerfilUsuario.Rol.ADMIN, 'Administrador')]
+    enlace_activacion_manual = None
     if request.method == "POST" and form.is_valid():
         correo_pendiente = None
         try:
@@ -326,6 +327,8 @@ def cuenta(request, pk=None, crear_alumno=False):
         except ValidationError as exc:
             form.add_error(None, exc)
         except auth.EmailDeliveryError:
+            if correo_pendiente:
+                enlace_activacion_manual = correo_pendiente[1]
             form.add_error(None, MENSAJE_CORREO_FALLIDO)
         except IntegrityError:
             form.add_error(None, "Los datos coinciden con otra cuenta existente.")
@@ -333,7 +336,16 @@ def cuenta(request, pk=None, crear_alumno=False):
             messages.success(request, "Cuenta guardada." + (" Se envió el enlace de activación." if p is None else ""))
             return redirect("SCT:padron" if crear_alumno or (p and p.rol == PerfilUsuario.Rol.ALUMNO) else "SCT:usuarios")
     es_alumno = crear_alumno or (p and p.rol == PerfilUsuario.Rol.ALUMNO)
-    return pantalla_form(request, "Editar alumno" if es_alumno and p else "Crear alumno" if crear_alumno else "Editar usuario" if p else "Crear usuario", form, formulario_cuenta=True, editando_cuenta=bool(p), crear_alumno=crear_alumno, cancelar_cuenta=reverse('SCT:padron' if es_alumno else 'SCT:usuarios'))
+    return pantalla_form(
+        request,
+        "Editar alumno" if es_alumno and p else "Crear alumno" if crear_alumno else "Editar usuario" if p else "Crear usuario",
+        form,
+        formulario_cuenta=True,
+        editando_cuenta=bool(p),
+        crear_alumno=crear_alumno,
+        cancelar_cuenta=reverse('SCT:padron' if es_alumno else 'SCT:usuarios'),
+        url_activacion_manual=enlace_activacion_manual,
+    )
 
 
 @restringida(admin=True)

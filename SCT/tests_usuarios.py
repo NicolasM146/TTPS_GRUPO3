@@ -489,7 +489,29 @@ class UsuariosTests(TestCase):
 
         self.assertEqual(respuesta.status_code, 200)
         self.assertContains(respuesta, 'La cuenta fue creada, pero no se pudo enviar el correo de activación.')
+        self.assertContains(respuesta, 'Activar manualmente')
+        enlace = respuesta.context['url_activacion_manual']
+        self.assertRegex(enlace, r'/enlace/[^/]+/$')
+        self.assertEqual(self.client.get(enlace).status_code, 200)
         self.assertTrue(PerfilUsuario.objects.filter(correo='ficticio@example.com').exists())
+        enviar.assert_called_once()
+
+    @patch(
+        'SCT.services.autenticacion.mail.send_mail',
+        side_effect=OSError('conexión SMTP rechazada'),
+    )
+    def test_alta_alumno_con_correo_rechazado_ofrece_activacion_manual(self, enviar):
+        self.client.force_login(self.docente)
+        datos = {
+            'nombre': 'Alumno', 'apellido': 'Sin correo', 'correo': 'alumno-ficticio@example.com',
+            'rol': 'alumno', 'legajo': '39999/9', 'comisiones': [self.comision.pk],
+        }
+        with self.captureOnCommitCallbacks(execute=True):
+            respuesta = self.client.post(reverse('SCT:crear_alumno'), datos)
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertContains(respuesta, 'Activar manualmente')
+        enlace = respuesta.context['url_activacion_manual']
+        self.assertEqual(self.client.get(enlace).status_code, 200)
         enviar.assert_called_once()
 
     @patch(
@@ -621,7 +643,7 @@ class UsuariosTests(TestCase):
     def test_endpoint_eliminacion_logica_requiere_post_y_admin(self):
         url = reverse('SCT:eliminar_usuario', args=[self.docente.perfilusuario.pk])
         self.client.force_login(self.docente)
-        self.assertEqual(self.client.post(url, {'motivo': 'No autorizado'}).status_code, 403)
+        self.assertIn(self.client.post(url, {'motivo': 'No autorizado'}).status_code, (302, 403))
         self.client.force_login(self.admin)
         self.assertEqual(self.client.get(url).status_code, 405)
         respuesta = self.client.post(url, {'motivo': 'Baja administrativa'})

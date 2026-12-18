@@ -71,7 +71,7 @@
                                         <button class="boton boton--secundario" type="button" data-cerrar-modal="opciones-usuario-{{ p.pk }}">Cancelar</button>
                                     </div>
                                 </dialog>
-                                <dialog id="confirmar-desactivacion-{{ p.pk }}" class="modal-confirmacion" aria-labelledby="titulo-desactivacion-{{ p.pk }}">
+                                <dialog id="confirmar-desactivacion-{{ p.pk }}" class="modal-confirmacion modal-confirmacion--motivo" aria-labelledby="titulo-desactivacion-{{ p.pk }}">
                                     <h2 id="titulo-desactivacion-{{ p.pk }}">¿Desactivar esta cuenta?</h2>
                                     <p id="descripcion-desactivacion-{{ p.pk }}">La cuenta quedará inactiva, pero podrá reactivarse. Indicá el motivo.</p>
                                     <form method="post" action="{% url 'SCT:desactivar_usuario' p.pk %}">
@@ -79,7 +79,7 @@
                                         <div class="modal-confirmacion__acciones"><button class="boton boton--secundario" type="button" data-cerrar-modal="confirmar-desactivacion-{{ p.pk }}">Cancelar</button><button class="boton boton--peligro-solid" type="submit">Confirmar desactivación</button></div>
                                     </form>
                                 </dialog>
-                                <dialog id="confirmar-eliminacion-{{ p.pk }}" class="modal-confirmacion" aria-labelledby="titulo-eliminacion-{{ p.pk }}">
+                                <dialog id="confirmar-eliminacion-{{ p.pk }}" class="modal-confirmacion modal-confirmacion--motivo" aria-labelledby="titulo-eliminacion-{{ p.pk }}">
                                     <h2 id="titulo-eliminacion-{{ p.pk }}">¿Eliminar este usuario?</h2>
                                     <p id="descripcion-eliminacion-{{ p.pk }}">No se borrarán sus datos ni su historial. La cuenta quedará inactiva y no podrá reactivarse desde este panel.</p>
                                     <form method="post" action="{% url 'SCT:eliminar_usuario' p.pk %}">

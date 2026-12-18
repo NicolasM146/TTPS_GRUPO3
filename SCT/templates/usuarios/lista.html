@@ -59,13 +59,18 @@
                                 Editar
                             </a>
                             {% if not p.desactivado_en and not p.eliminado_en %}
-                                <button class="boton boton--peligro usuario-accion-estado" type="button" data-desplegar-acciones="acciones-usuario-{{ p.pk }}" aria-expanded="false">
-                                    Desactivar
+                                <button class="boton boton--peligro usuario-accion-estado" type="button" data-confirmar-modal="opciones-usuario-{{ p.pk }}">
+                                    Desactivar/eliminar
                                 </button>
-                                <div id="acciones-usuario-{{ p.pk }}" class="acciones-usuario__desplegable" hidden>
-                                    <button class="boton boton--peligro" type="button" data-confirmar-modal="confirmar-desactivacion-{{ p.pk }}">Desactivar cuenta</button>
-                                    <button class="boton boton--peligro-solid" type="button" data-confirmar-modal="confirmar-eliminacion-{{ p.pk }}">Eliminar lógicamente</button>
-                                </div>
+                                <dialog id="opciones-usuario-{{ p.pk }}" class="modal-confirmacion modal-confirmacion--opciones" aria-labelledby="titulo-opciones-{{ p.pk }}">
+                                    <h2 id="titulo-opciones-{{ p.pk }}">¿Qué acción querés realizar?</h2>
+                                    <p>Elegí cómo querés cambiar el estado de la cuenta de {{ p.usuario.first_name }} {{ p.usuario.last_name }}.</p>
+                                    <div class="modal-confirmacion__acciones modal-confirmacion__acciones--vertical">
+                                        <button class="boton boton--peligro" type="button" data-confirmar-modal="confirmar-desactivacion-{{ p.pk }}">Desactivar cuenta</button>
+                                        <button class="boton boton--peligro-solid" type="button" data-confirmar-modal="confirmar-eliminacion-{{ p.pk }}">Eliminar</button>
+                                        <button class="boton boton--secundario" type="button" data-cerrar-modal="opciones-usuario-{{ p.pk }}">Cancelar</button>
+                                    </div>
+                                </dialog>
                                 <dialog id="confirmar-desactivacion-{{ p.pk }}" class="modal-confirmacion" aria-labelledby="titulo-desactivacion-{{ p.pk }}">
                                     <h2 id="titulo-desactivacion-{{ p.pk }}">¿Desactivar esta cuenta?</h2>
                                     <p id="descripcion-desactivacion-{{ p.pk }}">La cuenta quedará inactiva, pero podrá reactivarse. Indicá el motivo.</p>
@@ -75,11 +80,11 @@
                                     </form>
                                 </dialog>
                                 <dialog id="confirmar-eliminacion-{{ p.pk }}" class="modal-confirmacion" aria-labelledby="titulo-eliminacion-{{ p.pk }}">
-                                    <h2 id="titulo-eliminacion-{{ p.pk }}">¿Eliminar lógicamente este usuario?</h2>
+                                    <h2 id="titulo-eliminacion-{{ p.pk }}">¿Eliminar este usuario?</h2>
                                     <p id="descripcion-eliminacion-{{ p.pk }}">No se borrarán sus datos ni su historial. La cuenta quedará inactiva y no podrá reactivarse desde este panel.</p>
                                     <form method="post" action="{% url 'SCT:eliminar_usuario' p.pk %}">
                                         {% csrf_token %}<label for="motivo-eliminacion-{{ p.pk }}">Motivo</label><textarea id="motivo-eliminacion-{{ p.pk }}" name="motivo" required maxlength="1000" rows="3"></textarea>
-                                        <div class="modal-confirmacion__acciones"><button class="boton boton--secundario" type="button" data-cerrar-modal="confirmar-eliminacion-{{ p.pk }}">Cancelar</button><button class="boton boton--peligro-solid" type="submit">Confirmar eliminación lógica</button></div>
+                                        <div class="modal-confirmacion__acciones"><button class="boton boton--secundario" type="button" data-cerrar-modal="confirmar-eliminacion-{{ p.pk }}">Cancelar</button><button class="boton boton--peligro-solid" type="submit">Eliminar</button></div>
                                     </form>
                                 </dialog>
                                 {% if not p.email_confirmado_en and not p.usuario.is_active %}

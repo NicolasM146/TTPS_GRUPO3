@@ -10,6 +10,8 @@ document.addEventListener('click', (evento) => {
     const abrir = evento.target.closest('[data-confirmar-modal]');
     if (abrir) {
         const dialogo = document.getElementById(abrir.dataset.confirmarModal);
+        const dialogoActual = abrir.closest('dialog');
+        if (dialogoActual && dialogoActual !== dialogo) dialogoActual.close();
         if (dialogo?.showModal) dialogo.showModal();
         return;
     }

@@ -628,6 +628,12 @@ class UsuariosTests(TestCase):
         self.assertRedirects(respuesta, reverse('SCT:usuarios'))
         self.assertIsNotNone(PerfilUsuario.objects.get(pk=self.docente.perfilusuario.pk).eliminado_en)
 
+    def test_listado_no_muestra_cuentas_eliminadas(self):
+        cuentas.eliminar_cuenta_logica(self.admin, self.docente.perfilusuario.pk, 'Baja administrativa')
+        self.client.force_login(self.admin)
+        respuesta = self.client.get(reverse('SCT:usuarios'))
+        self.assertNotContains(respuesta, self.docente.perfilusuario.correo)
+
     def test_csrf_y_mutaciones_por_post(self):
         c = Client(enforce_csrf_checks=True)
         c.force_login(self.admin)

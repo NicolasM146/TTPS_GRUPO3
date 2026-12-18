@@ -251,7 +251,9 @@ def importar(request):
 @restringida(admin=True)
 @require_safe
 def usuarios(request):
-    filas = PerfilUsuario.objects.exclude(rol=PerfilUsuario.Rol.ALUMNO).select_related("usuario").order_by("usuario__last_name", "pk")
+    filas = PerfilUsuario.objects.filter(
+        eliminado_en__isnull=True,
+    ).exclude(rol=PerfilUsuario.Rol.ALUMNO).select_related("usuario").order_by("usuario__last_name", "pk")
     busqueda = request.GET.get("buscar", "").strip()[:200]
     rol = request.GET.get("rol", "")
     if rol in (PerfilUsuario.Rol.DOCENTE, PerfilUsuario.Rol.ADMIN):

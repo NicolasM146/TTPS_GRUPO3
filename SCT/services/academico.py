@@ -12,8 +12,8 @@ import json
 
 from SCT.models import (
     Actividad, AsignacionDocente, CambioTransitorio, Catedra, Comision,
-    Cursada, EventoAuditoria, Inscripcion, MembresiaDocente, PerfilUsuario,
-    TipoActividad, Turno, TurnoComision, Unidad,
+    Cursada, EventoAuditoria, Inscripcion, IntentoFallidoSCT, MembresiaDocente,
+    PerfilUsuario, TipoActividad, Turno, TurnoComision, Unidad,
 )
 
 MODELOS = {
@@ -627,14 +627,56 @@ def guardar_catedra(user, form):
 def eliminar_catedra(user, catedra):
     if not es_admin(user):
         raise PermissionDenied("Solo administración puede eliminar cátedras.")
+    catedra = Catedra.objects.select_for_update().get(pk=catedra.pk)
     if Inscripcion.objects.filter(cursada__catedra=catedra, fecha_baja__isnull=True).exists():
         raise ValidationError(
             "No se puede eliminar la cátedra porque tiene alumnos inscriptos. Primero debés dar de baja a los alumnos."
         )
+    cursadas_activas = Cursada.objects.filter(catedra=catedra, desactivada_en__isnull=True)
+    if (
+        Comision.objects.filter(cursada__in=cursadas_activas).exists()
+        or Unidad.objects.filter(cursada__in=cursadas_activas).exists()
+        or Inscripcion.objects.filter(cursada__in=cursadas_activas).exists()
+    ):
+        raise ValidationError(
+            "No se puede eliminar la cátedra porque tiene cursadas activas con registros académicos asociados. "
+            "Primero desactivá todas sus cursadas."
+        )
+    if AsignacionDocente.objects.filter(
+        Q(comision__cursada__catedra=catedra)
+        | Q(unidad__cursada__catedra=catedra)
+        | Q(turno__actividad__unidad__cursada__catedra=catedra)
+    ).exists():
+        raise ValidationError(
+            "No se puede eliminar la cátedra porque tiene docentes asignados. "
+            "Liberá esas asignaciones antes de eliminarla."
+        )
+    if CambioTransitorio.objects.filter(
+        Q(inscripcion__cursada__catedra=catedra)
+        | Q(actividad__unidad__cursada__catedra=catedra)
+        | Q(turno_origen__actividad__unidad__cursada__catedra=catedra)
+        | Q(turno_destino__actividad__unidad__cursada__catedra=catedra)
+    ).exists():
+        raise ValidationError(
+            "No se puede eliminar la cátedra porque tiene cambios transitorios registrados "
+            "y su historial debe conservarse."
+        )
     antes = instantanea(catedra)
     catedra_id = catedra.pk
     try:
-        catedra.cursada_set.all().delete()
+        IntentoFallidoSCT.objects.filter(
+            Q(catedra=catedra) | Q(actividad__unidad__cursada__catedra=catedra),
+        ).delete()
+        TurnoComision.objects.filter(
+            turno__actividad__unidad__cursada__catedra=catedra,
+        ).delete()
+        Inscripcion.objects.filter(cursada__catedra=catedra).delete()
+        Turno.objects.filter(actividad__unidad__cursada__catedra=catedra).delete()
+        Actividad.objects.filter(unidad__cursada__catedra=catedra).delete()
+        Unidad.objects.filter(cursada__catedra=catedra).delete()
+        Comision.objects.filter(cursada__catedra=catedra).delete()
+        Cursada.objects.filter(catedra=catedra).delete()
+        MembresiaDocente.objects.filter(catedra=catedra).delete()
         catedra.delete()
     except ProtectedError:
         raise ValidationError(
@@ -653,13 +695,34 @@ def eliminar_catedra(user, catedra):
 
 @transaction.atomic
 def desactivar_cursada(user, pk):
-    """Desactiva una cursada para que deje de ofrecerse en listados operativos."""
+    """Desactiva una cursada y libera las asignaciones docentes asociadas."""
     exigir_gestion(user, "cursadas")
     cursada = alcance(user, Cursada).select_for_update().get(pk=pk)
     if cursada.desactivada_en is not None:
         raise ValidationError("La cursada ya está desactivada.")
+    asignaciones = list(
+        AsignacionDocente.objects.select_for_update().filter(
+            Q(comision__cursada=cursada)
+            | Q(unidad__cursada=cursada)
+            | Q(turno__actividad__unidad__cursada=cursada),
+        ).order_by("pk")
+    )
     antes = instantanea(cursada)
     cursada.desactivada_en = timezone.now()
     cursada.save(update_fields=["desactivada_en"])
+    for asignacion in asignaciones:
+        estado_anterior = instantanea(asignacion)
+        asignacion_id = asignacion.pk
+        asignacion.delete()
+        EventoAuditoria.objects.create(
+            catedra=cursada.catedra,
+            actor=user,
+            rol_actor=perfil(user).rol,
+            operacion="RF22_baja",
+            entidad="asignaciondocente",
+            entidad_id=asignacion_id,
+            antes=estado_anterior,
+            justificacion=f"Liberada automáticamente al desactivar la cursada «{cursada.periodo}».",
+        )
     auditar(user, cursada, "desactivar_cursada", antes=antes, despues=instantanea(cursada))
     return cursada

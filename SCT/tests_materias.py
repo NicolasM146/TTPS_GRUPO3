@@ -673,6 +673,67 @@ class DesactivarCursadaTests(TestCase):
         self.cursada_vigente.refresh_from_db()
         self.assertTrue(self.cursada_vigente.cierre_pasado(self.hoy))
 
+    def test_desactivar_cursada_libera_asignaciones_docentes(self):
+        from SCT.models import AsignacionDocente
+
+        asignacion = AsignacionDocente.objects.create(
+            docente=self.p_doc,
+            comision=self.com_vigente,
+            unidad=self.uni_vigente,
+            turno=self.turno_vigente,
+            modalidad=AsignacionDocente.Modalidad.ROTATIVA,
+        )
+        asignacion_id = asignacion.pk
+        self.client.force_login(self.admin)
+
+        r = self.client.post(
+            reverse("SCT:materia_cursada_desactivar", args=[self.cat.pk, self.cursada_vigente.pk]),
+            {"confirmacion_anticipada": "1"},
+        )
+
+        self.assertEqual(r.status_code, 302)
+        self.assertFalse(AsignacionDocente.objects.filter(pk=asignacion_id).exists())
+        self.assertTrue(EventoAuditoria.objects.filter(
+            operacion="RF22_baja", entidad="asignaciondocente", entidad_id=asignacion_id,
+            actor=self.admin, catedra=self.cat,
+        ).exists())
+
+    def test_eliminar_catedra_con_cursada_desactivada_sin_docentes_asignados(self):
+        self.client.force_login(self.admin)
+        self.client.post(
+            reverse("SCT:materia_cursada_desactivar", args=[self.cat_otra.pk, self.cursada_terminada.pk]),
+        )
+        self.cursada_terminada.refresh_from_db()
+        self.assertIsNotNone(self.cursada_terminada.desactivada_en)
+
+        r = self.client.post(reverse("SCT:eliminar_materia", args=[self.cat_otra.pk]))
+
+        self.assertRedirects(r, reverse("SCT:materias"))
+        self.assertFalse(Catedra.objects.filter(pk=self.cat_otra.pk).exists())
+        self.assertTrue(EventoAuditoria.objects.filter(
+            operacion="eliminar_catedra", entidad="catedra", entidad_id=self.cat_otra.pk,
+        ).exists())
+
+    def test_eliminar_catedra_bloquea_si_cursada_desactivada_conserva_asignacion(self):
+        from SCT.models import AsignacionDocente
+
+        AsignacionDocente.objects.create(
+            docente=self.p_doc,
+            comision=self.com_vigente,
+            unidad=self.uni_vigente,
+            turno=self.turno_vigente,
+            modalidad=AsignacionDocente.Modalidad.ROTATIVA,
+        )
+        self.cursada_vigente.desactivada_en = timezone.now()
+        self.cursada_vigente.save(update_fields=["desactivada_en"])
+        self.client.force_login(self.admin)
+
+        r = self.client.post(reverse("SCT:eliminar_materia", args=[self.cat.pk]))
+
+        self.assertEqual(r.status_code, 200)
+        self.assertContains(r, "tiene docentes asignados")
+        self.assertTrue(Catedra.objects.filter(pk=self.cat.pk).exists())
+
     def test_cursada_sin_fecha_cierre_requiere_doble_confirmacion_y_flujo_get_post(self):
         cursada_sin_fecha = Cursada.objects.create(catedra=self.cat, periodo="2027-Anual")
         self.client.force_login(self.admin)

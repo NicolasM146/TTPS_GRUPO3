@@ -175,12 +175,12 @@ td a { display: inline-block; margin: 0 12px 8px 0; }
 .modal-confirmacion--opciones { width: min(440px, calc(100% - 32px)); min-height: min(340px, calc(100dvh - 32px)); }
 .modal-confirmacion--opciones .modal-confirmacion__acciones--vertical { width: 100%; gap: 12px; }
 .modal-confirmacion--opciones .modal-confirmacion__acciones--vertical .boton { width: 100%; min-height: 48px; margin: 0; }
-.modal-confirmacion--motivo { width: min(620px, calc(100% - 32px)); min-height: min(460px, calc(100dvh - 32px)); }
+.modal-confirmacion--motivo { width: min(500px, calc(100% - 32px)); min-height: min(460px, calc(100dvh - 32px)); }
 .modal-confirmacion--motivo[open] { display: flex; flex-direction: column; }
 .modal-confirmacion--motivo form { display: flex; flex: 1; flex-direction: column; min-height: 320px; text-align: left; }
 .modal-confirmacion--motivo form > label { display: flex; flex: 1; flex-direction: column; gap: 6px; }
 .modal-confirmacion--motivo form > textarea { flex: 1; min-height: 180px; resize: vertical; }
-.modal-confirmacion--motivo .modal-confirmacion__acciones { margin: 0; justify-content: flex-end; }
+.modal-confirmacion--motivo .modal-confirmacion__acciones { margin: 0; justify-content: center; }
 @media (max-width: 640px) {
     .modal-confirmacion--opciones,
     .modal-confirmacion--motivo { width: calc(100% - 24px); }

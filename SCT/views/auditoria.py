@@ -38,6 +38,7 @@ ACCIONES = {
     'RF21': 'Baja de alumno',
     'RF21_cancelacion_sct': 'Cancelación de cambio por baja de alumno',
     'RF22': 'Asignación de docente',
+    'RF22_baja': 'Liberación de docente por desactivación de cursada',
     'RF23': 'Turno de recuperación',
     'RF25_configuracion': 'Configuración de alertas',
     'alta_academica': 'Alta académica',

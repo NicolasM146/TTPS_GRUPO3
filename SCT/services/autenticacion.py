@@ -1,6 +1,5 @@
 """Identificación, enlaces de un uso y límites persistentes sin guardar secretos."""
 import hashlib
-import logging
 import secrets
 import smtplib
 from datetime import timedelta
@@ -18,9 +17,6 @@ from django.utils import timezone
 
 from SCT.models import Inscripcion, LimiteIntentos, PerfilUsuario, TokenConfirmacion
 from SCT.services.usuarios import registrar
-
-
-logger = logging.getLogger(__name__)
 
 
 class EmailDeliveryError(Exception):
@@ -114,10 +110,8 @@ def _enviar(correo, enlace):
             [destinatario],
         )
     except (smtplib.SMTPException, OSError) as exc:
-        logger.warning("Falló la entrega de un correo de acceso: %s", type(exc).__name__)
         raise EmailDeliveryError from exc
     if enviado != 1:
-        logger.warning("El backend de correo no aceptó el mensaje de acceso")
         raise EmailDeliveryError
 
 

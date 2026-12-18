@@ -13,6 +13,8 @@ https://docs.djangoproject.com/en/6.1/ref/settings/
 import os
 from pathlib import Path
 
+from django.core.exceptions import ImproperlyConfigured
+
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
 
@@ -84,14 +86,45 @@ WSGI_APPLICATION = 'config.wsgi.application'
 
 
 # Database
-# https://docs.djangoproject.com/en/6.1/ref/settings/#databases
+# SQLite remains the local-development default. Production selects PostgreSQL
+# explicitly through SCT_DB_ENGINE=postgres.
+SCT_DB_ENGINE = os.environ.get('SCT_DB_ENGINE', 'sqlite').strip().lower()
 
-DATABASES = {
-    'default': {
-        'ENGINE': 'django.db.backends.sqlite3',
-        'NAME': BASE_DIR / 'db.sqlite3',
+if SCT_DB_ENGINE in {'postgres', 'postgresql'}:
+    required_db_settings = {
+        'POSTGRES_DB': os.environ.get('POSTGRES_DB'),
+        'POSTGRES_USER': os.environ.get('POSTGRES_USER'),
+        'POSTGRES_PASSWORD': os.environ.get('POSTGRES_PASSWORD'),
+        'POSTGRES_HOST': os.environ.get('POSTGRES_HOST'),
     }
-}
+    missing_db_settings = [name for name, value in required_db_settings.items() if not value]
+    if missing_db_settings:
+        raise ImproperlyConfigured(
+            'Faltan variables de PostgreSQL: ' + ', '.join(missing_db_settings)
+        )
+
+    DATABASES = {
+        'default': {
+            'ENGINE': 'django.db.backends.postgresql',
+            'NAME': required_db_settings['POSTGRES_DB'],
+            'USER': required_db_settings['POSTGRES_USER'],
+            'PASSWORD': required_db_settings['POSTGRES_PASSWORD'],
+            'HOST': required_db_settings['POSTGRES_HOST'],
+            'PORT': os.environ.get('POSTGRES_PORT', '5432'),
+            'CONN_MAX_AGE': int(os.environ.get('POSTGRES_CONN_MAX_AGE', '60')),
+        }
+    }
+elif SCT_DB_ENGINE == 'sqlite':
+    DATABASES = {
+        'default': {
+            'ENGINE': 'django.db.backends.sqlite3',
+            'NAME': BASE_DIR / 'db.sqlite3',
+        }
+    }
+else:
+    raise ImproperlyConfigured(
+        "SCT_DB_ENGINE debe ser 'sqlite' o 'postgres'."
+    )
 
 
 # Password validation
